@@ -5,6 +5,7 @@ Shader "SORA/Weather/Puddle"
         _DetailMap("Saltline surface noise", 2D) = "gray" {}
         [Normal] _DetailNormal("Saltline surface normal", 2D) = "bump" {}
         _WaterColor("Water tint", Color) = (.065,.085,.105,1)
+        [HideInInspector] _SoraMartDrain("Store pavement edges and drainage line", Vector) = (0,0,0,0)
     }
     SubShader
     {
@@ -40,17 +41,25 @@ Shader "SORA/Weather/Puddle"
             float4 _SoraRainReflectionPlane;
             CBUFFER_START(UnityPerMaterial)
                 half4 _WaterColor;
+                float4 _SoraMartDrain;
             CBUFFER_END
             float _SoraRain, _SoraWetness, _SoraPuddles;
             float4 _SoraWetCenter;
-            struct Attributes { float4 positionOS : POSITION; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half fog : TEXCOORD1; };
+            struct Attributes { float4 positionOS : POSITION; float2 exposure : TEXCOORD1; };
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                half fog : TEXCOORD1;
+                float2 exposure : TEXCOORD2;
+            };
             Varyings Vert(Attributes input)
             {
                 Varyings output;
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.fog = ComputeFogFactor(output.positionCS.z);
+                output.exposure = input.exposure;
                 return output;
             }
             float Hash(float2 p) { return frac(sin(dot(p, float2(127.1,311.7))) * 43758.5453); }
@@ -105,11 +114,20 @@ Shader "SORA/Weather/Puddle"
                 float2 world = input.positionWS.xz;
                 float noise = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, world * .065).r * .7;
                 noise += SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, world * .19 + .37).r * .3;
-                float threshold = .67 - _SoraPuddles * .18;
+                float verge = min(world.x - _SoraMartDrain.x, _SoraMartDrain.y - world.x);
+                float runoff = _SoraMartDrain.w * smoothstep(0,.6,verge) *
+                    (1 - smoothstep(.06,.95,abs(world.y - _SoraMartDrain.z)));
+                float threshold = .67 - _SoraPuddles * .18 - .085 * runoff;
                 float pool = smoothstep(threshold - .055, threshold + .075, noise) *
                     smoothstep(.02,.26,_SoraPuddles);
                 float coverage = max(_SoraWetness, _SoraPuddles * pool) * (1 - smoothstep(_SoraWetCenter.z - 3, _SoraWetCenter.z,
                     length(world - _SoraWetCenter.xy)));
+                if (input.exposure.y > .5)
+                {
+                    float uneven = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, world * .91).r - .5;
+                    coverage *= .57 * smoothstep(-.23, .49, input.exposure.x + uneven * .11);
+                    pool = 0;
+                }
                 clip(coverage - .002);
                 float roughness = lerp(.59,.14,pool);
                 half3 grain = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailNormal, world * .8),

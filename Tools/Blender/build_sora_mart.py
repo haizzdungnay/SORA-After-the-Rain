@@ -14,7 +14,9 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "Assets/Resources/SoraStore/SoraMart.glb"
+FRONTAGE = OUTPUT.with_name("SoraMartFrontage.glb")
 SOURCE = ROOT / "ArtSource/ThirdParty/CC0/IzakayaAlley/izakaya_starter_scene.glb"
+SURFACES = ROOT / "ArtSource/ThirdParty/CC0/SoraMartSurfaces"
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
 
@@ -38,8 +40,28 @@ def material(name, rgb, roughness=.45, emission=0, alpha=1):
     return mat
 
 
+def pbr(name, prefix, normal_strength):
+    mat = material(name, (1, 1, 1))
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+    bsdf = nodes.get("Principled BSDF")
+    for channel, extension, color_space in (("color", "jpg", "sRGB"), ("roughness", "png", "Non-Color"), ("normal", "png", "Non-Color")):
+        tex = nodes.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(str(SURFACES / f"{prefix}-{channel}.{extension}"), check_existing=True)
+        tex.image.colorspace_settings.name = color_space
+        if channel == "normal":
+            normal = nodes.new("ShaderNodeNormalMap")
+            normal.inputs["Strength"].default_value = normal_strength
+            links.new(tex.outputs["Color"], normal.inputs["Color"])
+            links.new(normal.outputs["Normal"], bsdf.inputs["Normal"])
+        else:
+            links.new(tex.outputs["Color"], bsdf.inputs["Base Color" if channel == "color" else "Roughness"])
+    return mat
+
+
 ivory = material("SORA | warm porcelain", (.82, .79, .71), .76)
-floor_tile = material("SORA | satin ceramic tile", (.76, .74, .68), .34)
+floor_tile = pbr("SORA | satin terrazzo tile", "floor", .54)
+plaster = pbr("SORA | warm painted plaster", "wall", .32)
 frame = material("SORA | graphite aluminium", (.075, .105, .11), .36)
 oak = material("SORA | honey oak", (.42, .235, .105), .5)
 teal = material("SORA | jade brand", (.035, .33, .29), .3)
@@ -68,6 +90,27 @@ def box(name, at, size, mat, bevel=0):
         modifier.segments = 2
         bpy.ops.object.modifier_apply(modifier=modifier.name)
     return obj
+
+
+def map_surface(obj, span):
+    mesh = obj.data
+    uv = mesh.uv_layers.active.data
+    for face in mesh.polygons:
+        axis = max(range(3), key=lambda i: abs(face.normal[i]))
+        u, v = ((1, 2), (0, 2), (0, 1))[axis]
+        for i in face.loop_indices:
+            p = obj.location + mesh.vertices[mesh.loops[i].vertex_index].co
+            uv[i].uv = (p[u] / span, p[v] / span)
+
+
+def join_meshes(objects, name):
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    if len(objects) > 1:
+        bpy.ops.object.join()
+    objects[0].name = name
 
 
 def text(body, at, height, mat=white, facing="front", font=None):
@@ -234,19 +277,14 @@ def reuse(group, at, width, yaw=0):
 
 
 # Complete envelope, roof and visible side/rear treatment.
-box("MART | tiled floor", (0, -.035, 0), (13.98, .05, 10.9), floor_tile)
-grout = material("SORA | floor grout", (.47, .51, .48), .8)
-for x in range(-6, 7):
-    box("Floor grout", (x, -.007, 0), (.012, .004, 10.8), grout)
-for z in range(-5, 6):
-    box("Floor grout", (0, -.007, z), (13.8, .004, .012), grout)
+map_surface(box("MART | tiled floor", (0, -.035, 0), (13.98, .05, 10.9), floor_tile), 3.2)
 for x in [-7, 7]:
-    box("MART | side wall", (x, 2.2, .1), (.36, 4.4, 10.7), ivory)
+    map_surface(box("MART | side wall", (x, 2.2, .1), (.36, 4.4, 10.7), plaster), 2)
     box("MART | side plinth", (x * 1.015, .22, .1), (.12, .44, 10.7), frame)
     for z in [-4, -.5, 3.8]:
         box("MART | side pilaster", (x * 1.018, 2.12, z), (.16, 4.15, .18), white)
     box("MART | side jade band", (x * 1.018, 3.65, .1), (.16, .18, 10.7), teal)
-box("MART | rear wall", (0, 2.2, 5.45), (14, 4.4, .35), ivory)
+map_surface(box("MART | rear wall", (0, 2.2, 5.45), (14, 4.4, .35), plaster), 2)
 box("MART | rear service door", (5, 1.14, 5.64), (1.15, 2.28, .08), frame, .025)
 box("MART | roof", (0, 4.4, .1), (14.45, .20, 11.1), ceiling)
 box("MART | canopy", (0, 3.83, -5.95), (14.5, .20, 1.95), frame, .025)
@@ -266,7 +304,7 @@ for x in [-1.88, 1.88]:
     for side in [-.6, .6]:
         box("MART | door stile", (x + side, 1.77, -5.28), (.055, 3.4, .075), frame)
     box("MART | door safety stripe", (x, 1.1, -5.30), (1.16, .07, .012), orange)
-box("MART | entrance mat", (0, .005, -5.25), (2.4, .025, 1.4), rubber)
+box("MART | entrance mat", (0, .005, -4.96), (2.4, .025, .94), rubber, .004)
 text("WELCOME", (0, 3.58, -5.43), .18, white)
 # R1: a low, bright acoustic ceiling with a visible fluorescent grid.
 interior_ceiling = material("SORA | interior acoustic panels", (.88, .87, .81), .9)
@@ -472,19 +510,48 @@ for obj in list(bpy.context.scene.objects):
         if mat.diffuse_color[3] >= .999:
             by_material.setdefault((obj.get("sora_source", ""), mat), []).append(obj)
 for (group, mat), objects in by_material.items():
-    bpy.ops.object.select_all(action="DESELECT")
-    for obj in objects:
-        obj.select_set(True)
-    bpy.context.view_layer.objects.active = objects[0]
-    if len(objects) > 1:
-        bpy.ops.object.join()
-    objects[0].name = ("IMPORTED | " + group + " | " if group else "SORA MART | ") + mat.name
+    join_meshes(objects, ("IMPORTED | " + group + " | " if group else "SORA MART | ") + mat.name)
 
 OUTPUT.parent.mkdir(parents=True, exist_ok=True)
 assert set(placements) <= set(models)
 assert all(placements[source["key"]] > 0 for source in model_manifest["sources"] if source.get("source_pack")), "Selected library resource was not placed"
 bpy.ops.export_scene.gltf(filepath=str(OUTPUT), export_format="GLB", export_yup=True,
                           export_cameras=False, export_lights=False, export_extras=True)
+
+# Public source geometry for the entrance strip in both city variants.
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
+pavers = pbr("SORA | nonslip concrete pavers", "apron", .65)
+concrete = pbr("SORA | precast curb concrete", "curb", .72)
+drain = material("SORA | recessed drainage", (.055, .063, .066), .86)
+grate = material("SORA | dark cast iron", (.09, .103, .11), .68)
+apron = box("SIDEWALK/SORA MART pavers", (0, -.072, -6.4), (14.4, .346, 2.2), pavers)
+for vertex in apron.data.vertices:
+    if vertex.co.z > 0:
+        vertex.co.z -= .022 * (vertex.co.y / 2.2 + .5)
+apron.data.update()
+map_surface(apron, 1.8)
+
+curbs, drains, grates = [], [], []
+for index in range(18):
+    x = -6.8 + .8 * index
+    top = .105 if abs(x) < .8 else .177
+    block = box("Precast curb", (x, (top - .06) / 2, -7.5), (.792, top + .06, .17), concrete, .009)
+    map_surface(block, 1.8)
+    curbs.append(block)
+# ponytail: flush grates share the road collision. Recess the road mesh if drainage gets simulated.
+for x in (-5.25, -2.05, 3.9):
+    drains.append(box("Drain opening", (x, -.055, -7.72), (.78, .01, .27), drain))
+    for dx in (-.378, .378):
+        grates.append(box("Drain side", (x + dx, -.047, -7.72), (.022, .008, .27), grate))
+    for i in range(11):
+        grates.append(box("Drain rib", (x + .069 * (i - 5), -.048, -7.72), (.021, .006, .25), grate))
+join_meshes(curbs, "CURB/SORA MART concrete blocks")
+join_meshes(drains, "SORA MART | drain recesses")
+join_meshes(grates, "SORA MART | drain grates")
+bpy.ops.export_scene.gltf(filepath=str(FRONTAGE), export_format="GLB", export_yup=True,
+                          export_cameras=False, export_lights=False)
+
 manifest = {
     "asset": str(OUTPUT.relative_to(ROOT)).replace("\\", "/"),
     "sha256": hashlib.sha256(OUTPUT.read_bytes()).hexdigest(),
@@ -494,6 +561,9 @@ manifest = {
     "rights": "CC0, CC-BY 3.0 and CC-BY 4.0 source models plus original SORA architecture; OFL 1.1 signage font; no AFX geometry; retain ArtSource/ThirdParty/SoraMart/ATTRIBUTION.md",
     "model_source_manifest": "ArtSource/ThirdParty/SoraMart/manifest.json",
     "model_source_manifest_sha256": hashlib.sha256((model_source / "manifest.json").read_bytes()).hexdigest(),
+    "frontage_asset": FRONTAGE.relative_to(ROOT).as_posix(),
+    "frontage_sha256": hashlib.sha256(FRONTAGE.read_bytes()).hexdigest(),
+    "surface_source_manifest": (SURFACES / "SOURCE.json").relative_to(ROOT).as_posix(),
     "model_placements": dict(placements),
     "available_model_sources": len(models),
     "active_model_sources": len(placements),

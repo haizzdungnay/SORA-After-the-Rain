@@ -22,9 +22,13 @@ namespace Sora.AfterTheRain.Demo
         private Mesh mesh;
         private Material surfaceMaterial, splashMaterial;
         private ReflectionProbe probe;
+        private Collider apron;
+        private float canopyEdge;
+        private Vector4 drain;
         private readonly List<Vector3> vertices = new List<Vector3>(Side * Side * 4);
         private readonly List<int> triangles = new List<int>(Side * Side * 6);
         private readonly List<Vector3> normals = new List<Vector3>(Side * Side * 4);
+        private readonly List<Vector2> exposure = new List<Vector2>(Side * Side * 4);
         private Vector3 anchor = new Vector3(float.MaxValue, 0, 0), buildingAt;
         private bool[] wetMask = new bool[SamplesPerSide * SamplesPerSide];
         private bool[] pendingMask = new bool[SamplesPerSide * SamplesPerSide];
@@ -51,6 +55,21 @@ namespace Sora.AfterTheRain.Demo
             var material = Resources.Load<Material>("Weather/Puddle");
             if (material != null) renderer.sharedMaterial = surfaceMaterial = new Material(material);
             else { renderer.enabled = false; Debug.LogError("SORA WEATHER: Weather/Puddle material missing; run weather setup."); }
+            var store = transform.parent?.Find(SoraMartVisuals.RootName);
+            var frontage = store == null ? null : store.Find(SoraMartVisuals.FrontageName);
+            if (frontage != null)
+            {
+                foreach (var collider in frontage.GetComponentsInChildren<MeshCollider>())
+                    if (collider.name == SoraMartVisuals.PaversName)
+                        apron = collider;
+                canopyEdge = store.Find(SoraMartVisuals.CanopyName).GetComponent<BoxCollider>().bounds.min.z;
+                if (apron != null)
+                {
+                    Bounds bounds = apron.bounds;
+                    drain = new Vector4(bounds.min.x, bounds.max.x, bounds.min.z - .27f, 1);
+                    if (surfaceMaterial != null) surfaceMaterial.SetVector("_SoraMartDrain", drain);
+                }
+            }
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = true;
             renderer.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
@@ -125,10 +144,13 @@ namespace Sora.AfterTheRain.Demo
         public bool IsPuddle(Vector3 position)
         {
             if (noise == null || !noise.isReadable || weather.State.puddles < .02f ||
-                !HasWetPatch(position) || !TryGround(position, out _)) return false;
+                !HasWetPatch(position) || !TryGround(position, out var ground) || ground.collider == apron) return false;
             float sample = noise.GetPixelBilinear(position.x * .065f, position.z * .065f).r * .7f +
                 noise.GetPixelBilinear(position.x * .19f + .37f, position.z * .19f + .37f).r * .3f;
-            return sample > .67f - weather.State.puddles * .18f;
+            float verge = Mathf.Min(position.x - drain.x, drain.y - position.x);
+            float runoff = drain.w * Mathf.SmoothStep(0, 1, verge / .6f) *
+                Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.06f, .95f, Mathf.Abs(position.z - drain.z)));
+            return sample > .67f - weather.State.puddles * .18f - .085f * runoff;
         }
 
         private void Footsteps()
@@ -167,18 +189,27 @@ namespace Sora.AfterTheRain.Demo
         }
 
         public static bool TryGround(Vector3 near, out RaycastHit hit)
+            => ProbeGround(near, out hit, null);
+
+        private static bool ProbeGround(Vector3 near, out RaycastHit hit, Collider dampApron)
         {
             hit = default;
             int count = Physics.RaycastNonAlloc(new Vector3(near.x, near.y + 40, near.z), Vector3.down,
                 groundHits, 44, SoraWeather.RainCollisionMask, QueryTriggerInteraction.Ignore);
             if (count == groundHits.Length) return false;
             float closest = float.MaxValue;
+            RaycastHit dampHit = default;
             for (int i = 0; i < count; i++)
+            {
+                if (dampApron != null && groundHits[i].collider == dampApron) dampHit = groundHits[i];
                 if (!(groundHits[i].collider is CharacterController) && groundHits[i].distance < closest)
                 {
                     hit = groundHits[i];
                     closest = hit.distance;
                 }
+            }
+            if (dampHit.collider != null && hit.collider != null && hit.collider.name == SoraMartVisuals.CanopyName)
+                hit = dampHit;
             if (hit.collider == null || hit.normal.y < .98f || Mathf.Abs(hit.point.y - near.y) > .8f) return false;
             string name = hit.collider.name;
             return name.StartsWith("V03/ROAD_PBR/", StringComparison.Ordinal) || name.StartsWith("V03/SIDEWALK", StringComparison.Ordinal) ||
@@ -200,7 +231,7 @@ namespace Sora.AfterTheRain.Demo
             if (cursor >= Side * Side && (next - anchor).sqrMagnitude > Cell * Cell)
             {
                 anchor = buildingAt = next;
-                vertices.Clear(); triangles.Clear(); normals.Clear();
+                vertices.Clear(); triangles.Clear(); normals.Clear(); exposure.Clear();
                 Array.Clear(pendingMask, 0, pendingMask.Length);
                 cursor = 0;
             }
@@ -210,7 +241,8 @@ namespace Sora.AfterTheRain.Demo
                 for (; cursor < end; cursor++) AddTile(cursor);
                 if (cursor == Side * Side)
                 {
-                    mesh.Clear(); mesh.SetVertices(vertices); mesh.SetNormals(normals); mesh.SetTriangles(triangles, 0);
+                    mesh.Clear(); mesh.SetVertices(vertices); mesh.SetNormals(normals); mesh.SetUVs(1, exposure);
+                    mesh.SetTriangles(triangles, 0);
                     mesh.RecalculateBounds();
                     (wetMask, pendingMask) = (pendingMask, wetMask);
                     meshAt = buildingAt;
@@ -241,13 +273,16 @@ namespace Sora.AfterTheRain.Demo
             float half = SampleSize * size * .5f;
             Vector3 center = buildingAt + new Vector3(x * SampleSize + half - GridRadius, 0,
                 z * SampleSize + half - GridRadius);
-            bool middle = TryGround(center, out var hit);
-            bool sw = TryGround(center + new Vector3(-half, 0, -half), out var a);
-            bool nw = TryGround(center + new Vector3(-half, 0, half), out var b);
-            bool ne = TryGround(center + new Vector3(half, 0, half), out var c);
-            bool se = TryGround(center + new Vector3(half, 0, -half), out var d);
+            bool middle = ProbeGround(center, out var hit, apron);
+            bool sw = ProbeGround(center + new Vector3(-half, 0, -half), out var a, apron);
+            bool nw = ProbeGround(center + new Vector3(-half, 0, half), out var b, apron);
+            bool ne = ProbeGround(center + new Vector3(half, 0, half), out var c, apron);
+            bool se = ProbeGround(center + new Vector3(half, 0, -half), out var d, apron);
             if (!middle && !sw && !nw && !ne && !se) return;
+            bool paved = apron != null && hit.collider == apron;
             if (!middle || !sw || !nw || !ne || !se ||
+                apron != null && ((a.collider == apron) != paved || (b.collider == apron) != paved ||
+                                   (c.collider == apron) != paved || (d.collider == apron) != paved) ||
                 Mathf.Abs(a.point.y - hit.point.y) > .06f || Mathf.Abs(b.point.y - hit.point.y) > .06f ||
                 Mathf.Abs(c.point.y - hit.point.y) > .06f || Mathf.Abs(d.point.y - hit.point.y) > .06f)
             {
@@ -267,7 +302,12 @@ namespace Sora.AfterTheRain.Demo
             vertices.Add(b.point + Vector3.up * .004f);
             vertices.Add(c.point + Vector3.up * .004f);
             vertices.Add(d.point + Vector3.up * .004f);
-            for (int i = 0; i < 4; i++) normals.Add(Vector3.up);
+            for (int i = 0; i < 4; i++)
+            {
+                normals.Add(Vector3.up);
+                // The secondary UV marks the apron and its distance out from the canopy.
+                exposure.Add(paved ? new Vector2(canopyEdge - vertices[start + i].z, 1) : Vector2.zero);
+            }
             triangles.Add(start); triangles.Add(start + 1); triangles.Add(start + 2);
             triangles.Add(start); triangles.Add(start + 2); triangles.Add(start + 3);
         }

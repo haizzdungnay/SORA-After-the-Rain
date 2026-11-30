@@ -7,6 +7,10 @@ namespace Sora.AfterTheRain.Demo
     {
         public const string ResourcePath = "SoraStore/SoraMart";
         public const string RootName = "SORA MART - licensed model store";
+        internal const string FrontageName = "SORA MART entrance paving";
+        internal const string PaversName = "SIDEWALK/SORA MART pavers";
+        internal const string CanopyName = "Store canopy shelter";
+        private const string CurbsName = "CURB/SORA MART concrete blocks";
         public static readonly Bounds Interior = new Bounds(new Vector3(0, 2, .1f), new Vector3(13.6f, 3.6f, 10.6f));
 
         public static bool TryBuild(Transform world)
@@ -42,7 +46,7 @@ namespace Sora.AfterTheRain.Demo
 
             Solid(store.transform, "Store roof shelter", new Vector3(0, 4.4f, .1f), new Vector3(14.45f, .2f, 11.1f));
             Solid(store.transform, "Interior ceiling shelter", new Vector3(0, 3.12f, .1f), new Vector3(13.8f, .06f, 10.7f));
-            Solid(store.transform, "Store canopy shelter", new Vector3(0, 3.83f, -5.95f), new Vector3(14.5f, .2f, 1.95f));
+            Solid(store.transform, CanopyName, new Vector3(0, 3.83f, -5.95f), new Vector3(14.5f, .2f, 1.95f));
             Solid(store.transform, "Chilled drinks cabinet", new Vector3(6.35f, 1.45f, -.85f), new Vector3(.85f, 2.9f, 5.95f));
             Solid(store.transform, "Coffee service counter", new Vector3(-6.25f, .55f, 1.6f), new Vector3(1.05f, 1.1f, 2.6f));
             Solid(store.transform, "Vending machine", new Vector3(-6.15f, .95f, -6.05f), new Vector3(1.02f, 1.9f, .85f));
@@ -56,14 +60,22 @@ namespace Sora.AfterTheRain.Demo
                     lamp.transform.localPosition = new Vector3((index % 3 - 1) * 4.4f, 2.87f, index / 3 * 4.9f - 2.4f);
                     lamp.type = LightType.Point;
                     lamp.color = new Color(1f, .92f, .82f);
-                    lamp.intensity = 6;
+                    lamp.intensity = 4.5f;
                     lamp.range = 7.5f;
+                    if (index == 1)
+                    {
+                        lamp.type = LightType.Spot;
+                        lamp.transform.localRotation = Quaternion.Euler(90, 0, 0);
+                        lamp.spotAngle = 115;
+                        lamp.innerSpotAngle = 75;
+                        SetContactShadows(lamp, .55f);
+                    }
                 }
                 else if (lamp.name == "Front neon")
                 {
                     lamp.transform.localPosition = new Vector3(0, 3.15f, -6.2f);
                     lamp.color = new Color(1f, .93f, .84f);
-                    lamp.intensity = 2.5f;
+                    lamp.intensity = 1.55f;
                     lamp.range = 10;
                 }
             }
@@ -73,18 +85,38 @@ namespace Sora.AfterTheRain.Demo
             spill.transform.localRotation = Quaternion.Euler(48, 180, 0);
             spill.type = LightType.Spot;
             spill.spotAngle = 125;
-            spill.innerSpotAngle = 85;
+            spill.innerSpotAngle = 68;
             spill.color = new Color(1, .92f, .82f);
-            spill.intensity = 8;
+            spill.intensity = 5.4f;
             spill.range = 16;
-            spill.shadows = LightShadows.None;
+            SetContactShadows(spill, .72f);
             // ponytail: decorative stock; bind individual displays when inventory gains per-SKU state.
             Debug.Log("SORA MART: authored exterior/interior loaded; existing POS, stock and save anchors retained.");
             return true;
         }
 
-        public static void FitCityNeighbors(GameObject v03, GameObject v05)
+        private static void SetContactShadows(Light lamp, float strength)
         {
+            lamp.shadows = LightShadows.Soft;
+            lamp.shadowStrength = strength;
+            lamp.shadowBias = .022f;
+            lamp.shadowNormalBias = .15f;
+            lamp.shadowNearPlane = .2f;
+        }
+
+        public static void FitCityNeighbors(GameObject v03, GameObject v05, Transform store)
+        {
+            var prefab = Resources.Load<GameObject>("SoraStore/SoraMartFrontage");
+            if (prefab != null)
+            {
+                var frontage = Object.Instantiate(prefab, store, false).transform;
+                frontage.name = FrontageName;
+                foreach (var filter in frontage.GetComponentsInChildren<MeshFilter>())
+                    if (filter.name == PaversName || filter.name == CurbsName)
+                        filter.gameObject.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
+                ClipCityStrip(v03, frontage, "SIDEWALK/NE/S", PaversName);
+                ClipCityStrip(v03, frontage, "CURB/NE/S", CurbsName);
+            }
             var bay = v03.GetComponentsInChildren<MeshRenderer>().Where(r =>
                 r.name.StartsWith("V03/CC0_FACADE/NE-02/0/")).ToArray();
             if (bay.Length > 0)
@@ -119,6 +151,32 @@ namespace Sora.AfterTheRain.Demo
                 collider.enabled = false;
                 if (Application.isPlaying) Object.Destroy(collider); else Object.DestroyImmediate(collider);
             }
+        }
+
+        private static void ClipCityStrip(GameObject city, Transform frontage, string original, string replacement)
+        {
+            var strip = city.GetComponentsInChildren<MeshRenderer>().FirstOrDefault(r => r.name == original);
+            var section = frontage.GetComponentsInChildren<MeshCollider>().FirstOrDefault(r => r.name == replacement);
+            if (strip == null || section == null || !strip.TryGetComponent<Collider>(out var collider)) return;
+            Bounds bounds = strip.bounds;
+            Bounds cut = section.bounds;
+            if (!bounds.Intersects(cut)) return;
+            strip.enabled = false;
+            collider.enabled = false;
+            AddStripRemainder(city.transform, strip, bounds.min.x, Mathf.Min(cut.min.x, bounds.max.x));
+            AddStripRemainder(city.transform, strip, Mathf.Max(cut.max.x, bounds.min.x), bounds.max.x);
+        }
+
+        private static void AddStripRemainder(Transform parent, MeshRenderer strip, float minX, float maxX)
+        {
+            if (minX >= maxX) return;
+            var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            block.name = strip.name + " remainder";
+            block.transform.SetParent(parent, false);
+            Bounds bounds = strip.bounds;
+            block.transform.position = new Vector3((minX + maxX) * .5f, bounds.center.y, bounds.center.z);
+            block.transform.localScale = new Vector3(maxX - minX, bounds.size.y, bounds.size.z);
+            block.GetComponent<MeshRenderer>().sharedMaterial = strip.sharedMaterial;
         }
 
         private static void Solid(Transform root, string name, Vector3 center, Vector3 size)
