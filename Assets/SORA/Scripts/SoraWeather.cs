@@ -46,6 +46,11 @@ namespace Sora.AfterTheRain.Demo
         {
             kind = SoraWeatherKind.HeavyRain, rain = 1, wetness = 1, puddles = .9f, automaticCycle = false
         };
+        // TagManager layer 6. Rain cover is included in weather queries and excluded from the camera sweep.
+        internal const int RainCoverLayer = 6;
+        internal const int RainCoverMask = 1 << RainCoverLayer;
+        internal const int RainCollisionMask = Physics.DefaultRaycastLayers & ~((1 << 4) | (1 << 5));
+
         public float Shelter { get; private set; }
         public SoraWetSurfaces Surfaces { get; private set; }
         public ParticleSystem Rain { get; private set; }
@@ -80,7 +85,9 @@ namespace Sora.AfterTheRain.Demo
             var shape = rain.shape;
             shape.rotation = new Vector3(90, 0, 0);
             shape.scale = new Vector3(32, 32, .5f);
+            AddAwningCover(world);
             var collision = rain.collision;
+            collision.collidesWith = RainCollisionMask;
             collision.sendCollisionMessages = true;
             var renderer = rain.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Stretch;
@@ -117,6 +124,34 @@ namespace Sora.AfterTheRain.Demo
             return weather;
         }
 
+        public static void AddAwningCover(Transform world)
+        {
+            foreach (var renderer in world.GetComponentsInChildren<MeshRenderer>())
+            {
+                if (!renderer.enabled || !IsAwning(renderer.name) || renderer.GetComponent<Collider>() != null ||
+                    renderer.transform.Find("Rain cover") != null) continue;
+                var mesh = renderer.GetComponent<MeshFilter>()?.sharedMesh;
+                if (mesh == null || renderer.bounds.min.y < 2.2f) continue;
+                // ponytail: a local box follows the flat canopy footprint. Author tighter proxies for curved shelters.
+                var cover = new GameObject("Rain cover") { layer = RainCoverLayer };
+                cover.transform.SetParent(renderer.transform, false);
+                var box = cover.AddComponent<BoxCollider>();
+                box.excludeLayers = ~0;
+                box.layerOverridePriority = 1;
+                box.center = mesh.bounds.center;
+                box.size = Vector3.Max(mesh.bounds.size, Vector3.one * .04f);
+            }
+            Physics.SyncTransforms();
+        }
+
+        private static bool IsAwning(string name)
+        {
+            return name == "Roof eave" || name == "Bus stop roof" || name == "Ramen Tiled Eaves" ||
+                name == "Izakaya Eaves" || name == "Awning" || name.StartsWith("Existing frontage projecting awning ", StringComparison.Ordinal) ||
+                name.EndsWith("/awning", StringComparison.OrdinalIgnoreCase) ||
+                name.IndexOf("/awning/", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         private AudioSource Loop(string name)
         {
             var audio = gameObject.AddComponent<AudioSource>();
@@ -139,7 +174,7 @@ namespace Sora.AfterTheRain.Demo
         public bool IsSheltered(Vector3 position)
         {
             int count = Physics.RaycastNonAlloc(position + Vector3.up * .25f, Vector3.up, roofHits,
-                40, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                40, RainCollisionMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
                 if (roofHits[i].collider.GetComponentInParent<SoraDemoCharacter>() == null) return true;
             return count == roofHits.Length; // Dense overhead geometry: fold conservatively.
@@ -184,7 +219,8 @@ namespace Sora.AfterTheRain.Demo
             if (splashes >= 4) return;
             int count = Rain.GetCollisionEvents(other, collisions);
             for (int i = 0; i < count && splashes < 4; i++)
-                if ((collisions[i].intersection - core.ActiveCharacter.transform.position).sqrMagnitude < 144 &&
+                if (collisions[i].normal.y > .8f &&
+                    (collisions[i].intersection - core.ActiveCharacter.transform.position).sqrMagnitude < 144 &&
                     Surfaces.EmitSplash(collisions[i].intersection)) splashes++;
         }
 
