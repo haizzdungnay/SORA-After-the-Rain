@@ -13,7 +13,16 @@ namespace Sora.AfterTheRain.Demo
             public readonly string Id;
             public readonly int TwinIndex;
             public readonly float Height;
-            public string Label => (Id == "MaleRover" ? "Male Rover" : Id) + " | " + Mathf.RoundToInt(Height * 100) + " cm";
+            public string Label
+            {
+                get
+                {
+                    string label = Id == "MaleRover" ? "Male Rover" : Id;
+                    if (Id == "ShinanoServantNTR") label = "Shinano Servant (NTR local)";
+                    if (Id == "ShinanoClothNTR") label = "Shinano Cloth (NTR local)";
+                    return label + " | " + Mathf.RoundToInt(Height * 100) + " cm";
+                }
+            }
             public GameObject Prefab => Resources.Load<GameObject>(ResourceFolder + Id);
 
             internal Model(string id, int twinIndex, float height) { Id = id; TwinIndex = twinIndex; Height = height; }
@@ -26,10 +35,21 @@ namespace Sora.AfterTheRain.Demo
             new Model("MaleRover", 0, 1.80f), new Model("Zhongli", 0, 1.80f)
         });
 
+        public static readonly IReadOnlyList<Model> LocalOnly = Array.AsReadOnly(new[]
+        {
+            new Model("ShinanoServantNTR", 1, 1.65f), new Model("ShinanoClothNTR", 1, 1.65f)
+        });
+
         public static Model Find(string id)
         {
-            foreach (var model in All) if (model.Id == id) return model;
+            foreach (var model in ForSelection()) if (model.Id == id) return model;
             return null;
+        }
+
+        public static IEnumerable<Model> ForSelection()
+        {
+            foreach (var model in All) yield return model;
+            foreach (var model in LocalOnly) yield return model;
         }
 
         public static bool IsAllowed(int twinIndex, string id) => Find(id)?.TwinIndex == twinIndex;

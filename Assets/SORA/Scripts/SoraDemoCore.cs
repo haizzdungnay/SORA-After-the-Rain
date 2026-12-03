@@ -111,7 +111,7 @@ namespace Sora.AfterTheRain.Demo
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) SetModelSelectionOpen(false);
                 int key = 0;
                 for (int twin = 0; twin < 2; twin++)
-                    foreach (var model in SoraCharacterModels.All)
+                    foreach (var model in SoraCharacterModels.ForSelection())
                         if (model.TwinIndex == twin && Input.GetKeyDown(KeyCode.Alpha1 + key++)) SelectCharacterModel(twin, model.Id);
                 return;
             }
@@ -385,7 +385,7 @@ namespace Sora.AfterTheRain.Demo
             GUILayout.BeginArea(new Rect((Screen.width - width) / 2, (Screen.height - height) / 2, width, height), GUI.skin.box);
             modelMenuScroll = GUILayout.BeginScrollView(modelMenuScroll);
             GUILayout.Label("CHON NGOAI HINH HAI NHAN VAT", titleStyle);
-            GUILayout.Label("Chon bang chuot hoac phim 1-6. F5 luu ca ngoai hinh va progress.", infoStyle);
+            GUILayout.Label("Chon bang chuot hoac phim so. F5 luu ca ngoai hinh va progress.", infoStyle);
             GUILayout.Space(12);
             GUILayout.BeginHorizontal();
             int key = 0;
@@ -393,7 +393,7 @@ namespace Sora.AfterTheRain.Demo
             {
                 GUILayout.BeginVertical(GUILayout.Width((width - 40) / 2));
                 GUILayout.Label(twin == 0 ? "Tei Toshiharu - Nam" : "Tei Akiko - Nu", hudStyle);
-                foreach (var model in SoraCharacterModels.All)
+                foreach (var model in SoraCharacterModels.ForSelection())
                 {
                     if (model.TwinIndex != twin) continue;
                     bool available = model.Prefab != null;

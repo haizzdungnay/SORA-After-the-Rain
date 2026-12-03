@@ -37,6 +37,12 @@ __pycache__/
 /TestResults/
 /Artifacts/
 
+# Local reference game builds and extracted commercial game data (keep out of GitHub)
+/Data tham khảo/
+
+# Local-only extracted character and animation staging for NTR Master reference
+/Assets/SORA/Characters/LocalImported/NTRMaster/
+
 # Original third-party street reference models and Blender audit outputs (local only)
 /LocalReferenceAssets/
 
@@ -50,3 +56,4 @@ __pycache__/
 # Owner-held source packages contain AFX-derived geometry; keep local.
 /3d model enviroment/SORA_Neighborhood_V05_Kenney_Private_2026-11-06.zip
 /3d model enviroment/SORA_Unity_Private_AFX_Install_2026-11-09.zip
+/Assets/SORA/Characters/LocalImported/NTRMaster.meta
