@@ -1,0 +1,105 @@
+{
+  "assets": {
+    "floor": {
+      "asset": "Tiles040",
+      "page": "https://ambientcg.com/view?id=Tiles040",
+      "license": "CC0-1.0",
+      "maps": {
+        "color": {
+          "source": "https://ambientcg.com/get?file=Tiles040_1K-PNG.zip",
+          "source_file": "Tiles040_1K-PNG_Color.png",
+          "file": "floor-color.jpg",
+          "sha256": "f2791e618b7b5b61f388440783274054df52e86c89ababfd4a09ae4da8792cde"
+        },
+        "normal": {
+          "source": "https://ambientcg.com/get?file=Tiles040_1K-PNG.zip",
+          "source_file": "Tiles040_1K-PNG_NormalGL.png",
+          "file": "floor-normal.png",
+          "sha256": "589cdef0fa4c53e0f561d0fe76c24773784f1b935dbd1c032cd951fc3ec4cc1c"
+        },
+        "roughness": {
+          "source": "https://ambientcg.com/get?file=Tiles040_1K-PNG.zip",
+          "source_file": "Tiles040_1K-PNG_Roughness.png",
+          "file": "floor-roughness.png",
+          "sha256": "a5c267f01bd77e94d9f2998b307f766daa63de17685537f1bdf9f60ddd609d8f"
+        }
+      }
+    },
+    "wall": {
+      "asset": "white_stucco",
+      "page": "https://polyhaven.com/a/white_stucco",
+      "license": "CC0-1.0",
+      "maps": {
+        "color": {
+          "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_stucco/white_stucco_diff_1k.jpg",
+          "source_file": "white_stucco_diff_1k.jpg",
+          "file": "wall-color.jpg",
+          "sha256": "159b7389e155dcf8007e8412f0a3645a486ca9bd002a63efebaf50d27723a3c0"
+        },
+        "normal": {
+          "source": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/white_stucco/white_stucco_nor_gl_1k.png",
+          "source_file": "white_stucco_nor_gl_1k.png",
+          "file": "wall-normal.png",
+          "sha256": "e132959d5d1441fcf4c0ff75afc4231e926591f52f038b42a2463d8c11fd6f7d"
+        },
+        "roughness": {
+          "source": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/white_stucco/white_stucco_rough_1k.png",
+          "source_file": "white_stucco_rough_1k.png",
+          "file": "wall-roughness.png",
+          "sha256": "c1c9303dca007b51efea1ca6901db61fd33316c5cfb1105cd34342a8c5d2e86a"
+        }
+      }
+    },
+    "apron": {
+      "asset": "concrete_pavement_02",
+      "page": "https://polyhaven.com/a/concrete_pavement_02",
+      "license": "CC0-1.0",
+      "maps": {
+        "color": {
+          "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement_02/concrete_pavement_02_diff_1k.jpg",
+          "source_file": "concrete_pavement_02_diff_1k.jpg",
+          "file": "apron-color.jpg",
+          "sha256": "84163034c2f182c77826d17395e078ce97e18c00e0f3ccd0d8b0c755eb73c4b0"
+        },
+        "normal": {
+          "source": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/concrete_pavement_02/concrete_pavement_02_nor_gl_1k.png",
+          "source_file": "concrete_pavement_02_nor_gl_1k.png",
+          "file": "apron-normal.png",
+          "sha256": "8a0b081a426fa45db383af9cc17a9c0aadc8199a51d399948fe50c16ef076669"
+        },
+        "roughness": {
+          "source": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/concrete_pavement_02/concrete_pavement_02_rough_1k.png",
+          "source_file": "concrete_pavement_02_rough_1k.png",
+          "file": "apron-roughness.png",
+          "sha256": "90959bd4adb137a7382d8f046ecdc8d3070fa18a5def26ebf5a16dbb4bca4b52"
+        }
+      }
+    },
+    "curb": {
+      "asset": "concrete_wall_008",
+      "page": "https://polyhaven.com/a/concrete_wall_008",
+      "license": "CC0-1.0",
+      "maps": {
+        "color": {
+          "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_diff_1k.jpg",
+          "source_file": "concrete_wall_008_diff_1k.jpg",
+          "file": "curb-color.jpg",
+          "sha256": "4918c3285f229c47ee10f2dfbac8a5154a77af8c27492e7da8584980b0a5d19f"
+        },
+        "normal": {
+          "source": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/concrete_wall_008/concrete_wall_008_nor_gl_1k.png",
+          "source_file": "concrete_wall_008_nor_gl_1k.png",
+          "file": "curb-normal.png",
+          "sha256": "6db15acc900b7a56552b0bf7171a55b6747a233106166824afae7ad0ca786211"
+        },
+        "roughness": {
+          "source": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/concrete_wall_008/concrete_wall_008_rough_1k.png",
+          "source_file": "concrete_wall_008_rough_1k.png",
+          "file": "curb-roughness.png",
+          "sha256": "08ce82aae9deb0c76106a8ac1c359fcb4685787b2afc3d7e4c5d131d437cd3f2"
+        }
+      }
+    }
+  },
+  "processing": "8-bit color/normal/roughness; 1K color and floor/apron maps; wall/curb data maps at 512. Floor toned warm neutral and roughness remapped for satin terrazzo. Wall warmed and darkened. Curb color desaturated."
+}

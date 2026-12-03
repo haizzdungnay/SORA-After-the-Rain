@@ -112,9 +112,6 @@ namespace Sora.AfterTheRain.Demo
                 v05.transform.localPosition = Vector3.zero;
                 v05.transform.localRotation = Quaternion.identity;
                 v05.transform.localScale = Vector3.one;
-                if (world.Find(SoraMartVisuals.RootName) != null)
-                    SoraMartVisuals.FitCityNeighbors(v03, v05);
-
                 // V06 is additive ART DETAIL ONLY: 60 storefronts / 3,301 nodes.
                 // It must load once, at the same transform as V05, without collider duplication.
                 int v06Renderers = 0;
@@ -136,6 +133,8 @@ namespace Sora.AfterTheRain.Demo
                 BuildOriginalBuildingCollisions(city, layout);
                 AddGroundColliders(v03);
                 AddGroundColliders(v05);
+                var store = world.Find(SoraMartVisuals.RootName);
+                if (store != null) SoraMartVisuals.FitCityNeighbors(v03, v05, store);
                 RenderSettings.skybox = null;
                 var moon = new GameObject("City night fill");
                 moon.transform.SetParent(city, false);
