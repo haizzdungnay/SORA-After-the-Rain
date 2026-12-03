@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -59,16 +60,16 @@ namespace Sora.AfterTheRain.Demo.Editor
             }
             if (profile.TryGet(out Bloom bloom))
             {
-                bloom.intensity.Override(.25f);
-                bloom.threshold.Override(1.1f);
+                bloom.intensity.Override(.18f);
+                bloom.threshold.Override(1.4f);
                 EditorUtility.SetDirty(bloom);
             }
             if (profile.TryGet(out Tonemapping tone)) tone.mode.Override(TonemappingMode.Neutral);
             if (profile.TryGet(out ColorAdjustments color))
             {
-                color.postExposure.Override(.35f);
-                color.contrast.Override(12);
-                color.saturation.Override(8);
+                color.postExposure.Override(.2f);
+                color.contrast.Override(8);
+                color.saturation.Override(4);
                 EditorUtility.SetDirty(color);
             }
             var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/SORA/Settings/SoraPipeline.asset");
@@ -76,6 +77,8 @@ namespace Sora.AfterTheRain.Demo.Editor
             {
                 pipeline.maxAdditionalLightsCount = 8;
                 var settings = new SerializedObject(pipeline);
+                settings.FindProperty("m_AdditionalLightShadowsSupported").boolValue = true;
+                settings.FindProperty("m_SoftShadowsSupported").boolValue = true;
                 settings.FindProperty("m_ReflectionProbeBlending").boolValue = true;
                 settings.FindProperty("m_ReflectionProbeBoxProjection").boolValue = true;
                 settings.ApplyModifiedPropertiesWithoutUndo();
@@ -93,11 +96,36 @@ namespace Sora.AfterTheRain.Demo.Editor
                     if (post.objectReferenceValue == null) throw new InvalidOperationException("URP PostProcessData missing");
                     serialized.ApplyModifiedPropertiesWithoutUndo();
                 }
+                AddStoreContactOcclusion(renderer);
             }
             EditorUtility.SetDirty(puddle);
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssets();
             Debug.Log("SORA WEATHER SETUP: textures/audio, materials, night Volume and renderer post-process prepared.");
+        }
+
+        private static void AddStoreContactOcclusion(UniversalRendererData renderer)
+        {
+            if (renderer.rendererFeatures.OfType<ScreenSpaceAmbientOcclusion>().Any()) return;
+            var feature = ScriptableObject.CreateInstance<ScreenSpaceAmbientOcclusion>();
+            feature.name = "ScreenSpaceAmbientOcclusion";
+            var settings = new SerializedObject(feature).FindProperty("m_Settings");
+            settings.FindPropertyRelative("Downsample").boolValue = true;
+            settings.FindPropertyRelative("Source").enumValueIndex = 0; // Reconstruct from depth.
+            settings.FindPropertyRelative("Intensity").floatValue = .95f;
+            settings.FindPropertyRelative("Radius").floatValue = .24f;
+            settings.FindPropertyRelative("DirectLightingStrength").floatValue = .2f;
+            settings.FindPropertyRelative("Falloff").floatValue = 22;
+            settings.serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.AddObjectToAsset(feature, renderer);
+            AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out string _, out long localId);
+            var serialized = new SerializedObject(renderer);
+            var features = serialized.FindProperty("m_RendererFeatures");
+            var ids = serialized.FindProperty("m_RendererFeatureMap");
+            features.GetArrayElementAtIndex(features.arraySize++).objectReferenceValue = feature;
+            ids.GetArrayElementAtIndex(ids.arraySize++).longValue = localId;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            renderer.SetDirty();
         }
 
         private static Material Material(string name, string shaderName)

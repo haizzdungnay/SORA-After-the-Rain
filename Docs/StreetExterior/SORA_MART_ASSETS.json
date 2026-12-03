@@ -1,6 +1,6 @@
 {
   "asset": "Assets/Resources/SoraStore/SoraMart.glb",
-  "sha256": "29a90598580e5d66b62fc7fc962bda87dcca399e674e1c28f510ac454f033193",
+  "sha256": "7dd1ce3cb8afef39c64a193a3e32f6be4ed0015c1c9edd8fe7b97e45d5b1ac0d",
   "source": "ArtSource/ThirdParty/CC0/IzakayaAlley/izakaya_starter_scene.glb",
   "source_sha256": "693cebbe5a8cf9e30710c707adfb1daf76140b28a14f289cdca9ebd879e0748f",
   "source_groups": [
@@ -13,6 +13,9 @@
   "rights": "CC0, CC-BY 3.0 and CC-BY 4.0 source models plus original SORA architecture; OFL 1.1 signage font; no AFX geometry; retain ArtSource/ThirdParty/SoraMart/ATTRIBUTION.md",
   "model_source_manifest": "ArtSource/ThirdParty/SoraMart/manifest.json",
   "model_source_manifest_sha256": "cf724eae0d17ce62e42aa014f2630bfd6a9b21265c34f74a3b2576e4893bc1b7",
+  "frontage_asset": "Assets/Resources/SoraStore/SoraMartFrontage.glb",
+  "frontage_sha256": "55cc4a5373d41c763cb2f283410a94af942c3d288616bb2e757222552ded3a59",
+  "surface_source_manifest": "ArtSource/ThirdParty/CC0/SoraMartSurfaces/SOURCE.json",
   "model_placements": {
     "gondola": 6,
     "fc_bleach_01": 15,

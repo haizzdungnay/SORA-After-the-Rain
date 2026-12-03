@@ -112,9 +112,6 @@ namespace Sora.AfterTheRain.Demo
                 v05.transform.localPosition = Vector3.zero;
                 v05.transform.localRotation = Quaternion.identity;
                 v05.transform.localScale = Vector3.one;
-                if (world.Find(SoraMartVisuals.RootName) != null)
-                    SoraMartVisuals.FitCityNeighbors(v03, v05);
-
                 // V06 is additive ART DETAIL ONLY: 60 storefronts / 3,301 nodes.
                 // It must load once, at the same transform as V05, without collider duplication.
                 int v06Renderers = 0;
@@ -136,14 +133,16 @@ namespace Sora.AfterTheRain.Demo
                 BuildOriginalBuildingCollisions(city, layout);
                 AddGroundColliders(v03);
                 AddGroundColliders(v05);
+                var store = world.Find(SoraMartVisuals.RootName);
+                if (store != null) SoraMartVisuals.FitCityNeighbors(v03, v05, store);
                 RenderSettings.skybox = null;
                 var moon = new GameObject("City night fill");
                 moon.transform.SetParent(city, false);
                 moon.transform.localRotation = Quaternion.Euler(48f, -30f, 0f);
                 var light = moon.AddComponent<Light>();
                 light.type = LightType.Directional;
-                light.color = new Color(.42f, .56f, 1f);
-                light.intensity = .45f;
+                light.color = new Color(.52f, .65f, 1f);
+                light.intensity = .22f;
 
                 // Imported GLBs are render meshes, NOT collision geometry.
                 BuildCollisionProxies(city, proxyData);
