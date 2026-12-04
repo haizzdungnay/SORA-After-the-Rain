@@ -53,6 +53,18 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def strip_source_animation_events(path: Path) -> None:
+    """Remove source-game audio callbacks; SORA owns footstep/audio dispatch."""
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    normalized = re.sub(
+        r"(?ms)^  m_Events:\n.*?(?=^  m_[A-Za-z]|\Z)",
+        "  m_Events: []\n",
+        text,
+    )
+    if normalized != text:
+        path.write_text(normalized, encoding="utf-8", newline="\n")
+
+
 def read_rows() -> dict[str, dict[str, str]]:
     with MANIFEST_PATH.open(newline="", encoding="utf-8-sig") as handle:
         return {row["RelativePath"]: row for row in csv.DictReader(handle)}
@@ -699,6 +711,8 @@ def main() -> None:
             shutil.copy2(source_path, destination)
         elif sha256(destination) != sha256(source_path):
             asset_status = "local-only existing preserved; Unity-normalized payload"
+        if row["UnityType"] == "AnimationClip" and row["Category"] == "Motion":
+            strip_source_animation_events(destination)
         source_meta = source_path.with_name(source_path.name + ".meta")
         destination_meta = destination.with_name(destination.name + ".meta")
         if not source_meta.is_file():

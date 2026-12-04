@@ -1,5 +1,6 @@
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Sora.AfterTheRain.Demo
 {
@@ -40,6 +41,15 @@ namespace Sora.AfterTheRain.Demo
                 if (solids.Any(key => filter.name.StartsWith("IMPORTED | " + key + " | ")))
                     filter.gameObject.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
 
+            foreach (var meshRenderer in store.GetComponentsInChildren<MeshRenderer>())
+            {
+                var mats = meshRenderer.sharedMaterials;
+                if (mats != null && mats.Length > 0 && mats.All(m => m != null && m.renderQueue >= 3000))
+                    meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                else if (meshRenderer.name.StartsWith("SORA MART | "))
+                    meshRenderer.shadowCastingMode = ShadowCastingMode.TwoSided;
+            }
+
             Solid(store.transform, "Store roof shelter", new Vector3(0, 4.4f, .1f), new Vector3(14.45f, .2f, 11.1f));
             Solid(store.transform, "Interior ceiling shelter", new Vector3(0, 3.12f, .1f), new Vector3(13.8f, .06f, 10.7f));
             Solid(store.transform, "Store canopy shelter", new Vector3(0, 3.83f, -5.95f), new Vector3(14.5f, .2f, 1.95f));
@@ -58,6 +68,15 @@ namespace Sora.AfterTheRain.Demo
                     lamp.color = new Color(1f, .92f, .82f);
                     lamp.intensity = 6;
                     lamp.range = 7.5f;
+                    lamp.shadows = index == 1 ? LightShadows.Soft : LightShadows.None;
+                    if (index == 1)
+                    {
+                        lamp.shadowStrength = .45f;
+                        lamp.shadowBias = .04f;
+                        lamp.shadowNormalBias = .35f;
+                        lamp.shadowNearPlane = .2f;
+                        lamp.shadowResolution = LightShadowResolution.Medium;
+                    }
                 }
                 else if (lamp.name == "Front neon")
                 {
@@ -65,6 +84,7 @@ namespace Sora.AfterTheRain.Demo
                     lamp.color = new Color(1f, .93f, .84f);
                     lamp.intensity = 2.5f;
                     lamp.range = 10;
+                    lamp.shadows = LightShadows.None;
                 }
             }
             var spill = new GameObject("SORA storefront rain spill").AddComponent<Light>();
@@ -77,7 +97,12 @@ namespace Sora.AfterTheRain.Demo
             spill.color = new Color(1, .92f, .82f);
             spill.intensity = 8;
             spill.range = 16;
-            spill.shadows = LightShadows.None;
+            spill.shadows = LightShadows.Soft;
+            spill.shadowStrength = .72f;
+            spill.shadowBias = .03f;
+            spill.shadowNormalBias = .35f;
+            spill.shadowNearPlane = .25f;
+            spill.shadowResolution = LightShadowResolution.High;
             // ponytail: decorative stock; bind individual displays when inventory gains per-SKU state.
             Debug.Log("SORA MART: authored exterior/interior loaded; existing POS, stock and save anchors retained.");
             return true;

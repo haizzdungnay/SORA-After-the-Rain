@@ -126,5 +126,47 @@ namespace Sora.AfterTheRain.Demo.Tests
                 if (openedForTest) EditorSceneManager.CloseScene(scene, true);
             }
         }
+
+        [Test]
+        public void SelectiveStoreShadowsAvoidAllPointLightsAndKeepGlassNonCasting()
+        {
+            var root = new GameObject("Store shadow policy test");
+            try
+            {
+                var lamps = new Light[6];
+                for (int i = 0; i < lamps.Length; i++)
+                {
+                    lamps[i] = new GameObject("Warm store lamp " + i).AddComponent<Light>();
+                    lamps[i].transform.SetParent(root.transform, false);
+                }
+                var neon = new GameObject("Front neon").AddComponent<Light>();
+                neon.transform.SetParent(root.transform, false);
+
+                Assert.That(SoraMartVisuals.TryBuild(root.transform), Is.True);
+                Assert.That(lamps.Count(l => l.shadows == LightShadows.Soft), Is.EqualTo(1),
+                    "Enable soft shadow on one key store lamp only, not all six point lights.");
+                Assert.That(lamps[1].shadows, Is.EqualTo(LightShadows.Soft));
+                Assert.That(neon.shadows, Is.EqualTo(LightShadows.None));
+
+                var spill = root.GetComponentsInChildren<Light>().Single(l => l.name == "SORA storefront rain spill");
+                Assert.That(spill.shadows, Is.EqualTo(LightShadows.Soft));
+
+                var store = root.transform.Find(SoraMartVisuals.RootName);
+                var renderers = store.GetComponentsInChildren<MeshRenderer>();
+                var glass = renderers.Where(r => r.sharedMaterials.Length > 0 &&
+                    r.sharedMaterials.All(m => m != null && m.renderQueue >= 3000)).ToArray();
+                Assert.That(glass, Is.Not.Empty);
+                Assert.That(glass.All(r => r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off), Is.True);
+
+                var roof = renderers.Single(r => r.name == "SORA MART | SORA | acoustic ceiling");
+                var ceiling = renderers.Single(r => r.name == "SORA MART | SORA | interior acoustic panels");
+                Assert.That(roof.shadowCastingMode, Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.TwoSided));
+                Assert.That(ceiling.shadowCastingMode, Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.TwoSided));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
     }
 }

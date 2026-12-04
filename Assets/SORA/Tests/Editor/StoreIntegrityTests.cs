@@ -213,5 +213,27 @@ namespace Sora.AfterTheRain.Demo.Tests
             Call("RestoreSave", invalid);
             Assert.That(core.State, Is.SameAs(before));
         }
+
+        [Test]
+        public void SeatInteractionCancelsDraftTogglesSitAndLeavesStoreUntouched()
+        {
+            var seat = Component<SoraInteractable>("Test seat");
+            seat.kind = InteractKind.Seat;
+            seat.transform.position = new Vector3(2.8f, 0f, -6.25f);
+            seat.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            Assert.That(core.ActiveCharacter.IsSitting, Is.False);
+            Assert.That(seat.PromptFor(core.ActiveCharacter), Is.EqualTo("Ngoi nghi"));
+            Interact(InteractKind.Register);
+            Assert.That(core.HasPendingSale, Is.True);
+            Call("Interact", seat);
+            Assert.That(core.ActiveCharacter.IsSitting, Is.True);
+            Assert.That(core.HasPendingSale, Is.False);
+            Assert.That(seat.PromptFor(core.ActiveCharacter), Is.EqualTo("Dung day"));
+            Call("Interact", seat);
+            Assert.That(core.ActiveCharacter.IsSitting, Is.False);
+            Assert.That(core.State.storeCash, Is.Zero);
+            Assert.That(core.State.shelfStock, Is.EqualTo(8));
+            Assert.That(core.State.sales, Is.Zero);
+        }
     }
 }

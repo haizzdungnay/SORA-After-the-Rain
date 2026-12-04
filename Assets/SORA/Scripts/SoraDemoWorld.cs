@@ -21,6 +21,7 @@ namespace Sora.AfterTheRain.Demo
             SetupShop();
             SoraMartVisuals.TryBuild(world);
             SetupUmbrellaStand();
+            SetupRestBench();
 
             // REAL 3D CITY, NOT A STAGING-ONLY MODEL:
             // GLB files in Assets/Resources are imported by glTFast into Unity
@@ -250,6 +251,18 @@ namespace Sora.AfterTheRain.Demo
             TagInteract(anchor, InteractKind.UmbrellaStand, "Gia de o");
         }
 
+        private static void SetupRestBench()
+        {
+            var bench = new GameObject("Storefront rest bench");
+            bench.transform.SetParent(world, false);
+            bench.transform.position = new Vector3(2.8f, 0f, -6.25f);
+            bench.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            Cube("Bench seat", new Vector3(2.8f, .44f, -6.25f), new Vector3(1.35f, .07f, .44f), wood, world, false);
+            Cube("Bench leg left", new Vector3(2.25f, .21f, -6.25f), new Vector3(.08f, .42f, .38f), metal, world, false);
+            Cube("Bench leg right", new Vector3(3.35f, .21f, -6.25f), new Vector3(.08f, .42f, .38f), metal, world, false);
+            TagInteract(bench, InteractKind.Seat, "Ngoi nghi");
+        }
+
         private static void SetupStreet()
         {
             // Broad wet asphalt main road (width 80m, depth 14m)
@@ -310,6 +323,10 @@ namespace Sora.AfterTheRain.Demo
             GameObject busStop = Cube("Bus stop shelter", new Vector3(8.5f, 1.4f, -23.5f), new Vector3(4.5f, 2.8f, 1.8f), darkGlass, null, false);
             Cube("Bus stop roof", new Vector3(8.5f, 2.85f, -23.5f), new Vector3(5.0f, .18f, 2.4f), metal, null, false);
             Cube("Bus bench", new Vector3(8.5f, .45f, -23.3f), new Vector3(3.2f, .12f, .45f), wood, null, false);
+            var busSeat = new GameObject("Bus bench seat");
+            busSeat.transform.SetParent(world, false);
+            busSeat.transform.position = new Vector3(8.5f, 0f, -23.3f);
+            TagInteract(busSeat, InteractKind.Seat, "Ngoi nghi");
             AddText("TOKYO METRO BUS", new Vector3(8.5f, 2.65f, -22.55f), new Vector3(.24f, .24f, .24f), Color.white);
             TagInteract(busStop, InteractKind.ExitDoor, "Tram xe buyt Tokyo");
         }

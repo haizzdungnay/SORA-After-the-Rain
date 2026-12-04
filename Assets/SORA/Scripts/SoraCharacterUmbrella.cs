@@ -13,12 +13,13 @@ namespace Sora.AfterTheRain.Demo
         private Transform hand, middle;
         private int layer = -1;
         private int gripLayer = -1;
-        private float candidateTime, probeAt, weatherRetryAt;
+        private float candidateTime, probeAt, weatherRetryAt, armWeight = 1f;
         private bool rain, candidate, sheltered, grounded;
         public bool IsReady => layer >= 0 && prop != null;
         public bool IsCarried => owner != null && owner.HasUmbrella;
         public bool WantsOpen { get; private set; }
         public float Lift { get; private set; }
+        public float ArmWeight => armWeight;
         public float OpenAmount => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.45f, .95f, Lift));
         public Transform Prop => prop != null ? prop.transform : null;
         public Vector3 GripPosition => owner.transform.TransformPoint(Vector3.Lerp(
@@ -48,6 +49,7 @@ namespace Sora.AfterTheRain.Demo
         {
             WantsOpen = candidate = rain = false;
             Lift = candidateTime = probeAt = 0;
+            armWeight = 1f;
             if (!IsReady) return;
             animator.SetBool("UmbrellaOpen", false);
             animator.ResetTrigger("UmbrellaAdjust");
@@ -60,7 +62,7 @@ namespace Sora.AfterTheRain.Demo
             if (visible) PoseProp();
         }
 
-        public void Tick(bool isGrounded, bool blocked, float deltaTime)
+        public void Tick(bool isGrounded, bool blocked, float deltaTime, bool suppressRightArm = false)
         {
             if (!IsReady || !IsCarried || !isActiveAndEnabled) return;
             if (weather == null && Time.time >= weatherRetryAt)
@@ -74,7 +76,10 @@ namespace Sora.AfterTheRain.Demo
                 probeAt = Time.time + .08f;
             }
             AdvanceContext(weather != null ? weather.State.rain : 0, sheltered, isGrounded, deltaTime);
-            animator.SetBool("UmbrellaBusy", blocked || !isGrounded || animator.GetFloat("Speed") > .08f);
+            armWeight = Mathf.MoveTowards(armWeight, suppressRightArm ? 0f : 1f, deltaTime * 10f);
+            animator.SetLayerWeight(layer, armWeight);
+            if (gripLayer >= 0) animator.SetLayerWeight(gripLayer, armWeight);
+            animator.SetBool("UmbrellaBusy", blocked || !isGrounded || animator.GetFloat("Speed") > .08f || suppressRightArm);
             if (animator.GetBool("UmbrellaBusy") || !WantsOpen) animator.ResetTrigger("UmbrellaAdjust");
         }
 
@@ -100,14 +105,29 @@ namespace Sora.AfterTheRain.Demo
 
         public void ApplyHandIK()
         {
-            if (!IsReady || !IsCarried || !isActiveAndEnabled) return;
-            animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 1);
+            if (!IsReady || !IsCarried || !isActiveAndEnabled || armWeight <= 0.001f) return;
+            animator.SetIKPositionWeight(AvatarIKGoal.RightHand, armWeight);
             animator.SetIKPosition(AvatarIKGoal.RightHand, GripPosition);
-            animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, .6f);
+            animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, .6f * armWeight);
             animator.SetIKHintPosition(AvatarIKHint.RightElbow, owner.transform.TransformPoint(new Vector3(.25f, .66f, -.02f) * owner.Height));
         }
 
-        private void LateUpdate() { if (IsReady && IsCarried) PoseProp(); }
+        public void ApplyNtrHandPoseFallback()
+        {
+            if (!IsReady || !IsCarried || !isActiveAndEnabled || owner.ModelId == null ||
+                !owner.ModelId.StartsWith("Shinano", System.StringComparison.Ordinal) || armWeight <= .95f ||
+                hand == null || Vector3.Distance(hand.position, GripPosition) <= .045f) return;
+            hand.position = GripPosition;
+        }
+
+        public void ApplyLateVisuals()
+        {
+            if (!IsReady || !IsCarried) return;
+            ApplyNtrHandPoseFallback();
+            PoseProp();
+        }
+
+        private void LateUpdate() => ApplyLateVisuals();
 
         private void PoseProp()
         {
@@ -126,6 +146,7 @@ namespace Sora.AfterTheRain.Demo
         {
             WantsOpen = candidate = rain = false;
             Lift = candidateTime = probeAt = 0;
+            armWeight = 1f;
             if (prop != null) prop.SetActive(false);
             if (animator != null && layer >= 0 && animator.isInitialized)
             {

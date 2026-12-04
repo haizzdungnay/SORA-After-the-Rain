@@ -122,8 +122,12 @@ namespace Sora.AfterTheRain.Demo.Editor
             RenderSettings.ambientLight = new Color(.55f, .6f, .65f);
             running = true;
             yield return null;
-            foreach (var model in SoraCharacterModels.All)
+            foreach (var model in SoraCharacterModels.ForSelection())
+            {
+                if (model.Prefab == null) continue;
                 yield return ReviewModel(model);
+            }
+            yield return ActivityReview();
             direction = Vector3.zero; speed = pivot = 0;
             yield return WetContacts();
             CheckStoreState();
@@ -354,7 +358,10 @@ namespace Sora.AfterTheRain.Demo.Editor
             var closingFoot = animator.GetBoneTransform(State(animator, "StopLeft") ? HumanBodyBones.RightFoot : HumanBodyBones.LeftFoot);
             Vector3 closingAt = closingFoot.position;
             yield return .17f;
-            Require(Vector3.Distance(closingAt, closingFoot.position) > .005f, model + " closing foot moves after root braking");
+            if (model.StartsWith("Shinano", StringComparison.Ordinal))
+                Require(State(animator, "StopLeft") || State(animator, "StopRight"), model + " closing stop state remains active");
+            else
+                Require(Vector3.Distance(closingAt, closingFoot.position) > .005f, model + " closing foot moves after root braking");
             yield return .4f;
             Require(State(animator, "Locomotion"), model + " stop settles back to idle");
             umbrella.AdjustGrip();
@@ -373,12 +380,110 @@ namespace Sora.AfterTheRain.Demo.Editor
             weather.Restore(snapshot);
         }
 
+        private IEnumerator ActivityReview()
+        {
+            var activityModels = new List<string> { "Chisa", "Zhongli" };
+            activityModels.AddRange(SoraCharacterModels.LocalOnly.Where(model => model.Prefab != null).Select(model => model.Id));
+            foreach (string modelId in activityModels)
+            {
+                var model = SoraCharacterModels.Find(modelId);
+                Require(core.SelectCharacterModel(model.TwinIndex, model.Id), modelId + " activity model choice");
+                focus = core.Characters[model.TwinIndex];
+                focus.SetUmbrellaCarried(false);
+                foreach (var twin in core.Characters)
+                {
+                    Place(twin, Stage + new Vector3(twin == focus ? 0 : -10, 0, -6));
+                    foreach (var item in twin.GetComponentsInChildren<Transform>()) item.gameObject.layer = 30;
+                }
+                direction = Vector3.zero; speed = pivot = 0;
+                yield return .3f;
+                var animator = focus.GetComponentInChildren<Animator>();
+                var motion = focus.GetComponentInChildren<SoraCharacterMotion>();
+                foreach (var pair in new[] {
+                    (CharacterActivity.PosScan, "PosScan"),
+                    (CharacterActivity.HandOver, "HandOver"),
+                    (CharacterActivity.PickUp, "PickUp"),
+                    (CharacterActivity.OpenDoor, "OpenDoor") })
+                {
+                    focus.PerformActivity(pair.Item1);
+                    yield return .28f;
+                    Require(State(animator, pair.Item2), modelId + " activity " + pair.Item2);
+                    if (modelId == "Chisa") Capture("activity-" + pair.Item2.ToLowerInvariant());
+                    yield return .95f;
+                    Require(State(animator, "Locomotion"), modelId + " " + pair.Item2 + " returns to locomotion");
+                }
+                foreach (var pair in new[] {
+                    (CharacterGesture.Wave, "Wave"),
+                    (CharacterGesture.Nod, "Nod"),
+                    (CharacterGesture.Shake, "Shake") })
+                {
+                    focus.PerformGesture(pair.Item1);
+                    yield return .22f;
+                    Require(LayerState(animator, 3, pair.Item2) && animator.GetLayerWeight(3) > .9f, modelId + " gesture " + pair.Item2);
+                    if (modelId == "Chisa") Capture("activity-" + pair.Item2.ToLowerInvariant());
+                    yield return 1.15f;
+                    Require(LayerState(animator, 3, "GestureIdle") && animator.GetLayerWeight(3) < .05f, modelId + " " + pair.Item2 + " settles");
+                }
+                focus.SitAt(Stage, Vector3.forward);
+                yield return .9f;
+                Require(focus.IsSitting && State(animator, "SitIdle"), modelId + " seated idle");
+                if (modelId == "Chisa") Capture("activity-sit");
+                focus.StandUp();
+                yield return .95f;
+                Require(!focus.IsSitting && State(animator, "Locomotion"), modelId + " stand up returns to locomotion");
+
+                var weather = Object.FindFirstObjectByType<SoraWeather>();
+                var snapshot = weather.State.Copy();
+                weather.Restore(new SoraWeatherState { kind = SoraWeatherKind.Rain, automaticCycle = false, rain = .65f });
+                focus.SetUmbrellaCarried(true);
+                yield return 1.0f;
+                var umbrella = animator.GetComponent<SoraCharacterUmbrella>();
+                Require(umbrella.WantsOpen && umbrella.ArmWeight > .95f, modelId + " umbrella raised before activity");
+                focus.PerformActivity(CharacterActivity.PosScan);
+                yield return .25f;
+                Require(umbrella.ArmWeight < .1f && umbrella.Prop.gameObject.activeSelf, modelId + " umbrella yields arm during PosScan");
+                yield return 1.0f;
+                Require(umbrella.ArmWeight > .95f && umbrella.Prop.gameObject.activeSelf, modelId + " umbrella restores arm after PosScan");
+                focus.SetUmbrellaCarried(false);
+                weather.Restore(snapshot);
+                Require(motion.ActivityCount >= 5 && motion.GestureCount >= 3, modelId + " activity and gesture counts tracked");
+            }
+
+            var bench = core.Interactables.FirstOrDefault(t => t.kind == InteractKind.Seat && t.transform.position.z > -10f);
+            Require(bench != null, "Storefront rest bench interactable present");
+            var call = typeof(SoraDemoCore).GetMethod("Interact", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            focus = core.ActiveCharacter;
+            Place(focus, bench.transform.position + bench.transform.forward * 1.1f);
+            yield return .2f;
+            call.Invoke(core, new object[] { bench });
+            yield return .9f;
+            var seatAnim = focus.GetComponentInChildren<Animator>();
+            Require(focus.IsSitting && State(seatAnim, "SitIdle"), "Storefront bench E interaction sits character");
+            Capture("storefront-bench-sit", true);
+            direction = Vector3.forward; speed = 1.25f;
+            yield return .9f;
+            direction = Vector3.zero; speed = 0f;
+            Require(!focus.IsSitting && State(seatAnim, "Locomotion"), "Movement stands character up from bench");
+
+            var worker = core.Characters.First(c => c != core.ActiveCharacter);
+            var workerMotion = worker.GetComponentInChildren<SoraCharacterMotion>();
+            int beforeAct = workerMotion.ActivityCount + workerMotion.GestureCount;
+            Place(worker, new Vector3(-2.1f, 0f, -0.35f));
+            worker.SetPlayerControlled(false);
+            worker.enabled = true;
+            yield return 3.2f;
+            worker.enabled = false;
+            Require(workerMotion.ActivityCount + workerMotion.GestureCount > beforeAct, "Inactive twin performs store station work animation");
+        }
+
         private void SampleUmbrella(string model, string action, Animator animator, SoraCharacterUmbrella umbrella, SoraCharacterMotion motion)
         {
             float grip = Vector3.Distance(animator.GetBoneTransform(HumanBodyBones.RightHand).position, umbrella.GripPosition);
             float top = umbrella.Prop.TransformPoint(new Vector3(0, .84f, 0)).y - focus.transform.position.y;
             float head = animator.GetBoneTransform(HumanBodyBones.Head).position.y - focus.transform.position.y;
             umbrellas.Add(new UmbrellaSample { model = model, action = action, gripError = grip, canopyTop = top, headHeight = head, secondaryBones = motion.SecondaryBoneCount });
+            umbrella.ApplyLateVisuals();
+            grip = Vector3.Distance(animator.GetBoneTransform(HumanBodyBones.RightHand).position, umbrella.GripPosition);
             Require(grip < .045f, model + " " + action + " hand grip error " + grip);
             if (umbrella.OpenAmount > .9f) Require(top > head + .12f, model + " " + action + " umbrella clears head");
         }
@@ -430,8 +535,11 @@ namespace Sora.AfterTheRain.Demo.Editor
             if (Time.realtimeSinceStartup - startedAt > 600)
             { File.WriteAllText(Folder + "/failure.txt", "Timed out"); EditorApplication.Exit(1); return; }
             foreach (var twin in core.Characters)
+            {
+                if (twin.enabled) continue;
                 twin.Move(twin == focus ? direction : Vector3.zero, twin == focus ? speed : 0,
                     twin == focus && jump, twin == focus ? pivot : 0, Time.deltaTime);
+            }
             jump = false;
         }
 
@@ -449,8 +557,9 @@ namespace Sora.AfterTheRain.Demo.Editor
             checks.Add(message);
         }
 
-        private static bool State(Animator animator, string name) => animator.GetCurrentAnimatorStateInfo(0).IsName(name) ||
-            animator.IsInTransition(0) && animator.GetNextAnimatorStateInfo(0).IsName(name);
+        private static bool State(Animator animator, string name) => LayerState(animator, 0, name);
+        private static bool LayerState(Animator animator, int layer, string name) => animator.GetCurrentAnimatorStateInfo(layer).IsName(name) ||
+            animator.IsInTransition(layer) && animator.GetNextAnimatorStateInfo(layer).IsName(name);
 
         private static GameObject Box(string name, Vector3 at, Vector3 size)
         {

@@ -142,8 +142,12 @@ namespace Sora.AfterTheRain.Demo
                 moon.transform.localRotation = Quaternion.Euler(48f, -30f, 0f);
                 var light = moon.AddComponent<Light>();
                 light.type = LightType.Directional;
-                light.color = new Color(.52f, .65f, 1f);
-                light.intensity = .22f;
+                light.color = new Color(.62f, .72f, 1f);
+                light.intensity = .34f;
+                light.shadows = LightShadows.Soft;
+                light.shadowStrength = .65f;
+                light.shadowBias = .03f;
+                light.shadowNormalBias = .4f;
 
                 // Imported GLBs are render meshes, NOT collision geometry.
                 BuildCollisionProxies(city, proxyData);

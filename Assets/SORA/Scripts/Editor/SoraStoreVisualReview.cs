@@ -28,6 +28,7 @@ namespace Sora.AfterTheRain.Demo.Editor
         private static SoraDemoCore core;
         private static SoraWeather weather;
         private static bool ownsOutput;
+        private static ScreenSpaceAmbientOcclusion disabledSsao;
 
         private static string OutputFolder()
         {
@@ -91,6 +92,8 @@ namespace Sora.AfterTheRain.Demo.Editor
                     weather = UnityEngine.Object.FindFirstObjectByType<SoraWeather>();
                     if (core == null || core.Characters.Count != 2 || weather == null || Camera.main == null)
                         throw new InvalidOperationException("Store, weather, camera and both twins required.");
+                    core.SelectCharacterModel(0, "Zhongli");
+                    core.SelectCharacterModel(1, "Chisa");
                     core.SetModelSelectionOpen(false);
                     if (core.Characters[0].ModelId != "Zhongli" || core.Characters[1].ModelId != "Chisa")
                         throw new InvalidOperationException("Chisa/Zhongli baseline models required.");
@@ -109,6 +112,17 @@ namespace Sora.AfterTheRain.Demo.Editor
                     Camera.main.GetComponent<SoraThirdPersonCamera>().enabled = false;
                     if (Args.Contains("-soraVisualFxaa"))
                         Camera.main.GetUniversalAdditionalCameraData().antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+                    if (Args.Contains("-soraVisualNoContact"))
+                    {
+                        foreach (var light in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+                            light.shadows = LightShadows.None;
+                        var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/SORA/Settings/SoraRenderer.asset");
+                        if (renderer != null)
+                        {
+                            disabledSsao = renderer.rendererFeatures.OfType<ScreenSpaceAmbientOcclusion>().FirstOrDefault(f => f != null && f.isActive);
+                            if (disabledSsao != null) disabledSsao.SetActive(false);
+                        }
+                    }
                     Time.captureDeltaTime = 1f / 30;
                     weather.Rain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                     weather.Rain.useAutoRandomSeed = false;
@@ -168,6 +182,20 @@ namespace Sora.AfterTheRain.Demo.Editor
             profile.TryGet(out Bloom bloom);
             profile.TryGet(out Tonemapping tone);
             var camera = Camera.main;
+            var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/SORA/Settings/SoraRenderer.asset");
+            var ssao = renderer != null ? renderer.rendererFeatures.OfType<ScreenSpaceAmbientOcclusion>().FirstOrDefault(f => f != null) : null;
+            float ssaoIntensity = 0f, ssaoRadius = 0f, ssaoDirect = 0f;
+            if (ssao != null)
+            {
+                var ssaoSettings = new SerializedObject(ssao).FindProperty("m_Settings");
+                if (ssaoSettings != null)
+                {
+                    ssaoIntensity = ssaoSettings.FindPropertyRelative("Intensity").floatValue;
+                    ssaoRadius = ssaoSettings.FindPropertyRelative("Radius").floatValue;
+                    ssaoDirect = ssaoSettings.FindPropertyRelative("DirectLightingStrength").floatValue;
+                }
+            }
             var metadata = new CaptureMetadata {
                 id = id, unity = Application.unityVersion, gpu = SystemInfo.graphicsDeviceName,
                 graphicsApi = SystemInfo.graphicsDeviceType.ToString(), colorSpace = QualitySettings.activeColorSpace.ToString(),
@@ -179,12 +207,18 @@ namespace Sora.AfterTheRain.Demo.Editor
                 fog = RenderSettings.fogColor, fogDensity = RenderSettings.fogDensity,
                 exposure = color.postExposure.value, contrast = color.contrast.value, saturation = color.saturation.value,
                 bloom = bloom.intensity.value, bloomThreshold = bloom.threshold.value, tonemapping = tone.mode.value.ToString(),
+                softShadows = urp != null && urp.supportsSoftShadows,
+                additionalLightShadows = urp != null && urp.supportsAdditionalLightShadows,
+                shadowDistance = urp != null ? urp.shadowDistance : 0f,
+                ssaoEnabled = ssao != null && ssao.isActive,
+                ssaoIntensity = ssaoIntensity, ssaoRadius = ssaoRadius, ssaoDirectStrength = ssaoDirect,
                 privateCity = Resources.Load<GameObject>(SoraCityRuntimeWorld.PrivateV03Path) != null,
                 models = core.Characters.Select(c => c.ModelId).ToArray(),
                 characters = core.Characters.Select(c => c.transform.position).ToArray(),
                 umbrellas = core.Characters.Select(c => c.HasUmbrella).ToArray(),
                 lights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Select(l => new Lamp {
-                    name = l.name, position = l.transform.position, color = l.color, intensity = l.intensity, range = l.range }).ToArray()
+                    name = l.name, position = l.transform.position, color = l.color, intensity = l.intensity, range = l.range,
+                    shadows = l.shadows.ToString() }).ToArray()
             };
             File.WriteAllText(Path.Combine(Folder, id + ".json"), JsonUtility.ToJson(metadata, true));
         }
@@ -203,12 +237,17 @@ namespace Sora.AfterTheRain.Demo.Editor
 
         private static void Finish(int code)
         {
+            if (disabledSsao != null)
+            {
+                disabledSsao.SetActive(true);
+                disabledSsao = null;
+            }
             Time.captureDeltaTime = 0;
             SessionState.EraseBool(Key);
             EditorApplication.Exit(code);
         }
 
-        [Serializable] private class Lamp { public string name; public Vector3 position; public Color color; public float intensity, range; }
+        [Serializable] private class Lamp { public string name, shadows; public Vector3 position; public Color color; public float intensity, range; }
         [Serializable] private class CaptureMetadata
         {
             public string id, unity, gpu, graphicsApi, colorSpace, antiAliasing, ambientMode, tonemapping;
@@ -218,8 +257,9 @@ namespace Sora.AfterTheRain.Demo.Editor
             public bool[] umbrellas;
             public Color sky, equator, ground, fog;
             public float fov, fogDensity, exposure, contrast, saturation, bloom, bloomThreshold;
+            public float shadowDistance, ssaoIntensity, ssaoRadius, ssaoDirectStrength;
             public int width, height, frame;
-            public bool privateCity;
+            public bool privateCity, softShadows, additionalLightShadows, ssaoEnabled;
             public SoraWeatherState weather;
             public Lamp[] lights;
         }

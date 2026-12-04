@@ -42,6 +42,11 @@ namespace Sora.AfterTheRain.Demo.Editor
             ("UmbrellaOpen", AnimatorControllerParameterType.Bool),
             ("UmbrellaBusy", AnimatorControllerParameterType.Bool),
             ("UmbrellaAdjust", AnimatorControllerParameterType.Trigger),
+            ("Action", AnimatorControllerParameterType.Trigger),
+            ("ActionId", AnimatorControllerParameterType.Int),
+            ("Sitting", AnimatorControllerParameterType.Bool),
+            ("Gesture", AnimatorControllerParameterType.Trigger),
+            ("GestureId", AnimatorControllerParameterType.Int),
         };
 
         [MenuItem("SORA/Characters/5. Upgrade Motion Library")]
@@ -164,7 +169,8 @@ namespace Sora.AfterTheRain.Demo.Editor
             var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath)
                 ?? AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
             foreach (string name in new[] { "Idle", "Walk", "Jog", "Run", "Jump", "Fall", "Land", "TurnLeft", "TurnRight", "IdleLookAround", "IdleStretch",
-                "MoveStart", "StopLeft", "StopRight", "UmbrellaCarry", "UmbrellaRaise", "UmbrellaHold", "UmbrellaLower", "UmbrellaAdjust" }) Clip(name);
+                "MoveStart", "StopLeft", "StopRight", "UmbrellaCarry", "UmbrellaRaise", "UmbrellaHold", "UmbrellaLower", "UmbrellaAdjust",
+                "PosScan", "HandOver", "PickUp", "OpenDoor", "SitDown", "SitIdle", "StandUp", "Wave", "Nod", "Shake" }) Clip(name);
             controller.parameters = Parameters.Select(p => new AnimatorControllerParameter
                 { name = p.Name, type = p.Type, defaultFloat = p.Name == "GaitRate" ? 1 : 0 }).ToArray();
 
@@ -201,6 +207,13 @@ namespace Sora.AfterTheRain.Demo.Editor
             var start = State(machine, "MoveStart", Clip("MoveStart"), new Vector3(300, -280), ik: true);
             var stopLeft = State(machine, "StopLeft", Clip("StopLeft"), new Vector3(600, 280), ik: true);
             var stopRight = State(machine, "StopRight", Clip("StopRight"), new Vector3(840, 280), ik: true);
+            var posScan = State(machine, "PosScan", Clip("PosScan"), new Vector3(60, 320), ik: true);
+            var handOver = State(machine, "HandOver", Clip("HandOver"), new Vector3(60, 400), ik: true);
+            var pickUp = State(machine, "PickUp", Clip("PickUp"), new Vector3(60, 480), ik: true);
+            var openDoor = State(machine, "OpenDoor", Clip("OpenDoor"), new Vector3(60, 560), ik: true);
+            var sitDown = State(machine, "SitDown", Clip("SitDown"), new Vector3(600, 420), ik: false);
+            var sitIdle = State(machine, "SitIdle", Clip("SitIdle"), new Vector3(840, 420), ik: false);
+            var standUp = State(machine, "StandUp", Clip("StandUp"), new Vector3(600, 520), ik: false);
             machine.defaultState = locomotion;
             locomotion.speedParameter = "GaitRate";
             locomotion.speedParameterActive = true;
@@ -258,9 +271,41 @@ namespace Sora.AfterTheRain.Demo.Editor
             {
                 Link(stop, locomotion, .12f, .95f);
                 Link(stop, locomotion, .04f, NoExit, ("Moving", AnimatorConditionMode.If, 0));
+                Link(stop, turnLeft, .1f, NoExit, ("Speed", AnimatorConditionMode.Less, .8f),
+                    ("Turn", AnimatorConditionMode.Less, -TurnThreshold), ("IsGrounded", AnimatorConditionMode.If, 0));
+                Link(stop, turnRight, .1f, NoExit, ("Speed", AnimatorConditionMode.Less, .8f),
+                    ("Turn", AnimatorConditionMode.Greater, TurnThreshold), ("IsGrounded", AnimatorConditionMode.If, 0));
             }
             foreach (var action in new[] { start, stopLeft, stopRight, turnLeft, turnRight, look, stretch, land })
                 Link(action, locomotion, .04f, NoExit, ("MotionBlocked", AnimatorConditionMode.If, 0));
+
+            foreach (var activity in new[] { (posScan, 1), (handOver, 2), (pickUp, 3), (openDoor, 4) })
+            {
+                foreach (var source in new[] { locomotion, stopLeft, stopRight })
+                    Link(source, activity.Item1, .10f, NoExit,
+                        ("Action", AnimatorConditionMode.If, 0),
+                        ("ActionId", AnimatorConditionMode.Equals, activity.Item2),
+                        ("IsGrounded", AnimatorConditionMode.If, 0),
+                        ("Sitting", AnimatorConditionMode.IfNot, 0),
+                        ("MotionBlocked", AnimatorConditionMode.IfNot, 0));
+                Link(activity.Item1, locomotion, .14f, .92f);
+                Link(activity.Item1, locomotion, .08f, NoExit, ("Moving", AnimatorConditionMode.If, 0));
+                Link(activity.Item1, locomotion, .08f, NoExit, ("ActionId", AnimatorConditionMode.Equals, 0));
+                Link(activity.Item1, locomotion, .06f, NoExit, ("MotionBlocked", AnimatorConditionMode.If, 0));
+            }
+
+            foreach (var source in new[] { locomotion, stopLeft, stopRight })
+                Link(source, sitDown, .12f, NoExit,
+                    ("Sitting", AnimatorConditionMode.If, 0),
+                    ("IsGrounded", AnimatorConditionMode.If, 0),
+                    ("MotionBlocked", AnimatorConditionMode.IfNot, 0));
+            Link(sitDown, sitIdle, .08f, .95f);
+            Link(sitDown, standUp, .10f, NoExit, ("Sitting", AnimatorConditionMode.IfNot, 0));
+            Link(sitIdle, standUp, .10f, NoExit, ("Sitting", AnimatorConditionMode.IfNot, 0));
+            Link(standUp, locomotion, .12f, .92f);
+            Link(standUp, locomotion, .08f, NoExit, ("Moving", AnimatorConditionMode.If, 0));
+            foreach (var sitState in new[] { sitDown, sitIdle, standUp })
+                Link(sitState, locomotion, .06f, NoExit, ("MotionBlocked", AnimatorConditionMode.If, 0));
 
             if (controller.layers.Length == 1) controller.AddLayer("Umbrella");
             var upper = controller.layers[1].stateMachine;
@@ -312,6 +357,34 @@ namespace Sora.AfterTheRain.Demo.Editor
             gripMachine.defaultState = State(gripMachine, "UmbrellaGrip", gripClip, Vector3.zero, false);
             layers = controller.layers;
             layers[2].avatarMask = gripMask; layers[2].defaultWeight = 0;
+            controller.layers = layers;
+
+            if (controller.layers.Length == 3) controller.AddLayer("ActionGesture");
+            var gestureMask = AssetDatabase.LoadAllAssetsAtPath(ControllerPath).OfType<AvatarMask>().FirstOrDefault(m => m.name == "Upper body gesture");
+            if (gestureMask == null) { gestureMask = new AvatarMask { name = "Upper body gesture" }; AssetDatabase.AddObjectToAsset(gestureMask, controller); }
+            for (int part = 0; part < (int)AvatarMaskBodyPart.LastBodyPart; part++) gestureMask.SetHumanoidBodyPartActive((AvatarMaskBodyPart)part, false);
+            foreach (var part in new[] { AvatarMaskBodyPart.Head, AvatarMaskBodyPart.Body, AvatarMaskBodyPart.LeftArm, AvatarMaskBodyPart.RightArm, AvatarMaskBodyPart.LeftFingers, AvatarMaskBodyPart.RightFingers })
+                gestureMask.SetHumanoidBodyPartActive(part, true);
+            var gestureMachine = controller.layers[3].stateMachine;
+            gestureMachine.anyStateTransitions = Array.Empty<AnimatorStateTransition>();
+            foreach (var child in gestureMachine.states) { child.state.motion = null; gestureMachine.RemoveState(child.state); }
+            var gestureIdle = State(gestureMachine, "GestureIdle", null, Vector3.zero, false);
+            var waveState = State(gestureMachine, "Wave", Clip("Wave"), new Vector3(260, -90), false);
+            var nodState = State(gestureMachine, "Nod", Clip("Nod"), new Vector3(260, 0), false);
+            var shakeState = State(gestureMachine, "Shake", Clip("Shake"), new Vector3(260, 90), false);
+            gestureMachine.defaultState = gestureIdle;
+            foreach (var gesture in new[] { (waveState, 1), (nodState, 2), (shakeState, 3) })
+            {
+                Link(gestureIdle, gesture.Item1, .08f, NoExit,
+                    ("Gesture", AnimatorConditionMode.If, 0),
+                    ("GestureId", AnimatorConditionMode.Equals, gesture.Item2));
+                Link(gesture.Item1, gestureIdle, .14f, .94f);
+                Link(gesture.Item1, gestureIdle, .08f, NoExit, ("GestureId", AnimatorConditionMode.Equals, 0));
+            }
+            layers = controller.layers;
+            layers[3].avatarMask = gestureMask;
+            layers[3].defaultWeight = 0;
+            layers[3].iKPass = false;
             controller.layers = layers;
 
             EditorUtility.SetDirty(controller);

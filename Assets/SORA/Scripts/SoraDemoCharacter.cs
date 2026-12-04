@@ -15,21 +15,42 @@ namespace Sora.AfterTheRain.Demo
         private float aiRetargetAt;
         private Vector3 fallVelocity;
         private Vector3 planarVelocity;
+        private Vector3 standExitPosition;
         private float motionTime, lastGroundedAt = -10, jumpBufferedUntil = -10;
-        private bool jumpConsumed, walking;
+        private float aiTimer, aiTravelDeadline;
+        private int aiStationIndex;
+        private bool jumpConsumed, walking, sitting, aiWorking;
         private int twinIndex;
         private GameObject[] defaultVisuals;
         private GameObject selectedVisual;
         private float defaultHeight;
         public string ModelId { get; private set; }
         public bool HasUmbrella { get; private set; }
+        public bool IsSitting => motion != null && motion.IsReady ? motion.IsSitting : sitting;
         public float Height => controller != null ? controller.height : 1.72f;
         public bool HasAnimatedFootsteps => motion != null && motion.enabled && motion.IsReady;
 
-        private static readonly Vector3[] WorkPoints =
+        private readonly struct WorkStation
         {
-            new Vector3(-3.4f, 0, 1.6f), new Vector3(4.7f, 0, 2.3f),
-            new Vector3(1.2f, 0, -0.7f), new Vector3(-1.8f, 0, -2.2f)
+            public readonly Vector3 Position;
+            public readonly Vector3 LookAt;
+            public readonly CharacterActivity Activity;
+            public readonly CharacterGesture Gesture;
+            public WorkStation(Vector3 position, Vector3 lookAt, CharacterActivity activity, CharacterGesture gesture)
+            {
+                Position = position;
+                LookAt = lookAt;
+                Activity = activity;
+                Gesture = gesture;
+            }
+        }
+
+        private static readonly WorkStation[] WorkStations =
+        {
+            new WorkStation(new Vector3(-1.45f, 0f, -0.35f), new Vector3(-2.6f, 0f, -0.35f), CharacterActivity.HandOver, CharacterGesture.None),
+            new WorkStation(new Vector3(-3.0f, 0f, -2.5f), new Vector3(-4.85f, 0f, -2.5f), CharacterActivity.PosScan, CharacterGesture.None),
+            new WorkStation(new Vector3(3.6f, 0f, 3.15f), new Vector3(5.0f, 0f, 3.15f), CharacterActivity.PickUp, CharacterGesture.None),
+            new WorkStation(new Vector3(4.9f, 0f, 1.6f), new Vector3(6.3f, 0f, 1.6f), CharacterActivity.None, CharacterGesture.Nod)
         };
 
         private void Awake()
@@ -47,6 +68,9 @@ namespace Sora.AfterTheRain.Demo
             }
             isPlayer = enabled;
             aiRetargetAt = 0;
+            aiWorking = false;
+            aiTimer = 0f;
+            aiTravelDeadline = 0f;
         }
 
         private void BindMotion()
@@ -62,7 +86,76 @@ namespace Sora.AfterTheRain.Demo
             planarVelocity = fallVelocity = Vector3.zero;
             lastGroundedAt = jumpBufferedUntil = -10;
             jumpConsumed = false;
+            sitting = false;
+            aiWorking = false;
+            aiTimer = 0f;
+            aiTravelDeadline = 0f;
             motion?.ResetMotion();
+        }
+
+        public void PerformActivity(CharacterActivity activity, Vector3? faceTarget = null)
+        {
+            if (faceTarget.HasValue) FacePoint(faceTarget.Value);
+            motion?.PlayActivity(activity);
+        }
+
+        public void PerformGesture(CharacterGesture gesture, Vector3? faceTarget = null)
+        {
+            if (faceTarget.HasValue) FacePoint(faceTarget.Value);
+            motion?.PlayGesture(gesture);
+        }
+
+        public void SitAt(Vector3 seatPosition, Vector3 seatForward)
+        {
+            if (controller == null) controller = GetComponent<CharacterController>();
+            bool wasEnabled = controller != null && controller.enabled;
+            if (controller != null) controller.enabled = false;
+            transform.position = seatPosition;
+            seatForward.y = 0f;
+            if (seatForward.sqrMagnitude > 0.001f)
+                transform.rotation = Quaternion.LookRotation(seatForward.normalized, Vector3.up);
+            if (controller != null) controller.enabled = wasEnabled;
+            planarVelocity = fallVelocity = Vector3.zero;
+            jumpBufferedUntil = -10;
+            standExitPosition = transform.position + transform.forward * 0.55f;
+            sitting = true;
+            motion?.SetSitting(true);
+        }
+
+        public void StandUp()
+        {
+            if (!IsSitting) return;
+            sitting = false;
+            motion?.SetSitting(false);
+            if (controller != null && controller.enabled)
+            {
+                Vector3 stepOut = standExitPosition - transform.position;
+                stepOut.y = 0f;
+                if (stepOut.sqrMagnitude > 0.001f && stepOut.sqrMagnitude < 1.5f)
+                    controller.Move(stepOut);
+            }
+        }
+
+        private void FacePoint(Vector3 worldPoint)
+        {
+            Vector3 look = worldPoint - transform.position;
+            look.y = 0f;
+            if (look.sqrMagnitude > 0.001f)
+                transform.rotation = Quaternion.LookRotation(look.normalized, Vector3.up);
+        }
+
+        private int NearestStationIndex()
+        {
+            int best = 0;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < WorkStations.Length; i++)
+            {
+                Vector3 d = WorkStations[i].Position - transform.position;
+                d.y = 0f;
+                float sqr = d.sqrMagnitude;
+                if (sqr < bestDist) { bestDist = sqr; best = i; }
+            }
+            return best;
         }
 
         public void SetUmbrellaCarried(bool carried)
@@ -89,6 +182,7 @@ namespace Sora.AfterTheRain.Demo
             var prefab = definition.Prefab;
             if (prefab == null) return false;
             var visual = Instantiate(prefab, transform, false);
+            NormalizeLocalVisual(id, visual);
             var nextAnimator = visual.GetComponentInChildren<Animator>();
             if (nextAnimator == null || nextAnimator.avatar == null || !nextAnimator.avatar.isHuman || nextAnimator.runtimeAnimatorController == null)
             {
@@ -105,6 +199,18 @@ namespace Sora.AfterTheRain.Demo
             ModelId = id;
             BindMotion();
             return true;
+        }
+
+        private static void NormalizeLocalVisual(string id, GameObject visual)
+        {
+            if (id != "ShinanoServantNTR" && id != "ShinanoClothNTR") return;
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            foreach (var collider in visual.GetComponentsInChildren<Collider>(true))
+            {
+                if (Application.isPlaying) Destroy(collider);
+                else DestroyImmediate(collider);
+            }
         }
 
         public void RestoreDefaultAppearance()
@@ -154,15 +260,47 @@ namespace Sora.AfterTheRain.Demo
             }
             else
             {
-                if (Time.time >= aiRetargetAt || Vector3.Distance(transform.position, aiTarget) < 0.35f)
+                if (aiWorking)
                 {
-                    aiTarget = WorkPoints[Random.Range(0, WorkPoints.Length)];
-                    aiRetargetAt = Time.time + Random.Range(3f, 8f);
+                    aiTimer -= Time.deltaTime;
+                    if (aiTimer <= 0f)
+                    {
+                        aiWorking = false;
+                        aiStationIndex = (aiStationIndex + Random.Range(1, WorkStations.Length)) % WorkStations.Length;
+                        aiTarget = WorkStations[aiStationIndex].Position;
+                        aiTravelDeadline = Time.time + 6f;
+                    }
                 }
-                Vector3 delta = aiTarget - transform.position;
-                delta.y = 0;
-                intended = delta.sqrMagnitude > 0.15f ? delta.normalized : Vector3.zero;
-                speed = 1.25f;
+                else
+                {
+                    if (aiTravelDeadline <= 0f)
+                    {
+                        aiStationIndex = NearestStationIndex();
+                        aiTarget = WorkStations[aiStationIndex].Position;
+                        aiTravelDeadline = Time.time + 6f;
+                    }
+                    Vector3 delta = aiTarget - transform.position;
+                    delta.y = 0;
+                    if (delta.sqrMagnitude <= 0.25f)
+                    {
+                        var station = WorkStations[aiStationIndex];
+                        aiWorking = true;
+                        aiTimer = Random.Range(3.5f, 6.5f);
+                        if (station.Activity != CharacterActivity.None) PerformActivity(station.Activity, station.LookAt);
+                        else if (station.Gesture != CharacterGesture.None) PerformGesture(station.Gesture, station.LookAt);
+                    }
+                    else if (Time.time >= aiTravelDeadline)
+                    {
+                        aiStationIndex = (aiStationIndex + 1) % WorkStations.Length;
+                        aiTarget = WorkStations[aiStationIndex].Position;
+                        aiTravelDeadline = Time.time + 6f;
+                    }
+                    else
+                    {
+                        intended = delta.normalized;
+                        speed = 1.25f;
+                    }
+                }
             }
             Move(intended, speed, wantsJump, pivot, Time.deltaTime, blocked);
         }
@@ -177,6 +315,16 @@ namespace Sora.AfterTheRain.Demo
             motionTime += deltaTime;
             intended.y = 0;
             intended = Vector3.ClampMagnitude(intended, 1);
+            if (IsSitting)
+            {
+                if (intended.sqrMagnitude > .001f || jumpPressed || blocked) StandUp();
+                else
+                {
+                    planarVelocity = Vector3.zero;
+                    pivot = 0f;
+                    jumpPressed = false;
+                }
+            }
             if (blocked) { intended = planarVelocity = Vector3.zero; pivot = 0; jumpPressed = false; jumpBufferedUntil = -10; }
             bool groundedBefore = controller.isGrounded;
             if (groundedBefore && fallVelocity.y <= 0)

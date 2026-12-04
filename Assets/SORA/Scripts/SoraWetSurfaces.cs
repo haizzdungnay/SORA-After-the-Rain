@@ -44,7 +44,7 @@ namespace Sora.AfterTheRain.Demo
             if (material != null) renderer.sharedMaterial = surfaceMaterial = new Material(material);
             else { renderer.enabled = false; Debug.LogError("SORA WEATHER: Weather/Puddle material missing; run weather setup."); }
             renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
+            renderer.receiveShadows = true;
             renderer.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
             noise = Resources.Load<Texture2D>("Weather/detail");
             waterSteps = Clips("step_water", 3);

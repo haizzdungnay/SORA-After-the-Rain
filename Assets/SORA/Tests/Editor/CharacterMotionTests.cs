@@ -328,5 +328,140 @@ namespace Sora.AfterTheRain.Demo.Tests
             }
             finally { Object.DestroyImmediate(go); }
         }
+
+        [TestCase("PosScan", 1)]
+        [TestCase("HandOver", 2)]
+        [TestCase("PickUp", 3)]
+        [TestCase("OpenDoor", 4)]
+        public void ActivityClipsTriggerInterruptAndReturnToLocomotion(string state, int id)
+        {
+            var go = Object.Instantiate(Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + "Zhongli"));
+            try
+            {
+                var animator = go.GetComponent<Animator>();
+                animator.SetBool("IsGrounded", true);
+                animator.Play("Locomotion", 0, 0);
+                animator.Update(0);
+                animator.SetInteger("ActionId", id);
+                animator.SetTrigger("Action");
+                for (int i = 0; i < 8; i++) animator.Update(.02f);
+                Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName(state) ||
+                    animator.GetNextAnimatorStateInfo(0).IsName(state), Is.True, state + " should enter.");
+                animator.SetBool("Moving", true);
+                for (int i = 0; i < 6; i++) animator.Update(.02f);
+                Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Locomotion"), Is.True, state + " should cancel on move.");
+                animator.SetBool("Moving", false);
+                animator.SetInteger("ActionId", id);
+                animator.SetTrigger("Action");
+                for (int i = 0; i < 8; i++) animator.Update(.02f);
+                animator.SetBool("IsGrounded", false);
+                animator.SetFloat("VerticalSpeed", 4.2f);
+                animator.SetTrigger("Jump");
+                for (int i = 0; i < 6; i++) animator.Update(.02f);
+                Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Jump"), Is.True, state + " should yield to jump.");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void SitLifecycleTransitionsAndCancelsOnMovement()
+        {
+            var go = Object.Instantiate(Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + "Chisa"));
+            try
+            {
+                var animator = go.GetComponent<Animator>();
+                animator.SetBool("IsGrounded", true);
+                animator.Play("Locomotion", 0, 0);
+                animator.Update(0);
+                animator.SetBool("Sitting", true);
+                for (int i = 0; i < 10; i++) animator.Update(.02f);
+                Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("SitDown") ||
+                    animator.GetNextAnimatorStateInfo(0).IsName("SitDown") ||
+                    animator.GetCurrentAnimatorStateInfo(0).IsName("SitIdle"), Is.True);
+                for (int i = 0; i < 35; i++) animator.Update(.03f);
+                Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("SitIdle"), Is.True);
+                animator.SetBool("Sitting", false);
+                for (int i = 0; i < 8; i++) animator.Update(.02f);
+                Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("StandUp") ||
+                    animator.GetNextAnimatorStateInfo(0).IsName("StandUp"), Is.True);
+                for (int i = 0; i < 35; i++) animator.Update(.03f);
+                Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Locomotion"), Is.True);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [TestCase("Wave", 1)]
+        [TestCase("Nod", 2)]
+        [TestCase("Shake", 3)]
+        public void ActionGestureLayerMovesUpperBodyWithoutDisturbingLegsOrRoot(string state, int id)
+        {
+            var go = Object.Instantiate(Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + "Chisa"));
+            try
+            {
+                var animator = go.GetComponent<Animator>();
+                var controller = (UnityEditor.Animations.AnimatorController)animator.runtimeAnimatorController;
+                Assert.That(controller.layers[3].name, Is.EqualTo("ActionGesture"));
+                var mask = controller.layers[3].avatarMask;
+                Assert.That(mask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightArm), Is.True);
+                Assert.That(mask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.Head), Is.True);
+                foreach (var part in new[] { AvatarMaskBodyPart.Root, AvatarMaskBodyPart.LeftLeg, AvatarMaskBodyPart.RightLeg })
+                    Assert.That(mask.GetHumanoidBodyPartActive(part), Is.False, part.ToString());
+                animator.Play("Locomotion", 0, 0);
+                animator.Update(0);
+                var left = animator.GetBoneTransform(HumanBodyBones.LeftFoot).position;
+                var right = animator.GetBoneTransform(HumanBodyBones.RightFoot).position;
+                var hips = animator.GetBoneTransform(HumanBodyBones.Hips).position;
+                var headRot = animator.GetBoneTransform(HumanBodyBones.Head).rotation;
+                var hand = animator.GetBoneTransform(HumanBodyBones.RightHand).position;
+                animator.SetLayerWeight(3, 1);
+                animator.SetInteger("GestureId", id);
+                animator.SetTrigger("Gesture");
+                for (int i = 0; i < 10; i++) animator.Update(.025f);
+                Assert.That(animator.GetCurrentAnimatorStateInfo(3).IsName(state) ||
+                    animator.GetNextAnimatorStateInfo(3).IsName(state), Is.True, state + " active on gesture layer.");
+                Assert.That(Vector3.Distance(left, animator.GetBoneTransform(HumanBodyBones.LeftFoot).position), Is.LessThan(.003f));
+                Assert.That(Vector3.Distance(right, animator.GetBoneTransform(HumanBodyBones.RightFoot).position), Is.LessThan(.003f));
+                Assert.That(Vector3.Distance(hips, animator.GetBoneTransform(HumanBodyBones.Hips).position), Is.LessThan(.003f));
+                bool upperMoved = Vector3.Distance(hand, animator.GetBoneTransform(HumanBodyBones.RightHand).position) > .05f ||
+                    Quaternion.Angle(headRot, animator.GetBoneTransform(HumanBodyBones.Head).rotation) > 4f;
+                Assert.That(upperMoved, Is.True, state + " must animate upper body.");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void UmbrellaArmYieldsDuringActivityAndRestoresWithoutDroppingProp()
+        {
+            var root = new GameObject("umbrella activity yield test");
+            try
+            {
+                root.AddComponent<CharacterController>();
+                var character = root.AddComponent<SoraDemoCharacter>();
+                character.InitializeAppearance(0);
+                Assert.That(character.TrySetModel("Zhongli"), Is.True);
+                var motion = root.GetComponentInChildren<SoraCharacterMotion>();
+                var umbrella = root.GetComponentInChildren<SoraCharacterUmbrella>();
+                var animator = root.GetComponentInChildren<Animator>();
+                character.SetUmbrellaCarried(true);
+                umbrella.AdvanceContext(.65f, false, true, 1f);
+                Assert.That(umbrella.OpenAmount, Is.GreaterThan(.99f));
+                character.PerformActivity(CharacterActivity.PosScan);
+                for (int i = 0; i < 12; i++)
+                {
+                    motion.Tick(0, true, -2, false, 0, false, .03f);
+                    animator.Update(.03f);
+                }
+                Assert.That(umbrella.ArmWeight, Is.LessThan(.05f));
+                Assert.That(umbrella.Prop.gameObject.activeSelf, Is.True);
+                for (int i = 0; i < 30; i++)
+                {
+                    motion.Tick(0, true, -2, false, 0, false, .03f);
+                    animator.Update(.03f);
+                }
+                Assert.That(umbrella.ArmWeight, Is.GreaterThan(.95f));
+                Assert.That(umbrella.Prop.gameObject.activeSelf, Is.True);
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
     }
 }

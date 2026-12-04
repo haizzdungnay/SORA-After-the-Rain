@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Sora.AfterTheRain.Demo
 {
-    public enum InteractKind { Register, Shelf, Delivery, StockCount, Customer, ShiftClock, ExitDoor, UmbrellaStand }
+    public enum InteractKind { Register, Shelf, Delivery, StockCount, Customer, ShiftClock, ExitDoor, UmbrellaStand, Seat }
 
     public sealed class SoraInteractable : MonoBehaviour
     {
@@ -13,7 +13,10 @@ namespace Sora.AfterTheRain.Demo
         public string title;
         public int customerIndex;
         public string PromptFor(SoraDemoCharacter character) => kind == InteractKind.UmbrellaStand
-            ? character != null && character.HasUmbrella ? "Cat o vao gia" : "Lay o tu gia" : title;
+            ? (character != null && character.HasUmbrella ? "Cat o vao gia" : "Lay o tu gia")
+            : kind == InteractKind.Seat
+                ? (character != null && character.IsSitting ? "Dung day" : "Ngoi nghi")
+                : title;
     }
 
     [Serializable]
@@ -81,7 +84,14 @@ namespace Sora.AfterTheRain.Demo
             }
             State.activeIndex = 0;
             SelectCharacterModel(0, "Zhongli");
-            SelectCharacterModel(1, "Chisa");
+            string akikoModel = "Chisa";
+            foreach (var localModel in SoraCharacterModels.LocalOnly)
+            {
+                if (localModel.Prefab == null) continue;
+                akikoModel = localModel.Id;
+                break;
+            }
+            SelectCharacterModel(1, akikoModel);
             ConfigureActive();
             followCam = FindFirstObjectByType<SoraThirdPersonCamera>();
             if (followCam != null) followCam.SetTarget(ActiveCharacter.transform);
@@ -120,7 +130,11 @@ namespace Sora.AfterTheRain.Demo
             {
                 if (Input.GetKeyDown(KeyCode.Alpha1)) ChooseDialogue(1);
                 if (Input.GetKeyDown(KeyCode.Alpha2)) ChooseDialogue(2);
-                if (Input.GetKeyDown(KeyCode.Alpha3)) IsDialogue = false;
+                if (Input.GetKeyDown(KeyCode.Alpha3))
+                {
+                    IsDialogue = false;
+                    ActiveCharacter.PerformGesture(CharacterGesture.Wave);
+                }
                 return;
             }
             if (Input.GetKeyDown(KeyCode.Tab)) SwitchCharacter();
@@ -182,13 +196,21 @@ namespace Sora.AfterTheRain.Demo
 
         private void Interact(SoraInteractable t)
         {
+            if (t.kind != InteractKind.Seat && ActiveCharacter.IsSitting) ActiveCharacter.StandUp();
+            Vector3 targetPos = t.transform.position;
             switch (t.kind)
             {
                 case InteractKind.Register:
                     if (!HasPendingSale)
                     {
-                        if (State.shelfStock <= 0) { ShowNotice("Ke da het hang. Can sap them hang truoc."); break; }
+                        if (State.shelfStock <= 0)
+                        {
+                            ActiveCharacter.PerformGesture(CharacterGesture.Shake, targetPos);
+                            ShowNotice("Ke da het hang. Can sap them hang truoc.");
+                            break;
+                        }
                         HasPendingSale = true;
+                        ActiveCharacter.PerformActivity(CharacterActivity.PosScan, targetPos);
                         ShowNotice("POS: Da quet 1 mon (380 yen). Nhan E lan nua de thanh toan; TAB/ESC de huy.", 6f);
                     }
                     else
@@ -198,42 +220,73 @@ namespace Sora.AfterTheRain.Demo
                         State.shelfStock--;
                         State.storeCash += SalePrice;
                         State.sales++;
+                        ActiveCharacter.PerformActivity(CharacterActivity.HandOver, targetPos);
                         ShowNotice("Thanh toan thanh cong: +380 yen. Ton ke -1. So don: " + State.sales);
                     }
                     break;
                 case InteractKind.Shelf:
-                    if (State.backStock <= 0) { ShowNotice("Kho dang trong. Hay nhan hang o thung phia sau!"); break; }
+                    if (State.backStock <= 0)
+                    {
+                        ActiveCharacter.PerformGesture(CharacterGesture.Shake, targetPos);
+                        ShowNotice("Kho dang trong. Hay nhan hang o thung phia sau!");
+                        break;
+                    }
                     int moved = Mathf.Min(3, State.backStock);
                     State.backStock -= moved;
                     State.shelfStock += moved;
                     State.restockCount++;
+                    ActiveCharacter.PerformActivity(CharacterActivity.HandOver, targetPos);
                     ShowNotice("Da xep " + moved + " mon len ke. Ke: " + State.shelfStock + ", kho: " + State.backStock);
                     break;
                 case InteractKind.Delivery:
-                    if (State.deliveryReceived) { ShowNotice("Lo hang nay da nhan. Khong duoc nhan trung!"); break; }
+                    if (State.deliveryReceived)
+                    {
+                        ActiveCharacter.PerformGesture(CharacterGesture.Shake, targetPos);
+                        ShowNotice("Lo hang nay da nhan. Khong duoc nhan trung!");
+                        break;
+                    }
                     State.deliveryReceived = true;
                     State.deliveries++;
                     State.backStock += 6;
+                    ActiveCharacter.PerformActivity(CharacterActivity.PickUp, targetPos);
                     ShowNotice("Da nhan 6 mon vao kho. Nhiem vu tiep: sap hang len ke.");
                     break;
                 case InteractKind.StockCount:
+                    ActiveCharacter.PerformGesture(CharacterGesture.Nod, targetPos);
                     ShowNotice("Kiem ke: " + State.shelfStock + " tren ke / " + State.backStock + " trong kho. Tong: " + (State.shelfStock + State.backStock));
                     break;
                 case InteractKind.Customer:
                     DialogueCustomer = Mathf.Clamp(t.customerIndex, 0, 2);
                     IsDialogue = true;
+                    ActiveCharacter.PerformGesture(CharacterGesture.Wave, targetPos);
                     break;
                 case InteractKind.ShiftClock:
                     ShiftSummary = true;
+                    ActiveCharacter.PerformActivity(CharacterActivity.OpenDoor, targetPos);
                     ShowNotice("Tong ket ca lam da mo. Nhan ESC de tiep tuc.");
                     break;
                 case InteractKind.ExitDoor:
+                    ActiveCharacter.PerformActivity(CharacterActivity.OpenDoor, targetPos);
                     ShowNotice("Tokyo dang mua. Hay hoan thanh ca truoc khi ve nha!");
                     break;
                 case InteractKind.UmbrellaStand:
                     ActiveCharacter.SetUmbrellaCarried(!ActiveCharacter.HasUmbrella);
+                    ActiveCharacter.PerformActivity(CharacterActivity.PickUp, targetPos);
                     HasPendingSale = false;
                     ShowNotice(ActiveCharacter.HasUmbrella ? "Da lay o. Quay lai gia de cat o khi khong can." : "Da cat o vao gia.");
+                    break;
+                case InteractKind.Seat:
+                    if (ActiveCharacter.IsSitting)
+                    {
+                        ActiveCharacter.StandUp();
+                        ShowNotice("Da dung day.");
+                    }
+                    else
+                    {
+                        HasPendingSale = false;
+                        ActiveCharacter.SitAt(targetPos, t.transform.forward);
+                        ShowNotice("Dang ngoi nghi. Nhan E hoac di chuyen de dung day.");
+                    }
                     break;
             }
         }
@@ -245,6 +298,7 @@ namespace Sora.AfterTheRain.Demo
             {
                 State.familiarity[ix]++;
                 State.trust[ix]++;
+                ActiveCharacter.PerformGesture(CharacterGesture.Nod);
                 ShowNotice(CustomerNames[DialogueCustomer] + " nho ten " + ActiveCharacter.DisplayName + ". +1 quen biet, +1 tin cay.");
             }
             else
@@ -252,6 +306,7 @@ namespace Sora.AfterTheRain.Demo
                 State.familiarity[ix] += 2;
                 if (State.sales == 0) State.trust[ix] = Mathf.Max(0, State.trust[ix] - 1);
                 else State.trust[ix]++;
+                ActiveCharacter.PerformGesture(State.sales == 0 ? CharacterGesture.Shake : CharacterGesture.Wave);
                 ShowNotice("Ban da co gang gay an tuong. +2 quen biet; tin cay tuy thuoc hieu suat ca.");
             }
             IsDialogue = false;

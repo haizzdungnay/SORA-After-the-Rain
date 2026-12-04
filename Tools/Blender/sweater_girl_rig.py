@@ -301,19 +301,15 @@ def umbrella_pose(raised, adjust=0.0):
 
 
 def seated(legs, breath=0.0):
-    """Perched on a chair: thighs level and forward, shins vertical, feet flat, hands on the thighs.
-
-    Thigh and knee cancel, so the shin hangs vertical and the sole stays flat at Foot = 0. The hip drop
-    falls out of the leg geometry in stance(): no seat height is written down here, and the chair prop has
-    to match the pose rather than the other way round (~0.49 m hip height on this rig).
-    """
-    pose, dz = stance(legs, -88, 88, -6, -26, 4)
+    """Perched on a chair: thighs forward, shins vertical, feet flat, hands on the thighs."""
+    pose, dz = stance(legs, -78, 78, -6, -26, 4)
+    dz = min(0.0, dz + 0.032)
     pose['Spine'] = [(X, 4 + 0.5 * breath)]
     pose['Chest'] = [(X, -1.2 * breath)]
     pose['Head'] = [(X, -3 + 0.4 * breath)]
     for side, sgn in SIDES:
-        pose[side + 'UpperArm'] = [(X, -4 - 1.5 * breath)]
-        pose[side + 'LowerArm'] = mirrored([(X, -46), (Z, -10)], sgn)
+        pose[side + 'UpperArm'] = mirrored([(Y, 20), (X, -14 - 1.5 * breath)], sgn)
+        pose[side + 'LowerArm'] = mirrored([(X, -52), (Z, -10)], sgn)
     return pose, dz
 
 
@@ -324,8 +320,16 @@ def sit_idle(u, legs):
 
 def sit_down(u, legs):
     """Hips back over the seat, then settle onto it; one-shot ending on the seated pose."""
-    perch = stance(legs, -34, 62, 14, -30, 10)  # weight back, hands ready to take it
-    return blend(idle(0, legs), perch, u / .45) if u < .45 else blend(perch, seated(legs), (u - .45) / .55)
+    perch, _ = stance(legs, -28, 52, 14, -30, 10)  # weight back, hands ready to take it
+    for side, _ in SIDES:
+        perch[side + 'Foot'] = [(X, -24)]
+    pose, _ = (blend(idle(0, legs), (perch, 0.0), u / .45) if u < .45
+               else blend((perch, 0.0), seated(legs), (u - .45) / .55))
+    th = dict(pose.get('LeftUpperLeg', ())).get(X, 0.0)
+    kn = dict(pose.get('LeftLowerLeg', ())).get(X, 0.0)
+    reach = legs[0] * math.cos(math.radians(th)) + legs[1] * math.cos(math.radians(th + kn))
+    lift = 0.032 * float(smooth(u, .25, 1.0))
+    return pose, min(0.0, reach - sum(legs) + lift)
 
 
 def stand_up(u, legs):
@@ -336,12 +340,16 @@ def stand_up(u, legs):
 
 def pick_up(u, legs):
     """Squat, close her right hand on something at her feet, then rise holding it; one-shot."""
-    low, low_dz = stance(legs, -58, 92, -28, -44, 26)
+    low, low_dz = stance(legs, -48, 82, -28, -44, 24)
+    low_dz = min(0.0, low_dz + 0.035)
+    for side, _ in SIDES:
+        low[side + 'Foot'] = [(X, -34)]  # keep the boot sole level with the ground during the squat
     low['Head'] = [(X, 18)]  # looking at what she is taking
-    low['RightUpperArm'] = [(X, -44)]
-    low['RightLowerArm'] = mirrored([(X, -56), (Z, 12)], -1)
+    low['RightUpperArm'] = mirrored([(Y, 16), (X, -48)], -1)
+    low['RightLowerArm'] = mirrored([(X, -42), (Z, -10)], -1)
     carry, carry_dz = stance(legs, -8, 12, -20, -62, 6)
-    carry['RightLowerArm'] = mirrored([(X, -84), (Z, 14)], -1)  # held in at the waist
+    carry['RightUpperArm'] = mirrored([(Y, 18), (X, -18)], -1)
+    carry['RightLowerArm'] = mirrored([(X, -82), (Z, -12)], -1)  # held in at the waist
     return (blend(idle(0, legs), (low, low_dz), u / .42) if u < .42
             else blend((low, low_dz), (carry, carry_dz), (u - .42) / .58))
 
@@ -349,12 +357,12 @@ def pick_up(u, legs):
 def open_door(u, legs):
     """Right hand onto the handle, push it away, lean through the gap; one-shot."""
     touch, touch_dz = stance(legs, -6, 10, 4, -20, 6)
-    touch['RightUpperArm'] = [(X, -62)]
-    touch['RightLowerArm'] = mirrored([(X, -34), (Z, -14)], -1)
+    touch['RightUpperArm'] = mirrored([(Y, 18), (X, -62)], -1)
+    touch['RightLowerArm'] = mirrored([(X, -34), (Z, -10)], -1)
     push, push_dz = stance(legs, -16, 22, 8, -16, 14)  # her weight goes into the door
-    push['RightUpperArm'] = [(X, -78)]
-    push['RightLowerArm'] = mirrored([(X, -8), (Z, -6)], -1)
-    push['Head'] = [(X, -2), (Y, -8)]
+    push['RightUpperArm'] = mirrored([(Y, 16), (X, -78)], -1)
+    push['RightLowerArm'] = mirrored([(X, -10), (Z, -6)], -1)
+    push['Head'] = [(X, -2), (Z, -8)]
     return (blend(idle(0, legs), (touch, touch_dz), u / .35) if u < .35
             else blend((touch, touch_dz), (push, push_dz), (u - .35) / .65))
 
@@ -362,13 +370,13 @@ def open_door(u, legs):
 def pos_scan(u, legs):
     """Sweep an item across the counter scanner with her right hand; one-shot, one item per play."""
     over, over_dz = stance(legs, -4, 8, 2, -22, 7)
-    over['RightUpperArm'] = [(X, -34)]
-    over['RightLowerArm'] = mirrored([(X, -62), (Z, -18)], -1)  # forearm across her body, over the glass
-    over['Head'] = [(X, 10), (Y, -6)]
+    over['RightUpperArm'] = mirrored([(Y, 18), (X, -36)], -1)
+    over['RightLowerArm'] = mirrored([(X, -64), (Z, -18)], -1)  # forearm across her body, over the glass
+    over['Head'] = [(X, 10), (Z, 8)]
     past, past_dz = stance(legs, -4, 8, 2, -22, 5)
-    past['RightUpperArm'] = [(X, -28)]
-    past['RightLowerArm'] = mirrored([(X, -58), (Z, 16)], -1)  # carried on out to the bagging side
-    past['Head'] = [(X, 8), (Y, 8)]
+    past['RightUpperArm'] = mirrored([(Y, 18), (X, -28)], -1)
+    past['RightLowerArm'] = mirrored([(X, -54), (Z, 16)], -1)  # carried on out to the bagging side
+    past['Head'] = [(X, 8), (Z, -10)]
     return (blend(idle(0, legs), (over, over_dz), u / .4) if u < .4
             else blend((over, over_dz), (past, past_dz), (u - .4) / .6))
 
@@ -383,7 +391,7 @@ def hand_over(u, legs):
     offer['Head'] = [(X, 6)]
     for side, sgn in SIDES:
         offer[side + 'Shoulder'] = mirrored([(Y, -4)], sgn)
-        offer[side + 'LowerArm'] = mirrored([(X, -62), (Z, -14 * sgn)], sgn)  # hands meet in front of her
+        offer[side + 'LowerArm'] = mirrored([(X, -62), (Z, -14)], sgn)  # hands meet in front of her
     return (blend(idle(0, legs), (offer, offer_dz), u / .45) if u < .45
             else blend((offer, offer_dz), idle(0, legs), (u - .45) / .55))
 
@@ -395,14 +403,16 @@ def wave(u, legs, side='Right'):
     the other clips use. dz stays 0: a masked gesture must never move the root.
     """
     sgn = 1 if side == 'Left' else -1
-    pose, _ = idle(u, legs)
+    base = idle(u, legs)
+    raised_pose = dict(base[0])
     swing = math.sin(2 * TAU * u) * float(smooth(min(u, 1 - u), 0, .22))  # fades in and out at both ends
-    pose[side + 'Shoulder'] = mirrored([(Y, -16)], sgn)
-    pose[side + 'UpperArm'] = mirrored([(Y, -104), (X, -12)], sgn)
-    pose[side + 'LowerArm'] = mirrored([(Y, -22 + 26 * swing), (X, -18)], sgn)
-    pose['Head'] = [(X, -4), (Y, sgn * -7)]
-    pose['Chest'] = [(X, -2)]
-    return pose, 0.0
+    raised_pose[side + 'Shoulder'] = mirrored([(Y, -6)], sgn)
+    raised_pose[side + 'UpperArm'] = mirrored([(Y, -68), (X, -18)], sgn)
+    raised_pose[side + 'LowerArm'] = mirrored([(Y, -46 + 22 * swing), (X, -24)], sgn)
+    raised_pose['Head'] = [(X, -4), (Z, sgn * -6)]
+    raised_pose['Chest'] = [(X, -2)]
+    raise_w = float(smooth(u, 0, .20) * (1 - smooth(u, .80, 1)))
+    return blend(base, (raised_pose, 0.0), raise_w)
 
 
 def nod(u, legs):
@@ -416,11 +426,11 @@ def nod(u, legs):
 
 
 def shake(u, legs):
-    """Head turning side to side twice; upper body only. Symmetric, so the raw sine is right here."""
+    """Head turning side to side; upper body only. Symmetric yaw about Z keeps the head upright."""
     pose, _ = idle(u, legs)
-    turn_ = math.sin(2 * TAU * u) * float(smooth(min(u, 1 - u), 0, .25))
-    pose['Head'] = [(Y, 21 * turn_), (X, -2)]
-    pose['Neck'] = [(Y, 6 * turn_)]
+    turn_ = math.sin(1.5 * TAU * u) * float(smooth(min(u, 1 - u), 0, .18))
+    pose['Head'] = [(Z, 24 * turn_), (X, -2)]
+    pose['Neck'] = [(Z, 7 * turn_)]
     return pose, 0.0
 
 

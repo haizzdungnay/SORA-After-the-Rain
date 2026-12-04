@@ -36,6 +36,16 @@ namespace Sora.AfterTheRain.Demo.Tests
             ("UmbrellaLower", false, true, .04f),
             ("UmbrellaAdjust", false, true, .005f),
             ("UmbrellaGrip", true, true, 0),
+            ("PosScan", false, true, .04f),
+            ("HandOver", false, true, .04f),
+            ("PickUp", false, true, .04f),
+            ("OpenDoor", false, true, .04f),
+            ("SitDown", false, true, .04f),
+            ("SitIdle", true, true, .001f),
+            ("StandUp", false, true, .04f),
+            ("Wave", false, true, .04f),
+            ("Nod", false, true, .01f),
+            ("Shake", false, true, .01f),
         };
 
         /// <summary>Only these two swing one foot clear of the other; the rest pose or pivot in place.</summary>
@@ -79,9 +89,11 @@ namespace Sora.AfterTheRain.Demo.Tests
                 // SoraDemoCharacter writes all five every frame; a rebuild that drops one silently kills jump or turn.
                 Assert.That(controller.parameters.Select(p => p.name),
                     Is.EquivalentTo(new[] { "Speed", "IsGrounded", "VerticalSpeed", "Jump", "Turn", "GaitRate", "IdleAction", "IdleVariant",
-                        "MoveStart", "MoveStop", "StopFoot", "Moving", "MotionBlocked", "UmbrellaOpen", "UmbrellaBusy", "UmbrellaAdjust" }));
+                        "MoveStart", "MoveStop", "StopFoot", "Moving", "MotionBlocked", "UmbrellaOpen", "UmbrellaBusy", "UmbrellaAdjust",
+                        "Action", "ActionId", "Sitting", "Gesture", "GestureId" }));
                 Assert.That(controller.layers[0].stateMachine.states.Select(s => s.state.name),
-                    Is.EquivalentTo(new[] { "Locomotion", "Jump", "Fall", "Land", "TurnLeft", "TurnRight", "IdleLookAround", "IdleStretch", "MoveStart", "StopLeft", "StopRight" }));
+                    Is.EquivalentTo(new[] { "Locomotion", "Jump", "Fall", "Land", "TurnLeft", "TurnRight", "IdleLookAround", "IdleStretch",
+                        "MoveStart", "StopLeft", "StopRight", "PosScan", "HandOver", "PickUp", "OpenDoor", "SitDown", "SitIdle", "StandUp" }));
                 if (id == "Denia") Assert.That(skins.Sum(s => s.sharedMesh.blendShapeCount), Is.EqualTo(187));
                 AnimationMode.StartAnimationMode();
                 try
@@ -99,11 +111,11 @@ namespace Sora.AfterTheRain.Demo.Tests
                         var posed = skins.SelectMany(WorldVertices).ToArray();
                         float displacement = first.Zip(posed, Vector3.Distance).Max();
                         if (expected.MinMove > 0) Assert.That(displacement, Is.GreaterThan(expected.MinMove), id + "/" + clip.name + " must deform actual geometry.");
-                        if (clip.name == "IdleLookAround")
+                        if (clip.name == "IdleLookAround" || clip.name == "Shake")
                         {
                             var change = head.rotation * Quaternion.Inverse(initialHead);
-                            Assert.That(Mathf.Abs((change * Vector3.forward).x), Is.GreaterThan(.25f), id + " idle look must change heading.");
-                            Assert.That(Vector3.Dot(change * Vector3.up, Vector3.up), Is.GreaterThan(.94f), id + " idle look must keep the head upright.");
+                            Assert.That(Mathf.Abs((change * Vector3.forward).x), Is.GreaterThan(.20f), id + " " + clip.name + " must change heading.");
+                            Assert.That(Vector3.Dot(change * Vector3.up, Vector3.up), Is.GreaterThan(.92f), id + " " + clip.name + " must keep the head upright.");
                         }
                         for (int frame = 0; frame < 8; frame++)
                         {

@@ -158,3 +158,61 @@ def test_weather_motion_endpoints_and_arm_isolation():
     assert same_pose(clips['UmbrellaLower'](0, LEGS), clips['UmbrellaHold'](0, LEGS))
     assert same_pose(clips['UmbrellaLower'](1, LEGS), clips['UmbrellaCarry'](0, LEGS))
     assert same_pose(clips['UmbrellaAdjust'](0, LEGS), clips['UmbrellaAdjust'](1, LEGS))
+
+
+def _head_axes(pose):
+    forward, up = np.array([0., -1., 0.]), np.array([0., 0., 1.])
+    for axis, degrees in pose['Head']:
+        axis = np.asarray(axis, float)
+        angle = math.radians(degrees)
+        def rotate(v):
+            return v * math.cos(angle) + np.cross(axis, v) * math.sin(angle) + axis * np.dot(axis, v) * (1 - math.cos(angle))
+        forward, up = rotate(forward), rotate(up)
+    return forward, up
+
+
+def test_shake_turns_head_upright():
+    pose, _ = rig.shake(.25, LEGS)
+    forward, up = _head_axes(pose)
+    assert abs(forward[0]) > .25, 'Shaking head must turn facing sideways.'
+    assert up[2] > .98, 'Shaking head must not roll onto a shoulder.'
+
+
+def test_pos_scan_tracks_horizontally_with_upright_head():
+    over_pose, _ = rig.pos_scan(.4, LEGS)
+    past_pose, _ = rig.pos_scan(1.0, LEGS)
+    over_z = dict(over_pose['Head']).get(rig.Z, 0.0)
+    past_z = dict(past_pose['Head']).get(rig.Z, 0.0)
+    assert over_z * past_z < 0, 'Head yaw must sweep across the scanner.'
+    for pose in (over_pose, past_pose):
+        _, up = _head_axes(pose)
+        assert up[2] > .97, 'POS scan head look must stay upright.'
+
+
+def _signed_axis(pose, bone, idx):
+    return sum(ax[idx] * deg for ax, deg in pose[bone])
+
+
+def test_hand_over_arms_meet_symmetrically():
+    pose, _ = rig.hand_over(.45, LEGS)
+    left_z = _signed_axis(pose, 'LeftLowerArm', 2)
+    right_z = _signed_axis(pose, 'RightLowerArm', 2)
+    assert left_z * right_z < 0 and abs(left_z + right_z) < 1e-6
+
+
+def test_wave_starts_neutral_and_raises_by_quarter():
+    assert same_pose(rig.wave(0.0, LEGS), rig.idle(0.0, LEGS))
+    assert same_pose(rig.wave(1.0, LEGS), rig.idle(0.0, LEGS))
+    pose, _ = rig.wave(.25, LEGS)
+    assert _signed_axis(pose, 'RightUpperArm', 1) > 60.0
+
+
+@pytest.mark.parametrize('clip_fn,u', [
+    (lambda u, l: rig.seated(l), 0.0),
+    (rig.pick_up, 0.42),
+    (rig.open_door, 0.35),
+    (rig.pos_scan, 0.4),
+])
+def test_activity_upper_arms_stay_tucked_inward(clip_fn, u):
+    pose, _ = clip_fn(u, LEGS)
+    assert abs(_signed_axis(pose, 'RightUpperArm', 1)) >= 12.0

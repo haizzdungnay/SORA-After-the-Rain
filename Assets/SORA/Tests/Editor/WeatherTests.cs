@@ -9,6 +9,16 @@ namespace Sora.AfterTheRain.Demo.Tests
     public sealed class WeatherTests
     {
         [Test]
+        public void WetRoadShaderCompilesWithShadowVariants()
+        {
+            var material = Resources.Load<Material>("Weather/Puddle");
+            Assert.That(material, Is.Not.Null);
+            Assert.That(material.shader, Is.Not.Null);
+            Assert.That(material.shader.isSupported, Is.True);
+            Assert.That(UnityEditor.ShaderUtil.ShaderHasError(material.shader), Is.False);
+        }
+
+        [Test]
         public void WetRoadRespondsToLocalStoreLight()
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
