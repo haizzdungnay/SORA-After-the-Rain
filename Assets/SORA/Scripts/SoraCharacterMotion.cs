@@ -191,7 +191,9 @@ namespace Sora.AfterTheRain.Demo
             float previousSpeed = speed;
             speed = horizontalSpeed;
             turn = turnRate;
-            if (owner != null && owner.ModelId != null && owner.ModelId.StartsWith("Shinano", StringComparison.Ordinal) && grounded && speed > .1f)
+            bool usesNtr = owner != null && (owner.UsesNtrAnimation ||
+                (owner.ModelId != null && owner.ModelId.StartsWith("Shinano", StringComparison.Ordinal)));
+            if (usesNtr && grounded && speed > .1f)
             {
                 fallbackStepDistance += speed * deltaTime;
                 while (fallbackStepDistance >= .45f)
@@ -220,8 +222,7 @@ namespace Sora.AfterTheRain.Demo
                 if (currentState.IsName("StopLeft") || currentState.IsName("StopRight"))
                     animator.CrossFadeInFixedTime(turn > 0 ? "TurnRight" : "TurnLeft", .1f, 0);
             }
-            if (!stationaryTurn && !moveIntent && grounded && speed < .08f && owner != null &&
-                owner.ModelId != null && owner.ModelId.StartsWith("Shinano", StringComparison.Ordinal))
+            if (!stationaryTurn && !moveIntent && grounded && speed < .08f && usesNtr)
             {
                 var currentState = animator.GetCurrentAnimatorStateInfo(0);
                 if (currentState.IsName("StopLeft") || currentState.IsName("StopRight"))
@@ -232,8 +233,7 @@ namespace Sora.AfterTheRain.Demo
                     animator.CrossFadeInFixedTime("Locomotion", .1f, 0);
             }
             else ntrStopTime = 0;
-            if (owner != null && owner.ModelId != null && owner.ModelId.StartsWith("Shinano", StringComparison.Ordinal) &&
-                !animator.GetBool("Sitting"))
+            if (usesNtr && !animator.GetBool("Sitting"))
             {
                 var currentState = animator.GetCurrentAnimatorStateInfo(0);
                 bool standing = currentState.IsName("StandUp") ||

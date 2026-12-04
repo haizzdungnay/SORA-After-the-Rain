@@ -7,6 +7,10 @@ namespace Sora.AfterTheRain.Demo
     public static class SoraCharacterModels
     {
         public const string ResourceFolder = "SoraCharacters/";
+        public const string LocalNtrControllerResource = ResourceFolder + "SoraNtrGameplay";
+
+        public static RuntimeAnimatorController LoadLocalNtrController() =>
+            Resources.Load<RuntimeAnimatorController>(LocalNtrControllerResource);
 
         public sealed class Model
         {

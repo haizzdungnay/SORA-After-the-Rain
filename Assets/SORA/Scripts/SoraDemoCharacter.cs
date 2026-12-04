@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Sora.AfterTheRain.Demo
@@ -23,9 +24,13 @@ namespace Sora.AfterTheRain.Demo
         private int twinIndex;
         private GameObject[] defaultVisuals;
         private GameObject selectedVisual;
+        private RuntimeAnimatorController baseController;
+        private bool preferLocalNtrAnimations;
         private float defaultHeight;
         public string ModelId { get; private set; }
         public bool HasUmbrella { get; private set; }
+        public bool UsesNtrAnimation => animator != null && animator.runtimeAnimatorController != null &&
+            animator.runtimeAnimatorController.name == "SoraNtrGameplay";
         public bool IsSitting => motion != null && motion.IsReady ? motion.IsSitting : sitting;
         public float Height => controller != null ? controller.height : 1.72f;
         public bool HasAnimatedFootsteps => motion != null && motion.enabled && motion.IsReady;
@@ -57,6 +62,7 @@ namespace Sora.AfterTheRain.Demo
         {
             controller = GetComponent<CharacterController>();
             animator = GetComponentInChildren<Animator>(); // rigged models only; blockouts have none
+            baseController = animator != null ? animator.runtimeAnimatorController : null;
             BindMotion();
         }
         public void SetPlayerControlled(bool enabled)
@@ -174,6 +180,39 @@ namespace Sora.AfterTheRain.Demo
             for (int i = 0; i < defaultVisuals.Length; i++) defaultVisuals[i] = transform.GetChild(i).gameObject;
         }
 
+        public bool SetUseLocalNtrAnimations(bool enabled)
+        {
+            preferLocalNtrAnimations = enabled;
+            if (animator == null || animator.avatar == null || !animator.avatar.isHuman) return false;
+            if (baseController == null && animator.runtimeAnimatorController != null &&
+                animator.runtimeAnimatorController.name != "SoraNtrGameplay")
+                baseController = animator.runtimeAnimatorController;
+
+            bool isLocalNtrModel = ModelId == "ShinanoServantNTR" || ModelId == "ShinanoClothNTR";
+            if (enabled || isLocalNtrModel)
+            {
+                var ntrController = SoraCharacterModels.LoadLocalNtrController();
+                if (ntrController == null) return false;
+                if (animator.runtimeAnimatorController != ntrController)
+                {
+                    animator.runtimeAnimatorController = ntrController;
+                    animator.Rebind();
+                    BindMotion();
+                    ResetMotion();
+                }
+                return true;
+            }
+
+            if (baseController != null && animator.runtimeAnimatorController != baseController)
+            {
+                animator.runtimeAnimatorController = baseController;
+                animator.Rebind();
+                BindMotion();
+                ResetMotion();
+            }
+            return false;
+        }
+
         public bool TrySetModel(string id)
         {
             if (defaultVisuals == null || !SoraCharacterModels.IsAllowed(twinIndex, id)) return false;
@@ -182,7 +221,7 @@ namespace Sora.AfterTheRain.Demo
             var prefab = definition.Prefab;
             if (prefab == null) return false;
             var visual = Instantiate(prefab, transform, false);
-            NormalizeLocalVisual(id, visual);
+            NormalizeLocalVisual(id, visual, definition.Height);
             var nextAnimator = visual.GetComponentInChildren<Animator>();
             if (nextAnimator == null || nextAnimator.avatar == null || !nextAnimator.avatar.isHuman || nextAnimator.runtimeAnimatorController == null)
             {
@@ -194,23 +233,50 @@ namespace Sora.AfterTheRain.Demo
             selectedVisual = visual;
             animator = nextAnimator;
             animator.applyRootMotion = false;
+            baseController = animator.runtimeAnimatorController;
             controller.height = definition.Height;
             controller.center = Vector3.up * (definition.Height * 0.5f);
             ModelId = id;
             BindMotion();
+            if (preferLocalNtrAnimations) SetUseLocalNtrAnimations(true);
             return true;
         }
 
-        private static void NormalizeLocalVisual(string id, GameObject visual)
+        private static void NormalizeLocalVisual(string id, GameObject visual, float targetHeight)
         {
             if (id != "ShinanoServantNTR" && id != "ShinanoClothNTR") return;
             visual.transform.localPosition = Vector3.zero;
             visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one;
             foreach (var collider in visual.GetComponentsInChildren<Collider>(true))
             {
                 if (Application.isPlaying) Destroy(collider);
                 else DestroyImmediate(collider);
             }
+            var points = new List<Vector3>();
+            foreach (var skin in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (skin.sharedMesh == null) continue;
+                var baked = new Mesh();
+                try
+                {
+                    skin.BakeMesh(baked, true);
+                    var verts = baked.vertices;
+                    for (int i = 0; i < verts.Length; i++)
+                        points.Add(visual.transform.InverseTransformPoint(skin.transform.TransformPoint(verts[i])));
+                }
+                finally
+                {
+                    if (Application.isPlaying) Destroy(baked); else DestroyImmediate(baked);
+                }
+            }
+            if (points.Count == 0) return;
+            var bounds = new Bounds(points[0], Vector3.zero);
+            for (int i = 1; i < points.Count; i++) bounds.Encapsulate(points[i]);
+            if (bounds.size.y <= 0.5f || bounds.size.y >= 3.0f) return;
+            float scale = targetHeight / bounds.size.y;
+            visual.transform.localScale = Vector3.one * scale;
+            visual.transform.localPosition = new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z) * scale;
         }
 
         public void RestoreDefaultAppearance()
@@ -220,10 +286,12 @@ namespace Sora.AfterTheRain.Demo
             selectedVisual = null;
             foreach (var child in defaultVisuals) child.SetActive(true);
             animator = GetComponentInChildren<Animator>();
+            baseController = animator != null ? animator.runtimeAnimatorController : null;
             controller.height = defaultHeight;
             controller.center = Vector3.up * (defaultHeight * 0.5f);
             ModelId = null;
             BindMotion();
+            if (preferLocalNtrAnimations) SetUseLocalNtrAnimations(true);
         }
 
         private static void ReleaseVisual(GameObject visual)

@@ -68,5 +68,81 @@ namespace Sora.AfterTheRain.Demo.Tests
                 Object.DestroyImmediate(root);
             }
         }
+
+        [TestCase("ShinanoClothNTR", "Cloth_sweater")]
+        [TestCase("ShinanoServantNTR", "[SS]LS_Apron")]
+        public void LocalNtrCompleteModelsContainHeadBodyHairOutfitAndUrpLitMaterials(string modelId, string expectedOutfitRenderer)
+        {
+            var prefab = Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + modelId);
+            if (prefab == null) Assert.Ignore("Local NTR Master Resources prefab is not installed.");
+
+            var instance = Object.Instantiate(prefab);
+            try
+            {
+                var renderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                var names = renderers.Select(r => r.gameObject.name).ToArray();
+                Assert.That(names, Does.Contain("Body"));
+                Assert.That(names, Does.Contain("Body_base"));
+                Assert.That(names, Does.Contain("Hair_base"));
+                Assert.That(names, Does.Contain(expectedOutfitRenderer));
+
+                foreach (var renderer in renderers)
+                {
+                    Assert.That(renderer.sharedMesh, Is.Not.Null, renderer.name + " missing mesh");
+                    Assert.That(renderer.bones.All(b => b != null), Is.True, renderer.name + " has null bone");
+                    foreach (var mat in renderer.sharedMaterials)
+                    {
+                        Assert.That(mat, Is.Not.Null, renderer.name + " missing material");
+                        Assert.That(mat.shader.name, Is.EqualTo("Universal Render Pipeline/Lit"), mat.name);
+                        Assert.That(mat.GetTexture("_BaseMap"), Is.Not.Null, mat.name + " missing _BaseMap");
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
+        }
+
+        [Test]
+        public void LocalNtrGameplayControllerHasNoBrokenClipsAndSyncsToSoraCharacters()
+        {
+            var controller = SoraCharacterModels.LoadLocalNtrController() as UnityEditor.Animations.AnimatorController;
+            if (controller == null) Assert.Ignore("Local NTR Master gameplay controller is not installed.");
+
+            foreach (var layer in controller.layers)
+            {
+                foreach (var child in layer.stateMachine.states)
+                {
+                    if (child.state.name == "GestureIdle") continue;
+                    Assert.That(child.state.motion, Is.Not.Null, "Broken motion in state: " + child.state.name);
+                }
+            }
+
+            var zhongli = Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + "Zhongli");
+            if (zhongli == null) Assert.Ignore("Local Zhongli prefab is not installed.");
+
+            var root = new GameObject("NTR sync test");
+            try
+            {
+                root.AddComponent<CharacterController>();
+                var character = root.AddComponent<SoraDemoCharacter>();
+                character.InitializeAppearance(0);
+                Assert.That(character.TrySetModel("Zhongli"), Is.True);
+                Assert.That(character.UsesNtrAnimation, Is.False);
+
+                Assert.That(character.SetUseLocalNtrAnimations(true), Is.True);
+                Assert.That(character.UsesNtrAnimation, Is.True);
+                Assert.That(root.GetComponentInChildren<Animator>().runtimeAnimatorController.name, Is.EqualTo("SoraNtrGameplay"));
+
+                character.SetUseLocalNtrAnimations(false);
+                Assert.That(character.UsesNtrAnimation, Is.False);
+                Assert.That(root.GetComponentInChildren<Animator>().runtimeAnimatorController.name, Is.EqualTo("PlayableLocomotion"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
     }
 }

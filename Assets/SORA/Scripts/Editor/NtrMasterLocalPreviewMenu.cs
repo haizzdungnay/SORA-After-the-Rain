@@ -1,8 +1,11 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 
 namespace Sora.AfterTheRain.Demo
 {
@@ -129,12 +132,216 @@ namespace Sora.AfterTheRain.Demo
         private static void SelectGameplayController()
         {
             var controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(
-                Root + "Controllers/SoraNtrGameplay.controller");
+                Root + "Resources/SoraCharacters/SoraNtrGameplay.controller");
             Selection.activeObject = controller;
             if (controller == null)
                 Debug.LogWarning("SORA: NTR Master local gameplay controller is not imported in this checkout.");
             else
                 EditorGUIUtility.PingObject(controller);
+        }
+
+        [MenuItem("SORA/NTR Master/Validate local complete models")]
+        private static void ValidateLocalCompleteModels()
+        {
+            var controller = SoraCharacterModels.LoadLocalNtrController();
+            Debug.Log("SORA NTR: SoraNtrGameplay loaded=" + (controller != null));
+            foreach (var model in SoraCharacterModels.LocalOnly)
+            {
+                var prefab = model.Prefab;
+                if (prefab == null)
+                {
+                    Debug.LogWarning("SORA NTR: missing prefab for " + model.Id);
+                    continue;
+                }
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                try
+                {
+                    var renderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                    var shaders = new System.Collections.Generic.HashSet<string>();
+                    foreach (var renderer in renderers)
+                        foreach (var mat in renderer.sharedMaterials)
+                            if (mat != null && mat.shader != null) shaders.Add(mat.shader.name);
+                    var bounds = renderers.Length > 0 ? renderers[0].bounds : new Bounds();
+                    foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
+                    Debug.Log($"SORA NTR: {model.Id} renderers={renderers.Length} height={bounds.size.y:F3} shaders=[{string.Join(", ", shaders)}]");
+                }
+                finally { Object.DestroyImmediate(instance); }
+            }
+        }
+
+        [Serializable]
+        private sealed class PreviewReport
+        {
+            public List<ModelPreviewInfo> models = new List<ModelPreviewInfo>();
+        }
+
+        [Serializable]
+        private sealed class ModelPreviewInfo
+        {
+            public string id;
+            public int renderers;
+            public int missingBaseMaps;
+            public float height;
+            public string[] shaders;
+        }
+
+        [MenuItem("SORA/NTR Master/Capture complete model preview PNG")]
+        public static void CapturePreview()
+        {
+            var clothPrefab = SoraCharacterModels.Find("ShinanoClothNTR")?.Prefab;
+            var servantPrefab = SoraCharacterModels.Find("ShinanoServantNTR")?.Prefab;
+            if (clothPrefab == null || servantPrefab == null)
+                throw new InvalidOperationException("Missing ShinanoClothNTR or ShinanoServantNTR prefab. Run python Tools/import_ntr_master_local.py first.");
+
+            const string outDir = "Artifacts/NTRMasterPreview";
+            Directory.CreateDirectory(outDir);
+            var scene = EditorSceneManager.NewPreviewScene();
+            RenderTexture target = null;
+            Texture2D image = null;
+            var report = new PreviewReport();
+
+            try
+            {
+                var entries = new[]
+                {
+                    (Id: "ShinanoClothNTR", Prefab: clothPrefab, X: -0.65f),
+                    (Id: "ShinanoServantNTR", Prefab: servantPrefab, X: 0.65f),
+                };
+
+                foreach (var entry in entries)
+                {
+                    var instance = (GameObject)PrefabUtility.InstantiatePrefab(entry.Prefab, scene);
+                    var info = PreparePreviewInstance(entry.Id, instance, entry.X);
+                    report.models.Add(info);
+                }
+
+                foreach (var angles in new[] { new Vector3(24f, 160f, 0f), new Vector3(18f, -30f, 0f) })
+                {
+                    var light = new GameObject("NTR Preview Light").AddComponent<Light>();
+                    SceneManager.MoveGameObjectToScene(light.gameObject, scene);
+                    light.type = LightType.Directional;
+                    light.intensity = angles.y > 0f ? 1.4f : 0.7f;
+                    light.color = Color.white;
+                    light.transform.rotation = Quaternion.Euler(angles);
+                }
+
+                var camera = new GameObject("NTR Preview Camera").AddComponent<Camera>();
+                SceneManager.MoveGameObjectToScene(camera.gameObject, scene);
+                camera.overrideSceneCullingMask = EditorSceneManager.GetSceneCullingMask(scene);
+                camera.fieldOfView = 35f;
+                camera.nearClipPlane = 0.05f;
+                camera.farClipPlane = 100f;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(0.16f, 0.20f, 0.26f);
+
+                target = new RenderTexture(1920, 1080, 24);
+                image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+                camera.targetTexture = target;
+
+                RenderShot(camera, target, image, new Vector3(0f, 0.92f, 3.25f), new Vector3(0f, 0.85f, 0f),
+                    Path.Combine(outDir, "shinano-fullbody.png"));
+                RenderShot(camera, target, image, new Vector3(0f, 1.40f, 1.65f), new Vector3(0f, 1.38f, 0f),
+                    Path.Combine(outDir, "shinano-closeup.png"));
+
+                camera.targetTexture = null;
+                File.WriteAllText(Path.Combine(outDir, "preview-report.json"), JsonUtility.ToJson(report, true));
+                Debug.Log("SORA NTR: rendered preview PNGs to " + outDir);
+            }
+            finally
+            {
+                RenderTexture.active = null;
+                if (target != null) { target.Release(); Object.DestroyImmediate(target); }
+                if (image != null) Object.DestroyImmediate(image);
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        private static ModelPreviewInfo PreparePreviewInstance(string id, GameObject instance, float xPos)
+        {
+            instance.transform.position = Vector3.zero;
+            instance.transform.rotation = Quaternion.identity;
+            instance.transform.localScale = Vector3.one;
+
+            var animator = instance.GetComponentInChildren<Animator>();
+            if (animator != null)
+            {
+                animator.applyRootMotion = false;
+                animator.Rebind();
+                animator.Update(0.05f);
+                var foot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                var toes = animator.GetBoneTransform(HumanBodyBones.LeftToes);
+                if (foot != null && toes != null && toes.position.z < foot.position.z)
+                    instance.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            }
+
+            var renderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            var shaders = new HashSet<string>();
+            int missingBaseMaps = 0;
+            var points = new List<Vector3>();
+
+            foreach (var smr in renderers)
+            {
+                smr.updateWhenOffscreen = true;
+                foreach (var mat in smr.sharedMaterials)
+                {
+                    if (mat == null) continue;
+                    if (mat.shader != null) shaders.Add(mat.shader.name);
+                    if (!mat.HasProperty("_BaseMap") || mat.GetTexture("_BaseMap") == null) missingBaseMaps++;
+                }
+                if (smr.sharedMesh == null) continue;
+                var baked = new Mesh();
+                try
+                {
+                    smr.BakeMesh(baked, true);
+                    foreach (var v in baked.vertices)
+                        points.Add(smr.transform.TransformPoint(v));
+                }
+                finally { Object.DestroyImmediate(baked); }
+            }
+
+            float measuredHeight = 1.65f;
+            if (points.Count > 0)
+            {
+                var bounds = new Bounds(points[0], Vector3.zero);
+                for (int i = 1; i < points.Count; i++) bounds.Encapsulate(points[i]);
+                if (bounds.size.y > 0.5f && bounds.size.y < 3.0f)
+                {
+                    float scale = 1.65f / bounds.size.y;
+                    instance.transform.localScale = Vector3.one * scale;
+                    instance.transform.position = new Vector3(xPos - bounds.center.x * scale, -bounds.min.y * scale, -bounds.center.z * scale);
+                    measuredHeight = bounds.size.y * scale;
+                }
+                else
+                {
+                    instance.transform.position = new Vector3(xPos, 0f, 0f);
+                }
+            }
+            else
+            {
+                instance.transform.position = new Vector3(xPos, 0f, 0f);
+            }
+
+            var shaderArray = new string[shaders.Count];
+            shaders.CopyTo(shaderArray);
+            return new ModelPreviewInfo
+            {
+                id = id,
+                renderers = renderers.Length,
+                missingBaseMaps = missingBaseMaps,
+                height = measuredHeight,
+                shaders = shaderArray,
+            };
+        }
+
+        private static void RenderShot(Camera camera, RenderTexture target, Texture2D image, Vector3 position, Vector3 lookAt, string path)
+        {
+            camera.transform.position = position;
+            camera.transform.LookAt(lookAt);
+            camera.Render();
+            RenderTexture.active = target;
+            image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+            image.Apply();
+            File.WriteAllBytes(path, image.EncodeToPNG());
         }
 
     }

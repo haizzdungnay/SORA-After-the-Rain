@@ -56,6 +56,7 @@ namespace Sora.AfterTheRain.Demo
         public bool ShiftSummary { get; private set; }
         public bool HasPendingSale { get; private set; }
         public bool IsChoosingModels { get; private set; }
+        public bool UseLocalNtrAnimations { get; private set; }
         public string Notice { get; private set; } = "Chao mung den SORA: After the Rain - prototype 0.1";
         private float noticeUntil;
         private SoraThirdPersonCamera followCam;
@@ -92,6 +93,8 @@ namespace Sora.AfterTheRain.Demo
                 break;
             }
             SelectCharacterModel(1, akikoModel);
+            if (Application.isPlaying && SoraCharacterModels.LoadLocalNtrController() != null)
+                SetLocalNtrAnimations(true);
             ConfigureActive();
             followCam = FindFirstObjectByType<SoraThirdPersonCamera>();
             if (followCam != null) followCam.SetTarget(ActiveCharacter.transform);
@@ -182,6 +185,21 @@ namespace Sora.AfterTheRain.Demo
             HasPendingSale = false;
             ShowNotice(Characters[twinIndex].DisplayName + ": " + SoraCharacterModels.Find(id).Label);
             return true;
+        }
+
+        public bool SetLocalNtrAnimations(bool enabled)
+        {
+            if (enabled && SoraCharacterModels.LoadLocalNtrController() == null)
+            {
+                UseLocalNtrAnimations = false;
+                return false;
+            }
+            UseLocalNtrAnimations = enabled;
+            bool applied = false;
+            foreach (var character in Characters)
+                if (character != null)
+                    applied |= character.SetUseLocalNtrAnimations(enabled);
+            return !enabled || applied;
         }
 
         public void SetModelSelectionOpen(bool open)
@@ -462,6 +480,15 @@ namespace Sora.AfterTheRain.Demo
             }
             GUILayout.EndHorizontal();
             GUILayout.Space(12);
+            if (SoraCharacterModels.LoadLocalNtrController() != null)
+            {
+                if (GUILayout.Button("Animation: " + (UseLocalNtrAnimations ? "NTR Master (local) [ON]" : "SORA Default"), GUILayout.Height(34)))
+                {
+                    SetLocalNtrAnimations(!UseLocalNtrAnimations);
+                    ShowNotice(UseLocalNtrAnimations ? "Da dong bo animation NTR Master cho ca 2 nhan vat." : "Da chuyen ve animation mac dinh cua SORA.");
+                }
+                GUILayout.Space(6);
+            }
             GUILayout.Label("M: mo lai | Enter / Esc: tiep tuc | Tab trong game: doi nguoi dieu khien", infoStyle);
             if (GUILayout.Button("Tiep tuc [Enter]", GUILayout.Height(38))) SetModelSelectionOpen(false);
             GUILayout.Label(Notice, infoStyle);
