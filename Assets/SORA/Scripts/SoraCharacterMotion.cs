@@ -191,8 +191,7 @@ namespace Sora.AfterTheRain.Demo
             float previousSpeed = speed;
             speed = horizontalSpeed;
             turn = turnRate;
-            bool usesNtr = owner != null && (owner.UsesNtrAnimation ||
-                (owner.ModelId != null && owner.ModelId.StartsWith("Shinano", StringComparison.Ordinal)));
+            bool usesNtr = owner != null && (owner.UsesNtrAnimation || SoraCharacterModels.IsLocalNtr(owner.ModelId));
             if (usesNtr && grounded && speed > .1f)
             {
                 fallbackStepDistance += speed * deltaTime;

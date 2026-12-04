@@ -1,5 +1,6 @@
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Sora.AfterTheRain.Demo
 {
@@ -43,6 +44,15 @@ namespace Sora.AfterTheRain.Demo
             foreach (var filter in store.GetComponentsInChildren<MeshFilter>())
                 if (solids.Any(key => filter.name.StartsWith("IMPORTED | " + key + " | ")))
                     filter.gameObject.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
+
+            foreach (var meshRenderer in store.GetComponentsInChildren<MeshRenderer>())
+            {
+                var mats = meshRenderer.sharedMaterials;
+                if (mats != null && mats.Length > 0 && mats.All(m => m != null && m.renderQueue >= 3000))
+                    meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                else if (meshRenderer.name.StartsWith("SORA MART | "))
+                    meshRenderer.shadowCastingMode = ShadowCastingMode.TwoSided;
+            }
 
             Solid(store.transform, "Store roof shelter", new Vector3(0, 4.4f, .1f), new Vector3(14.45f, .2f, 11.1f));
             Solid(store.transform, "Interior ceiling shelter", new Vector3(0, 3.12f, .1f), new Vector3(13.8f, .06f, 10.7f));

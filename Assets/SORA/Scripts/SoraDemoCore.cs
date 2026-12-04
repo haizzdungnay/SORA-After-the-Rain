@@ -88,7 +88,7 @@ namespace Sora.AfterTheRain.Demo
             string akikoModel = "Chisa";
             foreach (var localModel in SoraCharacterModels.LocalOnly)
             {
-                if (localModel.Prefab == null) continue;
+                if (localModel.TwinIndex != 1 || localModel.Prefab == null) continue;
                 akikoModel = localModel.Id;
                 break;
             }
@@ -125,7 +125,11 @@ namespace Sora.AfterTheRain.Demo
                 int key = 0;
                 for (int twin = 0; twin < 2; twin++)
                     foreach (var model in SoraCharacterModels.ForSelection())
-                        if (model.TwinIndex == twin && Input.GetKeyDown(KeyCode.Alpha1 + key++)) SelectCharacterModel(twin, model.Id);
+                    {
+                        if (model.TwinIndex != twin) continue;
+                        if (key < 9 && Input.GetKeyDown(KeyCode.Alpha1 + key)) SelectCharacterModel(twin, model.Id);
+                        key++;
+                    }
                 return;
             }
             if (ShiftSummary) return;

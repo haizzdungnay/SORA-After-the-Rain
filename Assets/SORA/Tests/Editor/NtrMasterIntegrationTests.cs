@@ -69,27 +69,82 @@ namespace Sora.AfterTheRain.Demo.Tests
             }
         }
 
-        [TestCase("ShinanoClothNTR", "Cloth_sweater")]
-        [TestCase("ShinanoServantNTR", "[SS]LS_Apron")]
-        public void LocalNtrCompleteModelsContainHeadBodyHairOutfitAndUrpLitMaterials(string modelId, string expectedOutfitRenderer)
+        [TestCase("ShinanoClothNTR", "Body_base", "Cloth_sweater")]
+        [TestCase("ShinanoServantNTR", "Body_base", "[SS]LS_Apron")]
+        [TestCase("RenNTR", "Body", "Bottom")]
+        [TestCase("KevinNTR", "BodyBase", "Jacket")]
+        public void LocalNtrCompleteModelsContainHeadBodyHairOutfitAndUrpLitMaterials(
+            string modelId, string expectedBodyRenderer, string expectedOutfitRenderer)
         {
             var prefab = Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + modelId);
-            if (prefab == null) Assert.Ignore("Local NTR Master Resources prefab is not installed.");
+            if (prefab == null) Assert.Ignore("Local NTR Master Resources prefab is not installed: " + modelId);
 
             var instance = Object.Instantiate(prefab);
             try
             {
+                var animator = instance.GetComponentInChildren<Animator>();
+                Assert.That(animator, Is.Not.Null, modelId + " missing Animator");
+                Assert.That(animator.avatar != null && animator.avatar.isHuman, Is.True, modelId + " not Humanoid");
+
                 var renderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-                var names = renderers.Select(r => r.gameObject.name).ToArray();
-                Assert.That(names, Does.Contain("Body"));
-                Assert.That(names, Does.Contain("Body_base"));
-                Assert.That(names, Does.Contain("Hair_base"));
-                Assert.That(names, Does.Contain(expectedOutfitRenderer));
+                var byName = renderers.ToDictionary(r => r.gameObject.name);
+                Assert.That(byName.ContainsKey("Body"), Is.True, modelId + " missing Body");
+                Assert.That(byName.ContainsKey(expectedBodyRenderer), Is.True, modelId + " missing " + expectedBodyRenderer);
+                Assert.That(byName.ContainsKey(expectedOutfitRenderer), Is.True, modelId + " missing " + expectedOutfitRenderer);
+
+                if (modelId.StartsWith("Shinano"))
+                    Assert.That(byName.ContainsKey("Hair_base"), Is.True, modelId + " missing Hair_base");
+
+                if (modelId == "ShinanoClothNTR")
+                {
+                    Assert.That(byName.ContainsKey("Cloth_under_bra"), Is.False);
+                    Assert.That(byName.ContainsKey("Cloth_under_shorts"), Is.False);
+                    var bodyBase = byName["Body_base"];
+                    Assert.That(bodyBase.GetBlendShapeWeight(bodyBase.sharedMesh.GetBlendShapeIndex("Corset")), Is.GreaterThanOrEqualTo(99f));
+                    Assert.That(bodyBase.GetBlendShapeWeight(bodyBase.sharedMesh.GetBlendShapeIndex("Toe_heels")), Is.GreaterThanOrEqualTo(99f));
+                    Assert.That(bodyBase.GetBlendShapeWeight(bodyBase.sharedMesh.GetBlendShapeIndex("Shrink_Hip_all")), Is.GreaterThanOrEqualTo(99f));
+                    Assert.That(bodyBase.GetBlendShapeWeight(bodyBase.sharedMesh.GetBlendShapeIndex("Shrink_Foot")), Is.GreaterThanOrEqualTo(99f));
+                    Assert.That(bodyBase.GetBlendShapeWeight(bodyBase.sharedMesh.GetBlendShapeIndex("Nipple_ON")), Is.EqualTo(0f));
+
+                    var support = instance.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Costume_support1.L");
+                    var supportUpper = instance.GetComponentsInChildren<Transform>(true)
+                        .FirstOrDefault(t => t.name == "Costume_support1.L" && t.parent != null && t.parent.name == "Upper_arm.L");
+                    Assert.That(support, Is.Not.Null);
+                    Assert.That(supportUpper, Is.Not.Null, "Costume_support1.L must stay under Upper_arm.L");
+                }
+                else if (modelId == "ShinanoServantNTR")
+                {
+                    var bodyBase = byName["Body_base"];
+                    Assert.That(bodyBase.sharedMaterials.All(m => m != null && m.name == "Shinano_body_LatexServant"), Is.True);
+                    Assert.That(bodyBase.GetBlendShapeWeight(bodyBase.sharedMesh.GetBlendShapeIndex("Nipple_ON")), Is.EqualTo(0f));
+                    var buttOffset = instance.GetComponentsInChildren<Transform>(true)
+                        .FirstOrDefault(t => t.name == "Butt.L_ClothOffset" && t.parent != null && t.parent.name == "Butt.L");
+                    Assert.That(buttOffset, Is.Not.Null, "Butt.L_ClothOffset missing under Butt.L");
+                }
+                else if (modelId == "KevinNTR")
+                {
+                    foreach (var required in new[] { "Hair", "T-Shirt", "Trousers", "Sneaker" })
+                        Assert.That(byName.ContainsKey(required), Is.True, "KevinNTR missing " + required);
+                    foreach (var forbidden in new[] { "sao", "tama", "doro", "gomu", "milk" })
+                        Assert.That(byName.ContainsKey(forbidden), Is.False, "KevinNTR contains prohibited mesh " + forbidden);
+                }
 
                 foreach (var renderer in renderers)
                 {
                     Assert.That(renderer.sharedMesh, Is.Not.Null, renderer.name + " missing mesh");
-                    Assert.That(renderer.bones.All(b => b != null), Is.True, renderer.name + " has null bone");
+                    Assert.That(renderer.rootBone, Is.Not.Null, renderer.name + " missing rootBone");
+                    var boneWeights = renderer.sharedMesh.boneWeights;
+                    var bones = renderer.bones;
+                    int weightedRefs = 0;
+                    for (int bwIdx = 0; bwIdx < boneWeights.Length; bwIdx++)
+                    {
+                        var bw = boneWeights[bwIdx];
+                        if (bw.weight0 > 0f) { weightedRefs++; Assert.That(bw.boneIndex0 >= 0 && bw.boneIndex0 < bones.Length && bones[bw.boneIndex0] != null, Is.True, renderer.name + " missing weighted bone0 index " + bw.boneIndex0); }
+                        if (bw.weight1 > 0f) { weightedRefs++; Assert.That(bw.boneIndex1 >= 0 && bw.boneIndex1 < bones.Length && bones[bw.boneIndex1] != null, Is.True, renderer.name + " missing weighted bone1 index " + bw.boneIndex1); }
+                        if (bw.weight2 > 0f) { weightedRefs++; Assert.That(bw.boneIndex2 >= 0 && bw.boneIndex2 < bones.Length && bones[bw.boneIndex2] != null, Is.True, renderer.name + " missing weighted bone2 index " + bw.boneIndex2); }
+                        if (bw.weight3 > 0f) { weightedRefs++; Assert.That(bw.boneIndex3 >= 0 && bw.boneIndex3 < bones.Length && bones[bw.boneIndex3] != null, Is.True, renderer.name + " missing weighted bone3 index " + bw.boneIndex3); }
+                    }
+                    Assert.That(weightedRefs, Is.GreaterThan(0), renderer.name + " has no weighted bone references");
                     foreach (var mat in renderer.sharedMaterials)
                     {
                         Assert.That(mat, Is.Not.Null, renderer.name + " missing material");
@@ -107,33 +162,84 @@ namespace Sora.AfterTheRain.Demo.Tests
         [Test]
         public void LocalNtrGameplayControllerHasNoBrokenClipsAndSyncsToSoraCharacters()
         {
-            var controller = SoraCharacterModels.LoadLocalNtrController() as UnityEditor.Animations.AnimatorController;
-            if (controller == null) Assert.Ignore("Local NTR Master gameplay controller is not installed.");
+            var femaleController = SoraCharacterModels.LoadLocalNtrController(1) as UnityEditor.Animations.AnimatorController;
+            var maleController = SoraCharacterModels.LoadLocalNtrController(0) as UnityEditor.Animations.AnimatorController;
+            if (femaleController == null || maleController == null) Assert.Ignore("Local NTR Master gameplay controllers are not installed.");
 
-            foreach (var layer in controller.layers)
-            {
-                foreach (var child in layer.stateMachine.states)
-                {
-                    if (child.state.name == "GestureIdle") continue;
-                    Assert.That(child.state.motion, Is.Not.Null, "Broken motion in state: " + child.state.name);
-                }
-            }
+            AssertControllerHealthy(femaleController);
+            Assert.That(femaleController.layers.Any(l => l.name == "Expression"), Is.True, "Missing Expression layer on female controller");
+            AssertControllerHealthy(maleController);
+            var maleClips = maleController.animationClips.Select(c => c.name).ToArray();
+            Assert.That(maleClips, Does.Contain("Walking"));
+            Assert.That(maleClips, Does.Contain("Running"));
+            Assert.That(maleClips, Does.Contain("mixamo.com"));
+            Assert.That(
+                maleController.animationClips.Select(UnityEditor.AssetDatabase.GetAssetPath),
+                Has.Some.EndsWith("mixamo.com_1.anim"));
+            Assert.That(maleClips, Does.Contain("left turn 90"));
 
-            var zhongli = Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + "Zhongli");
-            if (zhongli == null) Assert.Ignore("Local Zhongli prefab is not installed.");
+            AssertSyncsController("Zhongli", 0, "SoraNtrMaleGameplay");
+            AssertSyncsController("Chisa", 1, "SoraNtrGameplay");
+        }
 
-            var root = new GameObject("NTR sync test");
+        [TestCase("ShinanoClothNTR", 1)]
+        [TestCase("RenNTR", 0)]
+        [TestCase("KevinNTR", 0)]
+        public void LocalNtrCharactersBindFacialExpressionsAndBlink(string modelId, int twinIndex)
+        {
+            var prefab = Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + modelId);
+            if (prefab == null) Assert.Ignore("Local NTR Master prefab not installed: " + modelId);
+
+            var root = new GameObject("NTR expression test " + modelId);
             try
             {
                 root.AddComponent<CharacterController>();
                 var character = root.AddComponent<SoraDemoCharacter>();
-                character.InitializeAppearance(0);
-                Assert.That(character.TrySetModel("Zhongli"), Is.True);
+                character.InitializeAppearance(twinIndex);
+                Assert.That(character.TrySetModel(modelId), Is.True);
+                Assert.That(character.Expression, Is.Not.Null);
+                Assert.That(character.Expression.IsReady, Is.True);
+                Assert.That(character.Expression.HasBlinkBinding, Is.True);
+                Assert.That(character.Expression.HasSmileBinding, Is.True);
+
+                character.Expression.SetExpression(CharacterExpression.Happy);
+                Assert.That(character.Expression.CurrentExpression, Is.EqualTo(CharacterExpression.Happy));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static void AssertControllerHealthy(UnityEditor.Animations.AnimatorController controller)
+        {
+            foreach (var layer in controller.layers)
+            {
+                foreach (var child in layer.stateMachine.states)
+                {
+                    if (child.state.name == "GestureIdle" || child.state.name == "ExpressionIdle") continue;
+                    Assert.That(child.state.motion, Is.Not.Null, controller.name + " broken motion in state: " + child.state.name);
+                }
+            }
+        }
+
+        private static void AssertSyncsController(string modelId, int twinIndex, string expectedControllerName)
+        {
+            var prefab = Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + modelId);
+            if (prefab == null) Assert.Ignore("Local prefab not installed: " + modelId);
+
+            var root = new GameObject("NTR sync test " + modelId);
+            try
+            {
+                root.AddComponent<CharacterController>();
+                var character = root.AddComponent<SoraDemoCharacter>();
+                character.InitializeAppearance(twinIndex);
+                Assert.That(character.TrySetModel(modelId), Is.True);
                 Assert.That(character.UsesNtrAnimation, Is.False);
 
                 Assert.That(character.SetUseLocalNtrAnimations(true), Is.True);
                 Assert.That(character.UsesNtrAnimation, Is.True);
-                Assert.That(root.GetComponentInChildren<Animator>().runtimeAnimatorController.name, Is.EqualTo("SoraNtrGameplay"));
+                Assert.That(root.GetComponentInChildren<Animator>().runtimeAnimatorController.name, Is.EqualTo(expectedControllerName));
 
                 character.SetUseLocalNtrAnimations(false);
                 Assert.That(character.UsesNtrAnimation, Is.False);
