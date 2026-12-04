@@ -242,3 +242,8 @@ Chi tiết thay đổi lựa chọn/rig và kết quả kiểm thử:
 ## Weather motion follow-up - 2026-11-13
 
 The shared controller adds starts, lead-foot stops and context-aware umbrella handling, with a right-arm mask and a native finger-grip layer. Five existing avatars map their existing right-finger chains; Rover and the procedural Akiko fallback retain their simpler rigs. See [current motion report](CHARACTER_WEATHER_MOTION_REPORT_2026-11-13.md) for actual validation and limits.
+
+## Quy trình nhập model modular (local-only)
+
+Với các model tách nhiều mảnh/prefab trang phục hoặc tách nhiều `SkinnedMeshRenderer` theo kiến trúc kiểu Master NTR (bao gồm ghép xương theo đường dẫn đầy đủ, xương bù góc `*_ClothOffset`, shrink blendshape, giải mã CRC blendshape biểu cảm, và kiểm định 3 tầng), xem quy trình chuẩn tại [MODULAR_CHARACTER_PIPELINE.md](MODULAR_CHARACTER_PIPELINE.md).
+

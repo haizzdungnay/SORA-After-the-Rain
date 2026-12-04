@@ -8,9 +8,23 @@ namespace Sora.AfterTheRain.Demo
     {
         public const string ResourceFolder = "SoraCharacters/";
         public const string LocalNtrControllerResource = ResourceFolder + "SoraNtrGameplay";
+        public const string LocalNtrMaleControllerResource = ResourceFolder + "SoraNtrMaleGameplay";
 
         public static RuntimeAnimatorController LoadLocalNtrController() =>
             Resources.Load<RuntimeAnimatorController>(LocalNtrControllerResource);
+
+        public static RuntimeAnimatorController LoadLocalNtrController(int twinIndex)
+        {
+            if (twinIndex == 0)
+            {
+                var male = Resources.Load<RuntimeAnimatorController>(LocalNtrMaleControllerResource);
+                if (male != null) return male;
+            }
+            return LoadLocalNtrController();
+        }
+
+        public static bool IsLocalNtr(string id) =>
+            id == "ShinanoServantNTR" || id == "ShinanoClothNTR" || id == "RenNTR" || id == "KevinNTR";
 
         public sealed class Model
         {
@@ -24,6 +38,8 @@ namespace Sora.AfterTheRain.Demo
                     string label = Id == "MaleRover" ? "Male Rover" : Id;
                     if (Id == "ShinanoServantNTR") label = "Shinano Servant (NTR local)";
                     if (Id == "ShinanoClothNTR") label = "Shinano Cloth (NTR local)";
+                    if (Id == "RenNTR") label = "Ren (NTR local)";
+                    if (Id == "KevinNTR") label = "Kevin (NTR local)";
                     return label + " | " + Mathf.RoundToInt(Height * 100) + " cm";
                 }
             }
@@ -41,7 +57,8 @@ namespace Sora.AfterTheRain.Demo
 
         public static readonly IReadOnlyList<Model> LocalOnly = Array.AsReadOnly(new[]
         {
-            new Model("ShinanoServantNTR", 1, 1.65f), new Model("ShinanoClothNTR", 1, 1.65f)
+            new Model("ShinanoClothNTR", 1, 1.65f), new Model("ShinanoServantNTR", 1, 1.65f),
+            new Model("RenNTR", 0, 1.78f), new Model("KevinNTR", 0, 1.82f)
         });
 
         public static Model Find(string id)

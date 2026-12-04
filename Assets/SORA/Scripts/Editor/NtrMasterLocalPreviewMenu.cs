@@ -43,6 +43,10 @@ namespace Sora.AfterTheRain.Demo
                 Root + "Prefabs/Preview/Shinano_Servant_NeutralPreview.prefab");
             var cloth = AssetDatabase.LoadAssetAtPath<GameObject>(
                 Root + "Prefabs/Preview/Shinano_Cloth_NeutralPreview.prefab");
+            var ren = AssetDatabase.LoadAssetAtPath<GameObject>(
+                Root + "Prefabs/Preview/Ren_NeutralPreview.prefab");
+            var kevin = AssetDatabase.LoadAssetAtPath<GameObject>(
+                Root + "Prefabs/Preview/Kevin_NeutralPreview.prefab");
             if (servant == null || cloth == null)
             {
                 Debug.LogWarning("SORA: NTR Master local preview assets are not imported. Run python Tools/import_ntr_master_local.py first.");
@@ -52,8 +56,10 @@ namespace Sora.AfterTheRain.Demo
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var rootObject = new GameObject("NTR Master Local Preview - neutral clips");
-            InstantiatePreview(servant, rootObject.transform, new Vector3(-0.95f, 0f, 0f));
-            InstantiatePreview(cloth, rootObject.transform, new Vector3(0.95f, 0f, 0f));
+            InstantiatePreview(cloth, rootObject.transform, new Vector3(-1.95f, 0f, 0f));
+            InstantiatePreview(servant, rootObject.transform, new Vector3(-0.65f, 0f, 0f));
+            if (ren != null) InstantiatePreview(ren, rootObject.transform, new Vector3(0.65f, 0f, 0f));
+            if (kevin != null) InstantiatePreview(kevin, rootObject.transform, new Vector3(1.95f, 0f, 0f));
             CreatePreviewCamera(rootObject.transform);
             CreatePreviewLight(rootObject.transform, new Vector3(25f, -25f, 15f), 1.4f);
             CreatePreviewLight(rootObject.transform, new Vector3(-25f, 20f, -10f), 0.8f);
@@ -61,7 +67,7 @@ namespace Sora.AfterTheRain.Demo
             Directory.CreateDirectory(Path.GetDirectoryName(PreviewScene));
             EditorSceneManager.SaveScene(scene, PreviewScene);
             Selection.activeGameObject = rootObject;
-            Debug.Log("SORA: NTR Master local preview opened. Left = Shinano Servant, right = Shinano Cloth.");
+            Debug.Log("SORA: NTR Master local preview opened (Shinano Cloth, Shinano Servant, Ren, Kevin).");
         }
 
         [MenuItem("SORA/NTR Master/Select local preview prefabs")]
@@ -69,8 +75,10 @@ namespace Sora.AfterTheRain.Demo
         {
             var prefabs = new[]
             {
-                AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Prefabs/Preview/Shinano_Servant_NeutralPreview.prefab"),
                 AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Prefabs/Preview/Shinano_Cloth_NeutralPreview.prefab"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Prefabs/Preview/Shinano_Servant_NeutralPreview.prefab"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Prefabs/Preview/Ren_NeutralPreview.prefab"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Prefabs/Preview/Kevin_NeutralPreview.prefab"),
             };
             Selection.objects = System.Array.FindAll(prefabs, prefab => prefab != null);
             if (Selection.objects.Length == 0)
@@ -181,6 +189,9 @@ namespace Sora.AfterTheRain.Demo
             public string id;
             public int renderers;
             public int missingBaseMaps;
+            public int blendShapes;
+            public bool hasBlinkBinding;
+            public bool hasSmileBinding;
             public float height;
             public string[] shaders;
         }
@@ -190,8 +201,10 @@ namespace Sora.AfterTheRain.Demo
         {
             var clothPrefab = SoraCharacterModels.Find("ShinanoClothNTR")?.Prefab;
             var servantPrefab = SoraCharacterModels.Find("ShinanoServantNTR")?.Prefab;
-            if (clothPrefab == null || servantPrefab == null)
-                throw new InvalidOperationException("Missing ShinanoClothNTR or ShinanoServantNTR prefab. Run python Tools/import_ntr_master_local.py first.");
+            var renPrefab = SoraCharacterModels.Find("RenNTR")?.Prefab;
+            var kevinPrefab = SoraCharacterModels.Find("KevinNTR")?.Prefab;
+            if (clothPrefab == null || servantPrefab == null || renPrefab == null || kevinPrefab == null)
+                throw new InvalidOperationException("Missing one or more NTR local prefabs (ShinanoClothNTR, ShinanoServantNTR, RenNTR, KevinNTR). Run python Tools/import_ntr_master_local.py first.");
 
             const string outDir = "Artifacts/NTRMasterPreview";
             Directory.CreateDirectory(outDir);
@@ -204,8 +217,10 @@ namespace Sora.AfterTheRain.Demo
             {
                 var entries = new[]
                 {
-                    (Id: "ShinanoClothNTR", Prefab: clothPrefab, X: -0.65f),
-                    (Id: "ShinanoServantNTR", Prefab: servantPrefab, X: 0.65f),
+                    (Id: "ShinanoClothNTR", Prefab: clothPrefab, X: -1.95f),
+                    (Id: "ShinanoServantNTR", Prefab: servantPrefab, X: -0.65f),
+                    (Id: "RenNTR", Prefab: renPrefab, X: 0.65f),
+                    (Id: "KevinNTR", Prefab: kevinPrefab, X: 1.95f),
                 };
 
                 foreach (var entry in entries)
@@ -238,14 +253,18 @@ namespace Sora.AfterTheRain.Demo
                 image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
                 camera.targetTexture = target;
 
-                RenderShot(camera, target, image, new Vector3(0f, 0.92f, 3.25f), new Vector3(0f, 0.85f, 0f),
+                RenderShot(camera, target, image, new Vector3(0f, 0.96f, 5.2f), new Vector3(0f, 0.90f, 0f),
+                    Path.Combine(outDir, "ntr-models-fullbody.png"));
+                RenderShot(camera, target, image, new Vector3(-1.30f, 0.92f, 3.25f), new Vector3(-1.30f, 0.85f, 0f),
                     Path.Combine(outDir, "shinano-fullbody.png"));
-                RenderShot(camera, target, image, new Vector3(0f, 1.40f, 1.65f), new Vector3(0f, 1.38f, 0f),
+                RenderShot(camera, target, image, new Vector3(-1.30f, 1.40f, 1.65f), new Vector3(-1.30f, 1.38f, 0f),
                     Path.Combine(outDir, "shinano-closeup.png"));
+                RenderShot(camera, target, image, new Vector3(1.30f, 1.54f, 1.75f), new Vector3(1.30f, 1.52f, 0f),
+                    Path.Combine(outDir, "male-closeup.png"));
 
                 camera.targetTexture = null;
                 File.WriteAllText(Path.Combine(outDir, "preview-report.json"), JsonUtility.ToJson(report, true));
-                Debug.Log("SORA NTR: rendered preview PNGs to " + outDir);
+                Debug.Log("SORA NTR: rendered 4-model preview PNGs to " + outDir);
             }
             finally
             {
@@ -262,7 +281,13 @@ namespace Sora.AfterTheRain.Demo
             instance.transform.rotation = Quaternion.identity;
             instance.transform.localScale = Vector3.one;
 
+            var modelDef = SoraCharacterModels.Find(id);
+            float targetHeight = modelDef != null ? modelDef.Height : 1.65f;
+
             var animator = instance.GetComponentInChildren<Animator>();
+            int blendShapes = 0;
+            bool hasBlink = false;
+            bool hasSmile = false;
             if (animator != null)
             {
                 animator.applyRootMotion = false;
@@ -272,6 +297,13 @@ namespace Sora.AfterTheRain.Demo
                 var toes = animator.GetBoneTransform(HumanBodyBones.LeftToes);
                 if (foot != null && toes != null && toes.position.z < foot.position.z)
                     instance.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+
+                var expr = animator.GetComponent<SoraCharacterExpression>() ?? animator.gameObject.AddComponent<SoraCharacterExpression>();
+                expr.Initialize(null);
+                expr.SetExpression(CharacterExpression.Happy);
+                blendShapes = expr.BlendShapeCount;
+                hasBlink = expr.HasBlinkBinding;
+                hasSmile = expr.HasSmileBinding;
             }
 
             var renderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -299,14 +331,14 @@ namespace Sora.AfterTheRain.Demo
                 finally { Object.DestroyImmediate(baked); }
             }
 
-            float measuredHeight = 1.65f;
+            float measuredHeight = targetHeight;
             if (points.Count > 0)
             {
                 var bounds = new Bounds(points[0], Vector3.zero);
                 for (int i = 1; i < points.Count; i++) bounds.Encapsulate(points[i]);
                 if (bounds.size.y > 0.5f && bounds.size.y < 3.0f)
                 {
-                    float scale = 1.65f / bounds.size.y;
+                    float scale = targetHeight / bounds.size.y;
                     instance.transform.localScale = Vector3.one * scale;
                     instance.transform.position = new Vector3(xPos - bounds.center.x * scale, -bounds.min.y * scale, -bounds.center.z * scale);
                     measuredHeight = bounds.size.y * scale;
@@ -328,6 +360,9 @@ namespace Sora.AfterTheRain.Demo
                 id = id,
                 renderers = renderers.Length,
                 missingBaseMaps = missingBaseMaps,
+                blendShapes = blendShapes,
+                hasBlinkBinding = hasBlink,
+                hasSmileBinding = hasSmile,
                 height = measuredHeight,
                 shaders = shaderArray,
             };
