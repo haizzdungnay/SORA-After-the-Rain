@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -172,6 +173,71 @@ namespace Sora.AfterTheRain.Demo.Tests
                 UnityEngine.Object.DestroyImmediate(roof);
                 UnityEngine.Object.DestroyImmediate(ground);
             }
+        }
+
+        [Test]
+        public void ImportedAwningCreatesOneRainCoverWithoutBlockingGameplayMotion()
+        {
+            var root = new GameObject("Awning cover regression");
+            try
+            {
+                var sidewalk = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                sidewalk.name = "SIDEWALK/test";
+                sidewalk.transform.SetParent(root.transform, false);
+                sidewalk.transform.position = new Vector3(520, -.1f, 520);
+                sidewalk.transform.localScale = new Vector3(8, .2f, 8);
+                var awning = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                awning.name = "V04/BUILDING/Test/awning/01";
+                awning.transform.SetParent(root.transform, false);
+                awning.transform.position = new Vector3(520, 3, 520);
+                awning.transform.localScale = new Vector3(3, .12f, 1);
+                awning.transform.rotation = Quaternion.Euler(0, 45, 0);
+                UnityEngine.Object.DestroyImmediate(awning.GetComponent<Collider>());
+                var weather = root.AddComponent<SoraWeather>();
+                SoraWeather.AddAwningCover(root.transform);
+                SoraWeather.AddAwningCover(root.transform);
+                Assert.That(awning.GetComponentsInChildren<BoxCollider>().Length, Is.EqualTo(1));
+                var cover = awning.GetComponentInChildren<BoxCollider>();
+                Assert.That((cover.excludeLayers.value & 1) != 0, Is.True, "Cover must not collide with walking characters.");
+                Assert.That(weather.IsSheltered(new Vector3(520, 1, 520)), Is.True);
+                Assert.That(weather.IsSheltered(new Vector3(520, 1, 522)), Is.False);
+                Assert.That(SoraWetSurfaces.TryGround(new Vector3(520, 0, 520), out _), Is.False);
+                Assert.That(SoraWetSurfaces.TryGround(new Vector3(520, 0, 522), out _), Is.True);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void WetTilesRetainExposedGroundAcrossTheCanopyAndCurb()
+        {
+            var root = new GameObject("Mixed ground height regression");
+            try
+            {
+                void Slab(string name, Vector3 center, Vector3 size)
+                {
+                    var slab = new GameObject(name);
+                    slab.transform.SetParent(root.transform, false);
+                    slab.transform.position = center;
+                    slab.AddComponent<BoxCollider>().size = size;
+                }
+
+                Slab("ROAD/test", new Vector3(539.5f, -.155f, 540), new Vector3(1, .2f, 3));
+                Slab("SIDEWALK/test", new Vector3(540.5f, .01f, 540), new Vector3(1, .2f, 3));
+                Slab("Canopy", new Vector3(539.25f, 3, 540), new Vector3(.8f, .2f, 3));
+                Physics.SyncTransforms();
+
+                var surfaces = root.AddComponent<SoraWetSurfaces>();
+                const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+                typeof(SoraWetSurfaces).GetField("buildingAt", flags).SetValue(surfaces, new Vector3(540, 0, 540));
+                int side = (int)typeof(SoraWetSurfaces).GetField("Side", BindingFlags.NonPublic | BindingFlags.Static).GetRawConstantValue();
+                typeof(SoraWetSurfaces).GetMethod("AddTile", flags).Invoke(surfaces, new object[] { side * side / 2 });
+                var vertices = (List<Vector3>)typeof(SoraWetSurfaces).GetField("vertices", flags).GetValue(surfaces);
+                Assert.That(vertices.Any(v => v.x > 539.65f && v.x < 540 && v.y < 0), Is.True,
+                    "Exposed asphalt between the canopy and the curb must receive wetness.");
+                Assert.That(vertices.Any(v => v.x > 540 && v.y > .1f), Is.True, "Raised sidewalk must receive its own wetness.");
+                Assert.That(vertices.All(v => v.x >= 539.65f), Is.True, "The patches must remain outside the canopy footprint.");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
         [Test]

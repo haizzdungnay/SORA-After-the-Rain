@@ -16,6 +16,8 @@ namespace Sora.AfterTheRain.Demo.Editor
         private const string Key = "SoraStoreVisualReview";
         private static readonly string[] Args = Environment.GetCommandLineArgs();
         private static readonly string Folder = OutputFolder();
+        private static readonly bool Frontage = Args.Contains("-soraFrontageReview");
+        private static readonly string[] FrontageShots = { "dry", "rain", "after-rain", "store-interior", "curb-detail" };
         private static readonly Vector3[] Positions = {
             new Vector3(0, 1.65f, -13.5f), new Vector3(.2f, 1.7f, -4.6f),
             new Vector3(-1.8f, 1.7f, -4.6f), new Vector3(-.5f, 1.1f, -12) };
@@ -40,7 +42,7 @@ namespace Sora.AfterTheRain.Demo.Editor
         [InitializeOnLoadMethod]
         private static void Bootstrap()
         {
-            if (!Args.Contains("-soraVisualReview")) return;
+            if (!Args.Contains("-soraVisualReview") && !Frontage) return;
             ownsOutput = SessionState.GetBool(Key, false);
             started = EditorApplication.timeSinceStartup;
             Application.logMessageReceived += Log;
@@ -132,13 +134,14 @@ namespace Sora.AfterTheRain.Demo.Editor
                     SetShot();
                     return;
                 }
-                string id = "C" + (shot + 1).ToString("D2");
+                string id = Frontage ? FrontageShots[shot] : "C" + (shot + 1).ToString("D2");
                 SoraWeatherReview.Capture(id, 1920, 1080, Folder);
                 WriteMetadata(id);
-                if (++shot < Positions.Length) SetShot();
+                if (++shot < (Frontage ? FrontageShots.Length : Positions.Length)) SetShot();
                 else
                 {
-                    Debug.Log("SORA VISUAL REVIEW: four 1920x1080 camera captures with metadata complete.");
+                    if (Frontage) VerifyFrontage();
+                    Debug.Log("SORA VISUAL REVIEW: 1920x1080 camera captures with metadata complete.");
                     Finish(0);
                 }
             }
@@ -148,6 +151,21 @@ namespace Sora.AfterTheRain.Demo.Editor
         private static void SetShot()
         {
             var camera = Camera.main;
+            if (Frontage)
+            {
+                camera.fieldOfView = shot == 4 ? 52 : 58;
+                camera.transform.position = shot == 3 ? new Vector3(.2f, 1.6f, -4.75f) :
+                    shot == 4 ? new Vector3(3.1f, 1.21f, -10.6f) : new Vector3(2.2f, 1.7f, -14f);
+                camera.transform.LookAt(shot == 3 ? new Vector3(-.7f, 1.25f, 2.8f) :
+                    shot == 4 ? new Vector3(.45f, .25f, -6.6f) : new Vector3(.15f, 1.45f, -5.5f));
+                weather.Restore(new SoraWeatherState { kind = shot == 1 || shot == 4 ? SoraWeatherKind.HeavyRain : SoraWeatherKind.Clear,
+                    rain = shot == 1 || shot == 4 ? 1 : 0, wetness = shot == 0 ? 0 : shot == 3 ? .25f : 1,
+                    puddles = shot == 0 || shot == 3 ? 0 : .9f, automaticCycle = false });
+                Place(core.Characters[0], shot == 3 ? new Vector3(-1.9f, 0, -1) : new Vector3(-1.8f, .1f, -6.58f), 180);
+                Place(core.Characters[1], shot == 3 ? new Vector3(.8f, 0, .3f) : new Vector3(1.15f, 0, -8.8f), 210);
+                nextFrame = Time.frameCount + 70;
+                return;
+            }
             camera.fieldOfView = Fovs[shot];
             camera.transform.position = Positions[shot];
             camera.transform.LookAt(Targets[shot]);
@@ -173,6 +191,33 @@ namespace Sora.AfterTheRain.Demo.Editor
             twin.transform.SetPositionAndRotation(position, Quaternion.Euler(0, yaw, 0));
             controller.enabled = true;
             Physics.SyncTransforms();
+        }
+
+        private static void VerifyFrontage()
+        {
+            var sheltered = new Vector3(0, 0, -6.5f);
+            var exposed = new Vector3(0, 0, -7.28f);
+            if (!weather.IsSheltered(sheltered + Vector3.up) || weather.IsSheltered(exposed + Vector3.up) ||
+                SoraWetSurfaces.TryGround(sheltered, out _) || weather.Surfaces.EmitSplash(sheltered) ||
+                !SoraWetSurfaces.TryGround(exposed, out var hit) || !hit.collider.name.StartsWith("SIDEWALK/SORA MART"))
+                throw new InvalidOperationException("SORA frontage paving or shelter check failed.");
+            foreach (var twin in core.Characters)
+            {
+                Vector3 before = twin.transform.position;
+                float yaw = twin.transform.eulerAngles.y;
+                Place(twin, new Vector3(0, 0, -9.5f), 0);
+                var controller = twin.GetComponent<CharacterController>();
+                foreach (int direction in new[] { 1, -1 })
+                {
+                    for (int i = 0; i < 130; i++)
+                        controller.Move(new Vector3(0, -.015f, direction * .05f));
+                    float target = direction == 1 ? -3 : -9.5f;
+                    if (Mathf.Abs(twin.transform.position.z - target) > .22f)
+                        throw new InvalidOperationException(twin.name + " blocked at the SORA MART entrance.");
+                }
+                Place(twin, before, yaw);
+            }
+            Debug.Log("SORA FRONTAGE CHECK: sheltered and exposed paving verified, both twins crossed in and out.");
         }
 
         private static void WriteMetadata(string id)

@@ -422,7 +422,7 @@ namespace Sora.AfterTheRain.Demo
 
             // Prevent camera from clipping through storefront walls and shelving
             Vector3 towards = wanted - focus;
-            if (Physics.SphereCast(focus, 0.18f, towards.normalized, out RaycastHit hit, towards.magnitude, ~0, QueryTriggerInteraction.Ignore))
+            if (Physics.SphereCast(focus, 0.18f, towards.normalized, out RaycastHit hit, towards.magnitude, ~SoraWeather.RainCoverMask, QueryTriggerInteraction.Ignore))
             {
                 if (!hit.transform.IsChildOf(target)) wanted = focus + towards.normalized * Mathf.Max(0.7f, hit.distance - 0.20f);
             }

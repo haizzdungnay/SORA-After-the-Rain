@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -76,16 +77,8 @@ namespace Sora.AfterTheRain.Demo.Editor
             {
                 pipeline.maxAdditionalLightsCount = 8;
                 var settings = new SerializedObject(pipeline);
-                settings.FindProperty("m_MainLightShadowsSupported").boolValue = true;
-                settings.FindProperty("m_MainLightShadowmapResolution").intValue = 2048;
                 settings.FindProperty("m_AdditionalLightShadowsSupported").boolValue = true;
-                settings.FindProperty("m_AdditionalLightsShadowmapResolution").intValue = 2048;
-                settings.FindProperty("m_AdditionalLightsShadowResolutionTierLow").intValue = 256;
-                settings.FindProperty("m_AdditionalLightsShadowResolutionTierMedium").intValue = 512;
-                settings.FindProperty("m_AdditionalLightsShadowResolutionTierHigh").intValue = 1024;
-                settings.FindProperty("m_ShadowDistance").floatValue = 35f;
                 settings.FindProperty("m_SoftShadowsSupported").boolValue = true;
-                settings.FindProperty("m_SoftShadowQuality").intValue = 2;
                 settings.FindProperty("m_ReflectionProbeBlending").boolValue = true;
                 settings.FindProperty("m_ReflectionProbeBoxProjection").boolValue = true;
                 settings.ApplyModifiedPropertiesWithoutUndo();
@@ -103,57 +96,36 @@ namespace Sora.AfterTheRain.Demo.Editor
                     if (post.objectReferenceValue == null) throw new InvalidOperationException("URP PostProcessData missing");
                     serialized.ApplyModifiedPropertiesWithoutUndo();
                 }
-
-                ScreenSpaceAmbientOcclusion ssao = null;
-                foreach (var feature in renderer.rendererFeatures)
-                {
-                    if (feature is ScreenSpaceAmbientOcclusion existing)
-                    {
-                        ssao = existing;
-                        break;
-                    }
-                }
-                if (ssao == null)
-                {
-                    ssao = ScriptableObject.CreateInstance<ScreenSpaceAmbientOcclusion>();
-                    ssao.name = "ScreenSpaceAmbientOcclusion";
-                    AssetDatabase.AddObjectToAsset(ssao, renderer);
-                    AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ssao, out _, out long localId);
-                    var features = serialized.FindProperty("m_RendererFeatures");
-                    var featureMap = serialized.FindProperty("m_RendererFeatureMap");
-                    int index = features.arraySize;
-                    features.arraySize++;
-                    features.GetArrayElementAtIndex(index).objectReferenceValue = ssao;
-                    featureMap.arraySize++;
-                    featureMap.GetArrayElementAtIndex(index).longValue = localId;
-                    serialized.ApplyModifiedPropertiesWithoutUndo();
-                }
-
-                var ssaoSerialized = new SerializedObject(ssao);
-                var ssaoSettings = ssaoSerialized.FindProperty("m_Settings");
-                if (ssaoSettings != null)
-                {
-                    ssaoSettings.FindPropertyRelative("AOMethod").enumValueIndex = 0; // BlueNoise
-                    ssaoSettings.FindPropertyRelative("Source").enumValueIndex = 1; // DepthNormals
-                    ssaoSettings.FindPropertyRelative("Downsample").boolValue = false;
-                    ssaoSettings.FindPropertyRelative("AfterOpaque").boolValue = false;
-                    ssaoSettings.FindPropertyRelative("Intensity").floatValue = 0.95f;
-                    ssaoSettings.FindPropertyRelative("DirectLightingStrength").floatValue = 0.15f;
-                    ssaoSettings.FindPropertyRelative("Radius").floatValue = 0.28f;
-                    ssaoSettings.FindPropertyRelative("Falloff").floatValue = 35f;
-                    ssaoSettings.FindPropertyRelative("Samples").enumValueIndex = 1; // Medium (8 samples)
-                    ssaoSettings.FindPropertyRelative("BlurQuality").enumValueIndex = 0; // High (Bilateral)
-                    ssaoSerialized.ApplyModifiedPropertiesWithoutUndo();
-                }
-                ssao.SetActive(true);
-                EditorUtility.SetDirty(ssao);
-                renderer.SetDirty();
-                EditorUtility.SetDirty(renderer);
+                AddStoreContactOcclusion(renderer);
             }
             EditorUtility.SetDirty(puddle);
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssets();
             Debug.Log("SORA WEATHER SETUP: textures/audio, materials, night Volume and renderer post-process prepared.");
+        }
+
+        private static void AddStoreContactOcclusion(UniversalRendererData renderer)
+        {
+            if (renderer.rendererFeatures.OfType<ScreenSpaceAmbientOcclusion>().Any()) return;
+            var feature = ScriptableObject.CreateInstance<ScreenSpaceAmbientOcclusion>();
+            feature.name = "ScreenSpaceAmbientOcclusion";
+            var settings = new SerializedObject(feature).FindProperty("m_Settings");
+            settings.FindPropertyRelative("Downsample").boolValue = true;
+            settings.FindPropertyRelative("Source").enumValueIndex = 0; // Reconstruct from depth.
+            settings.FindPropertyRelative("Intensity").floatValue = .95f;
+            settings.FindPropertyRelative("Radius").floatValue = .24f;
+            settings.FindPropertyRelative("DirectLightingStrength").floatValue = .2f;
+            settings.FindPropertyRelative("Falloff").floatValue = 22;
+            settings.serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.AddObjectToAsset(feature, renderer);
+            AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out string _, out long localId);
+            var serialized = new SerializedObject(renderer);
+            var features = serialized.FindProperty("m_RendererFeatures");
+            var ids = serialized.FindProperty("m_RendererFeatureMap");
+            features.GetArrayElementAtIndex(features.arraySize++).objectReferenceValue = feature;
+            ids.GetArrayElementAtIndex(ids.arraySize++).longValue = localId;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            renderer.SetDirty();
         }
 
         private static Material Material(string name, string shaderName)
