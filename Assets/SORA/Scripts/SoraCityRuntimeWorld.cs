@@ -157,6 +157,8 @@ namespace Sora.AfterTheRain.Demo
                     throw new InvalidOperationException("glTF files did not instantiate usable MeshRenderers (" +
                                                         importedRenderers + "). Check glTFast import.");
 
+                bool ntrDistrictApplied = SoraNtrRuntimeDistrict.TryApply(world, city, out int ntrPlaced);
+
                 // Both existing character controllers remain owned by SoraDemoCore;
                 // the guard is a defensive fallback, not a replacement state system.
                 var guard = world.gameObject.AddComponent<SoraCityBoundaryGuard>();
@@ -168,6 +170,7 @@ namespace Sora.AfterTheRain.Demo
                     "Imported renderer count=" + importedRenderers +
                     ", street props=" + streetProps + ", collision proxies=" + proxyData.items.Length +
                     ", private AFX=" + (privateV03 != null) +
+                    ", local NTR district=" + (ntrDistrictApplied ? ntrPlaced + " objects" : "fallback") +
                     ". POS / twins / save remain owned by SoraDemoCore.");
                 return true;
             }
