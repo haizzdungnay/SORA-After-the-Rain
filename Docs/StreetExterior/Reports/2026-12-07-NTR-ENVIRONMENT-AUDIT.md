@@ -68,10 +68,11 @@ Selected `12` high-value `Environment` prop entries (zero source `.cs`/`.dll` sc
 | Check | Status | Details |
 |---|---|---|
 | Source Unity Capture (`2022.3.33f1c1`) | `BLOCKED_MISSING_SOURCE_EDITOR` | Unity `2022.3.33f1c1` not installed locally; see `Artifacts/NTREnvironmentAudit/Logs/source-qa-2022.3.33f1c1.log` |
-| SORA Unity Import (`6000.3.7f1` / URP `17.3.0`) | `NOT RUN` | Pending Task 4 staging approval |
-| Unity EditMode Tests | `NOT RUN` | Pending Task 4 |
-| Unity Play Mode Regression | `NOT RUN` | Pending Task 4 |
-| Windows x64 Build | `NOT RUN` | Pending Task 4 |
+| SORA Unity Import (`6000.3.7f1` / URP `17.3.0`) | `PASS` | Staged `14` derived URP Lit prefabs (`0` colliders, `0` source scripts/plugins in `Assets/SORA/Environment/LocalImported/NTRMaster/`); separate log `Artifacts/NTREnvironmentAudit/Logs/sora-6000.3.7f1-urp17.3.0.log` |
+| Before/After Street QA Captures | `PASS (local-only PNGs)` | `1920x1080` genuine Unity `6000.3.7f1` / `SoraPipeline` renders (`before_street`, `after_street`, `prop_lineup`, plus composite `sora-seg01-before-after-unity-6000.3.7f1.png`); `122` collision proxies preserved |
+| Unity EditMode Tests (`6000.3.7f1`) | `PASS` | `87 passed, 0 failed, 9 skipped` (`96` total; all `4` `NtrEnvironmentAuditTests` passed; `9` skipped are `NtrMasterIntegrationTests` `Assert.Ignore` for optional local character prefabs absent in the clean worktree); XML `Artifacts/NTREnvironmentAudit/Logs/sora-6000.3.7f1-editmode.xml` |
+| Unity Play Mode Regression | `NOT RUN` | Pending runtime street integration decision |
+| Windows x64 Build | `NOT RUN` | Pending runtime integration & profiling |
 
 ## 6. Local-Only Artifacts (Ignored, Not Tracked in Git)
 
@@ -81,6 +82,11 @@ Selected `12` high-value `Environment` prop entries (zero source `.cs`/`.dll` sc
 - `Artifacts/NTREnvironmentAudit/NTR_RENDER_BASELINE.json`
 - `Artifacts/NTREnvironmentAudit/NTR_ENVIRONMENT_OMITTED_REFERENCES.csv`
 - `Artifacts/NTREnvironmentAudit/source-qa-report.md`
+- `Artifacts/NTREnvironmentAudit/staging-manifest.json`
 - `Artifacts/NTREnvironmentAudit/Comparison/ntr-pbr-texture-samples.png`
 - `Artifacts/NTREnvironmentAudit/Comparison/ntr-sora-evidence-board.png`
 - `Artifacts/NTREnvironmentAudit/Comparison/ntr-sora-comparison.json`
+- `Artifacts/NTREnvironmentAudit/Comparison/sora-seg01-before-after-unity-6000.3.7f1.png`
+- `Artifacts/NTREnvironmentAudit/Captures/sora_seg01/{before_street,after_street,prop_lineup}_1920x1080_6000.3.7f1.{png,json}`
+- `Artifacts/NTREnvironmentAudit/Logs/sora-6000.3.7f1-urp17.3.0.log`
+- `Artifacts/NTREnvironmentAudit/Logs/sora-6000.3.7f1-editmode.{xml,log}`
