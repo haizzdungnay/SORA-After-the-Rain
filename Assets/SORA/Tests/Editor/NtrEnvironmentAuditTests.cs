@@ -124,5 +124,105 @@ namespace Sora.AfterTheRain.Demo.Tests
                 }
             }
         }
+
+        [Test]
+        public void RuntimeWorldFallsBackCleanlyWhenLocalNtrOverrideDisabled()
+        {
+            bool prev = SoraNtrRuntimeDistrict.AllowLocalOverride;
+            var ownerObject = new GameObject("NTR fallback test owner");
+            var world = new GameObject("NTR fallback test world");
+            try
+            {
+                SoraNtrRuntimeDistrict.AllowLocalOverride = false;
+                var owner = ownerObject.AddComponent<SoraDemoCore>();
+                Assert.That(SoraCityRuntimeWorld.TryBuild(world.transform, owner), Is.True);
+
+                Transform city = world.transform.Find("SORA_CITY_V05_REAL_ASSETS - 9 blocks - 42 Kenney vehicles");
+                Assert.That(city, Is.Not.Null);
+                Assert.That(city.Find(SoraNtrRuntimeDistrict.RootName), Is.Null);
+
+                int enabledCityRenderers = city.GetComponentsInChildren<MeshRenderer>(true).Count(r => r.enabled);
+                Assert.That(enabledCityRenderers, Is.GreaterThan(50));
+
+                Transform collisions = city.Cast<Transform>()
+                    .FirstOrDefault(t => t.name == "REAL CITY COLLISIONS - 60 buildings / 42 cars / 4 walls / 16 ends");
+                Assert.That(collisions, Is.Not.Null);
+                Assert.That(collisions.Cast<Transform>().Count(t => t.name != "Continuous safety floor under 171m map"), Is.EqualTo(122));
+            }
+            finally
+            {
+                SoraNtrRuntimeDistrict.AllowLocalOverride = prev;
+                UnityEngine.Object.DestroyImmediate(world);
+                UnityEngine.Object.DestroyImmediate(ownerObject);
+            }
+        }
+
+        [Test]
+        public void RuntimeWorldAppliesLocalNtrDistrictWithoutBreakingCollisionsOrVehicles()
+        {
+            if (!SoraNtrRuntimeDistrict.IsAvailable())
+                Assert.Ignore("Local NTR runtime kit not staged in Resources/SoraNtrEnvironment yet.");
+
+            bool prev = SoraNtrRuntimeDistrict.AllowLocalOverride;
+            var ownerObject = new GameObject("NTR runtime test owner");
+            var world = new GameObject("NTR runtime test world");
+            try
+            {
+                SoraNtrRuntimeDistrict.AllowLocalOverride = true;
+                var owner = ownerObject.AddComponent<SoraDemoCore>();
+                Assert.That(SoraCityRuntimeWorld.TryBuild(world.transform, owner), Is.True);
+
+                Transform city = world.transform.Find("SORA_CITY_V05_REAL_ASSETS - 9 blocks - 42 Kenney vehicles");
+                Assert.That(city, Is.Not.Null);
+
+                Transform district = city.Find(SoraNtrRuntimeDistrict.RootName);
+                Assert.That(district, Is.Not.Null, "Local NTR district root should be mounted under city.");
+                Assert.That(district.childCount, Is.GreaterThanOrEqualTo(100));
+
+                int buildings = district.Cast<Transform>()
+                    .Count(t => t.name.Contains("_Lot_"));
+                Assert.That(buildings, Is.GreaterThanOrEqualTo(75));
+
+                Transform v02 = city.Find("V02 original building collisions");
+                Assert.That(v02, Is.Not.Null);
+                Assert.That(v02.childCount, Is.EqualTo(15));
+
+                Transform collisions = city.Cast<Transform>()
+                    .FirstOrDefault(t => t.name == "REAL CITY COLLISIONS - 60 buildings / 42 cars / 4 walls / 16 ends");
+                Assert.That(collisions, Is.Not.Null);
+                Assert.That(collisions.Cast<Transform>().Count(t => t.name != "Continuous safety floor under 171m map"), Is.EqualTo(122));
+
+                MeshRenderer[] cityRenderers = city.GetComponentsInChildren<MeshRenderer>(true);
+                int enabledVehicles = cityRenderers
+                    .Where(r => r.enabled && r.name.StartsWith("V05/KENNEY_CAR/", StringComparison.Ordinal))
+                    .Select(r =>
+                    {
+                        string[] parts = r.name.Split('/');
+                        return parts.Length >= 3 ? parts[2] : r.name;
+                    })
+                    .Distinct()
+                    .Count();
+                Assert.That(enabledVehicles, Is.EqualTo(42));
+
+                MeshRenderer[] ntrRenderers = district.GetComponentsInChildren<MeshRenderer>(true);
+                Assert.That(ntrRenderers, Is.Not.Empty);
+                foreach (MeshRenderer mr in ntrRenderers)
+                {
+                    Assert.That(mr.enabled, Is.True);
+                    Assert.That(mr.sharedMaterials, Is.Not.Empty);
+                    foreach (Material mat in mr.sharedMaterials)
+                    {
+                        Assert.That(mat, Is.Not.Null, "Null material on " + mr.name);
+                        Assert.That(mat.shader.isSupported, Is.True, "Unsupported shader on " + mr.name);
+                    }
+                }
+            }
+            finally
+            {
+                SoraNtrRuntimeDistrict.AllowLocalOverride = prev;
+                UnityEngine.Object.DestroyImmediate(world);
+                UnityEngine.Object.DestroyImmediate(ownerObject);
+            }
+        }
     }
 }

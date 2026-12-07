@@ -19,6 +19,7 @@ namespace Sora.AfterTheRain.Demo.Editor
     public static class NtrLevel2NeighborhoodBuilder
     {
         private const string KitRoot = "Assets/SORA/Environment/LocalImported/NTRMaster/ExtractedKit";
+        private const string KitResourcesFolder = KitRoot + "/Resources/SoraNtrEnvironment";
         private const string ManifestPath = "Artifacts/NTREnvironmentAudit/extracted-kit-manifest.json";
         private const string AuditCaptures = "Artifacts/NTREnvironmentAudit/Captures";
         private const string UrpLitShader = "Universal Render Pipeline/Lit";
@@ -98,7 +99,11 @@ namespace Sora.AfterTheRain.Demo.Editor
                 throw new InvalidOperationException("Failed to parse extracted-kit-manifest.json");
 
             EnsureFolder(KitRoot + "/Materials");
-            EnsureFolder(KitRoot + "/Prefabs");
+            EnsureFolder(KitResourcesFolder);
+
+            string legacyPrefabsFolder = KitRoot + "/Prefabs";
+            if (AssetDatabase.IsValidFolder(legacyPrefabsFolder))
+                AssetDatabase.DeleteAsset(legacyPrefabsFolder);
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
@@ -144,6 +149,13 @@ namespace Sora.AfterTheRain.Demo.Editor
                 CreateProceduralSkyboxMaterial("NTR_Dusk_Skybox", new Color(0.24f, 0.33f, 0.56f, 1f), new Color(0.11f, 0.11f, 0.16f, 1f), 0.90f, 0.95f);
                 CreateProceduralSkyboxMaterial("NTR_Day_Skybox", new Color(0.48f, 0.64f, 0.90f, 1f), new Color(0.24f, 0.26f, 0.30f, 1f), 0.70f, 1.15f);
             }
+            CreateProceduralSkyboxMaterial(
+                "NTR_Night_Skybox",
+                new Color(0.08f, 0.12f, 0.24f, 1f),
+                new Color(0.03f, 0.035f, 0.05f, 1f),
+                0.65f,
+                0.55f,
+                KitResourcesFolder);
 
             int builtPrefabs = 0;
             foreach (KitAssetSpec asset in manifest.assets)
@@ -182,7 +194,7 @@ namespace Sora.AfterTheRain.Demo.Editor
                             mr.shadowCastingMode = ShadowCastingMode.Off;
                     }
 
-                    string prefabPath = $"{KitRoot}/Prefabs/NTR_KIT_{asset.name}.prefab";
+                    string prefabPath = $"{KitResourcesFolder}/NTR_KIT_{asset.name}.prefab";
                     PrefabUtility.SaveAsPrefabAsset(instance, prefabPath);
                     builtPrefabs++;
                 }
@@ -604,7 +616,7 @@ namespace Sora.AfterTheRain.Demo.Editor
 
         private static GameObject PlaceKitPrefab(Transform parent, string kitName, Vector3 pos, float yaw, float scale)
         {
-            string prefabPath = $"{KitRoot}/Prefabs/NTR_KIT_{kitName}.prefab";
+            string prefabPath = $"{KitResourcesFolder}/NTR_KIT_{kitName}.prefab";
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
             if (prefab == null)
             {
@@ -793,9 +805,10 @@ namespace Sora.AfterTheRain.Demo.Editor
             return mat;
         }
 
-        private static Material CreateProceduralSkyboxMaterial(string matName, Color skyTint, Color groundColor, float atmosphere, float exposure)
+        private static Material CreateProceduralSkyboxMaterial(string matName, Color skyTint, Color groundColor, float atmosphere, float exposure, string targetFolder = null)
         {
-            string matPath = $"{KitRoot}/Materials/{matName}.mat";
+            string folder = string.IsNullOrEmpty(targetFolder) ? $"{KitRoot}/Materials" : targetFolder;
+            string matPath = $"{folder}/{matName}.mat";
             Shader skyShader = Shader.Find("Skybox/Procedural");
             if (skyShader == null) throw new InvalidOperationException("Missing Skybox/Procedural shader.");
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
