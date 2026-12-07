@@ -46,7 +46,7 @@ SORA baseline already contains 23 V03 storefronts, 24 prop zones, 8 infill shell
 
 ## Taxonomy and crosswalk
 
-The catalog uses a deterministic first-match classifier over manifest path and Unity type. A row may have a secondary tag when one source asset serves multiple roles, but it has one primary integration decision.
+The catalog uses classifier version `1`. Ordered primary rules are: `lighting_render` (scene/lightmap/probe/terrain support), `street_surface`, `architecture_shell`, `street_furniture`, `vegetation`, `retail_cafe_props`, `vehicles`, then `other_visual`. Rules match normalized manifest path and Unity type in that order. A row may have secondary tags when one source asset serves multiple roles, but it has one primary integration decision. Dependency rows are not mixed into the Environment counts; they are selected separately by scene GUID closure and recorded with their source scope.
 
 | Primary group | NTR baseline | SORA comparison | First decision |
 |---|---|---|---|
@@ -56,7 +56,8 @@ The catalog uses a deterministic first-match classifier over manifest path and U
 | Retail/cafe props | 33 rows | SORA MART owns POS and store state | promote independent visual props only |
 | Vegetation | 8 environment rows plus selected dependency meshes | V03 has limited vegetation variants | add after utility props |
 | Vehicles | four environment texture rows plus vehicle dependencies | V05 already has 42 vehicles | reference-only unless a specific delivery vehicle is needed |
-| Lighting/render | 61 environment scene/lightmap rows plus cubemap/probe/shader dependencies | SORA uses URP 17.3, weather volume and dynamic city/store lights | convert settings into SORA presets; no blind lightmap copy |
+| Lighting/render | 61 environment rows: 59 scene/lightmap files plus one terrain and one NavMesh support row; cubemap/probe/shader dependencies are separate | SORA uses URP 17.3, weather volume and dynamic city/store lights | convert settings into SORA presets; no blind lightmap copy |
+| Other environment reference | 22 environment rows not assigned to an earlier group | Coverage is not assumed | keep cataloged until a scene or SORA gap gives them a target |
 
 Texture roles are recorded as `A` albedo, `AO` ambient occlusion, `MS` metallic/smoothness, `N` normal, `E` emission, `MM` mask/mixed map, and `other`. Normal maps require Unity import verification; emission maps require an URP material test. Source material and texture bytes remain unchanged in the local mirror.
 
@@ -70,13 +71,13 @@ The first implementation phase creates local-only artifacts under `Assets/SORA/E
 - `NTR_RENDER_BASELINE.json`: source scene counts, fog/ambient/skybox/light/probe settings, lightmap inventory, camera notes and explicit unverified fields.
 - `NTR_ENVIRONMENT_OMITTED_REFERENCES.csv`: every source script/plugin/component excluded from SORA runtime and the reason.
 
-The full extracted source remains under `Artifacts/NTR-Master-Extraction/` and is never tracked by Git. Generated local-only staging must have a `.gitignore` rule and preserve `.meta` sidecars when Unity creates them.
+These are five catalog files: four CSV files and one JSON file. The manifest carries license/provenance status and feeds the required `Docs/ASSET_REGISTER.csv` update; no second rights database is implied. The repository already ignores `/Artifacts/`, so all catalogs and the full extracted source under `Artifacts/NTR-Master-Extraction/` remain local-only. The source is never copied into tracked SORA `Assets`. Generated local-only staging at `Assets/SORA/Environment/LocalImported/NTRMaster/` must receive an explicit `.gitignore` rule and preserve `.meta` sidecars when Unity creates them. Only reviewed documentation, provenance rows and approved redistributable derivatives may be tracked; raw NTR source, scripts, plugins and local staging remain untracked.
 
 ## QA and data flow
 
 1. Read extraction and source manifests; hash source files; classify rows.
 2. Resolve source GUID references and scene membership without mutating source files.
-3. Build three QA scenes or a separate local QA project from `level0`, `level1` and `level2`. Source scripts/plugins stay isolated there so source rendering can be inspected without compiling into SORA.
+3. Build three QA views inside a disposable source QA project rooted at `Artifacts/NTREnvironmentAudit/QAProject/` (source Unity `2022.3.33f1c1`), or inspect the existing extracted source project in that same isolated boundary. Source `.cs`, `.dll`, plugin and source package files never cross into SORA `Assets`, asmdefs or `Packages`; SORA staging contains derived visual assets only. Record a file-inventory proof that no source script/plugin exists under the SORA staging path and separate compile logs for source QA and SORA.
 4. Capture baseline renders and record Unity version, resolution, camera, pipeline and missing-reference results.
 5. Select a small SORA staging batch. Convert materials to URP Lit only in derived assets; keep source material files immutable.
 6. Compare staging against the current SORA map using the crosswalk. Add visual assets through the existing world/street-prop owners and keep collision proxies explicit.
@@ -84,18 +85,18 @@ The full extracted source remains under `Artifacts/NTR-Master-Extraction/` and i
 
 ## Completion roadmap
 
-1. **Inventory lock:** produce the four CSV/JSON catalogs and license/provenance report.
+1. **Inventory lock:** produce five catalog files (four CSV + one JSON) and update the provenance register from their license fields.
 2. **Source QA:** inspect the three source scenes and capture day/night material and lighting baselines.
 3. **Street prop vertical slice:** integrate 10–15 high-value items: wires, utility poles/meters, air conditioners, downpipes, lamps, signs, bicycles, dumpsters, cafe tables and vegetation.
 4. **Material pilot:** test road/sidewalk, house wall/roof and lamp/sign families with URP normal, mask and emission handling.
 5. **Lighting presets:** derive day (`level2`) and night/interior (`level1`) presets for existing SORA weather/volume systems.
 6. **Segment promotion:** add reviewed props/materials to one SORA street segment, preserve current collision and do not duplicate V04/V05 geometry.
 7. **Gameplay integration:** only after visual QA, update the existing city/street-prop owners; no second POS, world bootstrap or save state.
-8. **Windows verification:** run project validator, Unity import/compile, EditMode, Play Mode and a Windows build/profile when the owner supplies the licensed editor/build environment.
+8. **Windows verification:** run project validator, then import/compile in Unity `6000.3.7f1` with URP `17.3.0`, record shader/plugin incompatibilities, run EditMode, Play Mode and a Windows build/profile when the owner supplies the licensed editor/build environment.
 
 ## Acceptance and rollback
 
-Each promoted asset needs a source ID, provenance, GUID/hash, target segment, scale check, material QA image, collision decision and rollback path. A visual change is accepted only when it has a genuine Unity capture and does not break the existing fallback or gameplay regression set. If import, shader, scale, rights or performance checks fail, mark the row `REFERENCE_ONLY` or `BLOCKED` and remove only the derived staging copy; never overwrite source data or manually entered SORA data.
+Each promoted asset needs a source ID, provenance, GUID/hash, target segment, scale check, material QA image, collision decision and rollback path. Captures use `Artifacts/NTREnvironmentAudit/Captures/<scene>/<camera>_<resolution>_<editor>.png` and record scene, camera/FOV, resolution, editor, pipeline, commit and QA state. A promoted asset needs before/after Unity captures plus fallback regression evidence. A visual change is accepted only when it has a genuine Unity capture and does not break the existing fallback or gameplay regression set. If import, shader, scale, rights or performance checks fail, mark the row `REFERENCE_ONLY` or `BLOCKED` and remove only the derived staging copy; never overwrite source data or manually entered SORA data.
 
 ## Risks and limits
 
@@ -103,6 +104,8 @@ Each promoted asset needs a source ID, provenance, GUID/hash, target segment, sc
 - Baked lightmaps are tied to source geometry and are not portable by default.
 - Source shader/plugin behavior may not exist in URP 17.3.
 - Environment manifest names can mix visual assets with gameplay dependencies; GUID and scene-reference checks are required.
+- The classifier must reconcile all 436 `Environment` rows exactly: 414 rows in the named groups above (including 61 lighting/render rows) plus 22 `other environment reference` rows. The separate 1,826-row `Dependency` scope is reported independently; selected dependency rows carry their original scope and are never silently counted as Environment rows.
+- Source QA and SORA QA must have separate compile logs. A source plugin or script under SORA staging is a hard failure, even when the scene looks correct.
 - Asset ownership is owner-stated and not independently verified; public redistribution remains prohibited until reviewed.
 - Current catalog numbers are offline evidence, not proof of Unity import, rendering, collision or Windows performance.
 
