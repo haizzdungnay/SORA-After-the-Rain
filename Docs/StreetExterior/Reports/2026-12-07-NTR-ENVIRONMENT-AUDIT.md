@@ -68,10 +68,10 @@ Selected `12` high-value `Environment` prop entries (zero source `.cs`/`.dll` sc
 | Check | Status | Details |
 |---|---|---|
 | Source Unity Capture (`2022.3.33f1c1`) | `BLOCKED_MISSING_SOURCE_EDITOR` | Unity `2022.3.33f1c1` not installed locally; see `Artifacts/NTREnvironmentAudit/Logs/source-qa-2022.3.33f1c1.log` |
-| SORA Unity Import (`6000.3.7f1` / URP `17.3.0`) | `PASS` | Staged `14` derived URP Lit prefabs (`0` colliders, `0` source scripts/plugins in `Assets/SORA/Environment/LocalImported/NTRMaster/`); separate log `Artifacts/NTREnvironmentAudit/Logs/sora-6000.3.7f1-urp17.3.0.log` |
-| Before/After Street QA Captures | `PASS (local-only PNGs)` | `1920x1080` genuine Unity `6000.3.7f1` / `SoraPipeline` renders (`before_street`, `after_street`, `prop_lineup`, plus composite `sora-seg01-before-after-unity-6000.3.7f1.png`); `122` collision proxies preserved |
+| SORA Unity Import (`6000.3.7f1` / URP `17.3.0`) | `PASS` | Staged `14` vertical-slice prefabs (`staging-manifest.json`) + `40` de-batched `level2.unity` kit prefabs (`8` houses `House_01..08`, `6` `BG_House_01..06`, `Japan_Minivan`, utility poles/wires, street lamps, `Vending_Machine_01/02`, bicycles, dumpster, signboards, fences, road markings; `54` URP Lit materials, `201` textures, `0` source scripts/plugins); logs `sora-6000.3.7f1-urp17.3.0.log`, `sora-6000.3.7f1-level2-kit.log` |
+| Before/After Street QA Captures | `PASS (local-only PNGs)` | `1920x1080` genuine Unity `6000.3.7f1` / `SoraPipeline` renders: catalog showcases (`extracted_houses_catalog`, `extracted_street_kit_catalog`), 3-angle neighborhood transformation (`before/after_frontage`, `before/after_corridor`, `before/after_aerial`), plus composite `ntr-level2-neighborhood-transformation-6000.3.7f1.png`; `122` collision proxies preserved |
 | Unity EditMode Tests (`6000.3.7f1`) | `PASS` | `87 passed, 0 failed, 9 skipped` (`96` total; all `4` `NtrEnvironmentAuditTests` passed; `9` skipped are `NtrMasterIntegrationTests` `Assert.Ignore` for optional local character prefabs absent in the clean worktree); XML `Artifacts/NTREnvironmentAudit/Logs/sora-6000.3.7f1-editmode.xml` |
-| Unity Play Mode Regression | `NOT RUN` | Pending runtime street integration decision |
+| Unity Play Mode Regression | `NOT RUN` | Pending decision to wire `ExtractedKit` into `SoraCityRuntimeWorld` |
 | Windows x64 Build | `NOT RUN` | Pending runtime integration & profiling |
 
 ## 6. Local-Only Artifacts (Ignored, Not Tracked in Git)
@@ -83,10 +83,14 @@ Selected `12` high-value `Environment` prop entries (zero source `.cs`/`.dll` sc
 - `Artifacts/NTREnvironmentAudit/NTR_ENVIRONMENT_OMITTED_REFERENCES.csv`
 - `Artifacts/NTREnvironmentAudit/source-qa-report.md`
 - `Artifacts/NTREnvironmentAudit/staging-manifest.json`
+- `Artifacts/NTREnvironmentAudit/extracted-kit-manifest.json`
 - `Artifacts/NTREnvironmentAudit/Comparison/ntr-pbr-texture-samples.png`
 - `Artifacts/NTREnvironmentAudit/Comparison/ntr-sora-evidence-board.png`
 - `Artifacts/NTREnvironmentAudit/Comparison/ntr-sora-comparison.json`
 - `Artifacts/NTREnvironmentAudit/Comparison/sora-seg01-before-after-unity-6000.3.7f1.png`
-- `Artifacts/NTREnvironmentAudit/Captures/sora_seg01/{before_street,after_street,prop_lineup}_1920x1080_6000.3.7f1.{png,json}`
+- `Artifacts/NTREnvironmentAudit/Comparison/ntr-level2-neighborhood-transformation-6000.3.7f1.png`
+- `Artifacts/NTREnvironmentAudit/Captures/ntr_kit/{extracted_houses_catalog,extracted_street_kit_catalog}_1920x1080_6000.3.7f1.{png,json}`
+- `Artifacts/NTREnvironmentAudit/Captures/sora_seg01_v2/{before,after}_{frontage,corridor,aerial}_1920x1080_6000.3.7f1.{png,json}`
 - `Artifacts/NTREnvironmentAudit/Logs/sora-6000.3.7f1-urp17.3.0.log`
+- `Artifacts/NTREnvironmentAudit/Logs/sora-6000.3.7f1-level2-kit.log`
 - `Artifacts/NTREnvironmentAudit/Logs/sora-6000.3.7f1-editmode.{xml,log}`
