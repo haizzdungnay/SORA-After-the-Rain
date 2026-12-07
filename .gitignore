@@ -50,6 +50,10 @@ __pycache__/
 # Local/private AFX-derived models and staging scenes (do not distribute through public Git)
 /Assets/SORA/Environment/StreetExterior/PrivateGenerated/
 
+# Local-only NTR environment staging and audit outputs
+/Assets/SORA/Environment/LocalImported/NTRMaster/
+/Artifacts/NTREnvironmentAudit/
+
 # Owner-private AFX-derived GLB installed locally for real Unity import; never publicly push
 /Assets/Resources/SoraCity/Private/
 /Assets/Resources/SoraCity/Private.meta
