@@ -10,13 +10,14 @@ using UnityEngine.Rendering.Universal;
 
 namespace Sora.AfterTheRain.Demo.Editor
 {
-    // Fixed review cameras, not gameplay-camera acceptance. Never reads or writes player saves.
+    // Fixed A/B cameras and an optional scripted walk with the gameplay camera. No player saves.
     public static class SoraStoreVisualReview
     {
         private const string Key = "SoraStoreVisualReview";
         private static readonly string[] Args = Environment.GetCommandLineArgs();
         private static readonly string Folder = OutputFolder();
         private static readonly bool Frontage = Args.Contains("-soraFrontageReview");
+        private static readonly bool Walk = !Frontage && Args.Contains("-soraRainWalk");
         private static readonly string[] FrontageShots = { "dry", "rain", "after-rain", "store-interior", "curb-detail" };
         private static readonly Vector3[] Positions = {
             new Vector3(0, 1.65f, -13.5f), new Vector3(.2f, 1.7f, -4.6f),
@@ -26,6 +27,7 @@ namespace Sora.AfterTheRain.Demo.Editor
             new Vector3(-4.85f, 1.3f, -2.5f), new Vector3(.8f, 1.1f, -7.3f) };
         private static readonly float[] Fovs = { 58, 60, 50, 60 };
         private static int shot = -1, nextFrame, lastFrame = -1;
+        private static int startContacts, streetSplashes;
         private static double started;
         private static SoraDemoCore core;
         private static SoraWeather weather;
@@ -84,6 +86,11 @@ namespace Sora.AfterTheRain.Demo.Editor
                 if (lastFrame == Time.frameCount) return;
                 lastFrame = Time.frameCount;
                 Time.captureDeltaTime = 1f / 30;
+                if (Walk && shot == Positions.Length)
+                {
+                    CaptureWalk();
+                    return;
+                }
                 if (shot >= 0)
                     foreach (var twin in core.Characters)
                         twin.GetComponentInChildren<SoraCharacterMotion>().Tick(0, true, 0, false, 0, true, 1f / 30);
@@ -138,6 +145,20 @@ namespace Sora.AfterTheRain.Demo.Editor
                 SoraWeatherReview.Capture(id, 1920, 1080, Folder);
                 WriteMetadata(id);
                 if (++shot < (Frontage ? FrontageShots.Length : Positions.Length)) SetShot();
+                else if (Walk)
+                {
+                    string walk = Path.Combine(Folder, "Walk");
+                    if (Directory.Exists(walk)) throw new IOException("Walk output already exists.");
+                    Directory.CreateDirectory(walk);
+                    core.State.activeIndex = 1;
+                    Place(core.Characters[0], new Vector3(-4.85f, 0, -1.35f), 180);
+                    Place(core.ActiveCharacter, new Vector3(-6.4f, 0, -14.9f), 45);
+                    core.ActiveCharacter.GetComponentInChildren<Animator>().speed = 1;
+                    var follow = Camera.main.GetComponent<SoraThirdPersonCamera>();
+                    follow.SetTarget(core.ActiveCharacter.transform);
+                    follow.enabled = true;
+                    nextFrame = Time.frameCount + 60;
+                }
                 else
                 {
                     if (Frontage) VerifyFrontage();
@@ -146,6 +167,50 @@ namespace Sora.AfterTheRain.Demo.Editor
                 }
             }
             catch (Exception error) { Fail(error); }
+        }
+
+        private static void CaptureWalk()
+        {
+            var twin = core.ActiveCharacter;
+            int frame = Time.frameCount - nextFrame;
+            if (frame >= 0)
+            {
+                var umbrella = twin.GetComponentInChildren<SoraCharacterUmbrella>();
+                if (frame == 0 && (umbrella == null || umbrella.OpenAmount < .95f))
+                    throw new InvalidOperationException("Umbrella did not open before the walk.");
+                int splashes = weather.Surfaces.FootstepSplashes;
+                if (frame == 0)
+                {
+                    startContacts = twin.GetComponentInChildren<SoraCharacterMotion>().FootstepCount;
+                    streetSplashes = splashes;
+                }
+                // The scripted route leaves the exposed road for the covered apron after 8 seconds.
+                if (frame == 240)
+                {
+                    int contacts = twin.GetComponentInChildren<SoraCharacterMotion>().FootstepCount - startContacts;
+                    if (contacts < 2 || splashes - streetSplashes != contacts)
+                        throw new InvalidOperationException($"Wet road produced {splashes - streetSplashes} splashes for {contacts} steps.");
+                    Debug.Log($"SORA RAIN WALK: {contacts} wet road steps, one splash per contact.");
+                    streetSplashes = splashes;
+                }
+                if (frame == 420)
+                {
+                    if (splashes != streetSplashes)
+                        throw new InvalidOperationException("Footsteps splashed on the covered apron or in the shop.");
+                    if (umbrella == null || umbrella.OpenAmount > .05f ||
+                        Vector3.Distance(twin.transform.position, new Vector3(-2.5f, 0, -3.15f)) > .3f)
+                        throw new InvalidOperationException("Walk failed to reach the counter with a folded umbrella.");
+                    Debug.Log($"SORA RAIN WALK: {frame} frames at 30 fps, counter reached at {twin.transform.position}.");
+                    Finish(0);
+                    return;
+                }
+                SoraWeatherReview.Capture($"Walk/{frame:D3}", 1280, 720, Folder);
+            }
+            // Use the normal Move, IK, shelter and follow-camera code. Only the input is scripted.
+            Vector3 direction = frame < 0 ? Vector3.zero :
+                frame < 217 ? (Vector3.forward + Vector3.right).normalized :
+                frame < 345 ? Vector3.forward : frame < 405 ? Vector3.left : Vector3.zero;
+            twin.Move(direction, 1.25f, false, 0, 1f / 30);
         }
 
         private static void SetShot()

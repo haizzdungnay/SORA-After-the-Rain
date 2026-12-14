@@ -151,11 +151,11 @@ namespace Sora.AfterTheRain.Demo
         private static void SetupEnvironment()
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(.28f, .34f, .52f);
-            RenderSettings.ambientEquatorColor = new Color(.40f, .38f, .37f);
-            RenderSettings.ambientGroundColor = new Color(.13f, .12f, .16f);
+            RenderSettings.ambientSkyColor = new Color(.25f, .38f, .73f);
+            RenderSettings.ambientEquatorColor = new Color(.48f, .46f, .52f);
+            RenderSettings.ambientGroundColor = new Color(.42f, .36f, .33f);
             RenderSettings.fog = true;
-            RenderSettings.fogColor = new Color(.025f, .045f, .14f);
+            RenderSettings.fogColor = new Color(.025f, .09f, .242f);
             RenderSettings.fogMode = FogMode.Exponential;
             RenderSettings.fogDensity = .012f;
             Camera.main?.gameObject.SetActive(false);
@@ -614,7 +614,7 @@ namespace Sora.AfterTheRain.Demo
             cam.fieldOfView = 60f;
             cam.nearClipPlane = .15f;
             cam.farClipPlane = 250f;
-            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = RenderSettings.fogColor;
             cameraGo.AddComponent<AudioListener>();
             cameraGo.AddComponent<SoraThirdPersonCamera>();

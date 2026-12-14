@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Make grounded footsteps send ripples through wet reflections and throw up droplets. Increase the effect in puddles and at faster speeds. Check wet and sheltered contacts during the scripted rain walk.
+- Separate the deep blue night sky from warm shop lighting. Light the checkout wall, window bays and pedestrians near the entrance.
+- Draw asphalt repairs beneath the continuous wet film, sharpen reflected storefronts and reduce the size of rain ripples.
+- Fade rain streaks with camera distance and animate beads on the transparent folding umbrella.
+- Capture one weather frame per game frame after camera cuts. Add an optional street-to-counter walk with the follow camera. See [verification and limits](HANDOFF.md).
+
 ## 2026-11-16 - Store visual style, phase 1
 
 - Replace flat ambient light with native Trilight, reduce blue directional spill into the store and rebalance the existing shop/entrance lamps.

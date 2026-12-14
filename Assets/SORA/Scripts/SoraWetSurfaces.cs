@@ -21,6 +21,10 @@ namespace Sora.AfterTheRain.Demo
         private SoraWeather weather;
         private Mesh mesh;
         private Material surfaceMaterial, splashMaterial;
+        private ParticleSystem footSpray;
+        // ponytail: keep four overlapping impacts for the twins. Match the shader array if adding a crowd.
+        private readonly Vector4[] impacts = new Vector4[4];
+        private readonly System.Random sprayRandom = new System.Random(42);
         private ReflectionProbe probe;
         private Collider apron;
         private float canopyEdge;
@@ -130,8 +134,20 @@ namespace Sora.AfterTheRain.Demo
             shape.enabled = false;
             var splashRenderer = splashObject.GetComponent<ParticleSystemRenderer>();
             var splashSource = Resources.Load<Material>("Weather/Splash");
-            if (splashSource != null) splashRenderer.sharedMaterial = splashMaterial = new Material(splashSource);
+            splashRenderer.sharedMaterial = splashSource;
             splashRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            // Separate gravity and budget so ordinary rain cannot crowd out a footfall.
+            footSpray = Instantiate(Splash, transform);
+            footSpray.name = "SORA Footstep Spray";
+            if (splashSource != null)
+            {
+                splashMaterial = new Material(splashSource);
+                splashMaterial.SetFloat("_Splash", 2);
+                footSpray.GetComponent<ParticleSystemRenderer>().sharedMaterial = splashMaterial;
+            }
+            var spray = footSpray.main;
+            spray.gravityModifier = 1;
+            spray.startColor = new Color(.82f, .93f, 1, 1);
         }
 
         private static AudioClip[] Clips(string name, int count)
@@ -141,10 +157,18 @@ namespace Sora.AfterTheRain.Demo
             return clips;
         }
 
-        public bool IsPuddle(Vector3 position)
+        private bool TryWetGround(Vector3 position, out RaycastHit ground)
         {
-            if (noise == null || !noise.isReadable || weather.State.puddles < .02f ||
-                !HasWetPatch(position) || !TryGround(position, out var ground) || ground.collider == apron) return false;
+            ground = default;
+            return weather != null && weather.State.puddles > .02f && HasWetPatch(position) &&
+                TryGround(position, out ground) && ground.collider != apron;
+        }
+
+        public bool IsPuddle(Vector3 position) => TryWetGround(position, out _) && InPool(position);
+
+        private bool InPool(Vector3 position)
+        {
+            if (noise == null || !noise.isReadable) return false;
             float sample = noise.GetPixelBilinear(position.x * .065f, position.z * .065f).r * .7f +
                 noise.GetPixelBilinear(position.x * .19f + .37f, position.z * .19f + .37f).r * .3f;
             float verge = Mathf.Min(position.x - drain.x, drain.y - position.x);
@@ -178,14 +202,43 @@ namespace Sora.AfterTheRain.Demo
             if (core == null || twin == null || !twin.GetComponent<CharacterController>().isGrounded) return;
             int index = core.Characters.IndexOf(twin);
             if (index < 0 || index >= feet.Length || feet[index] == null) return;
-            bool water = IsPuddle(position);
-            bool metal = Physics.Raycast(position + Vector3.up * .3f, Vector3.down, out var hit, 1, 1,
+            bool water = TryWetGround(position, out var ground) && SplashFootstep(ground.point, volume);
+            bool metal = !water && Physics.Raycast(position + Vector3.up * .3f, Vector3.down, out var hit, 1, 1,
                 QueryTriggerInteraction.Ignore) && hit.collider.name.IndexOf("metal", StringComparison.OrdinalIgnoreCase) >= 0;
             var clips = water ? waterSteps : metal ? metalSteps : groundSteps;
             if (clips == null || clips.Length == 0) return;
             var clip = clips[UnityEngine.Random.Range(0, clips.Length)];
             if (clip != null) feet[index].PlayOneShot(clip, Mathf.Clamp01(volume));
-            if (water && EmitSplash(position)) FootstepSplashes++;
+        }
+
+        private bool SplashFootstep(Vector3 point, float volume)
+        {
+            // Match Puddle.shader's continuous film. Discrete pools still react after rain stops.
+            var state = weather.State;
+            float film = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.25f, 1, state.wetness)) *
+                Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.05f, .75f, state.puddles));
+            float depth = InPool(point) ? Mathf.InverseLerp(.02f, .26f, state.puddles) : .7f * film;
+            float force = depth * Mathf.Clamp(volume, 0, 1.25f);
+            if (force < .06f) return false;
+            impacts[FootstepSplashes % impacts.Length] = new Vector4(point.x, point.z, Time.time, force);
+            if (surfaceMaterial != null) surfaceMaterial.SetVectorArray("_SoraFootsteps", impacts);
+            FootstepSplashes++;
+
+            if (!footSpray.isPlaying) footSpray.Play();
+            int count = Mathf.RoundToInt(24 * force);
+            for (int i = 0; i < count; i++)
+            {
+                float angle = (float)sprayRandom.NextDouble() * Mathf.PI * 2;
+                var radial = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                float lift = .78f + (float)sprayRandom.NextDouble() * 1.45f * force;
+                footSpray.Emit(new ParticleSystem.EmitParams {
+                    position = point + radial * .065f + Vector3.up * .025f,
+                    velocity = radial * (.55f + (float)sprayRandom.NextDouble() * force) + Vector3.up * lift,
+                    startSize = .013f + (float)sprayRandom.NextDouble() * .022f,
+                    startLifetime = 2 * lift / Mathf.Max(.1f, -Physics.gravity.y)
+                }, 1);
+            }
+            return true;
         }
 
         public static bool TryGround(Vector3 near, out RaycastHit hit)

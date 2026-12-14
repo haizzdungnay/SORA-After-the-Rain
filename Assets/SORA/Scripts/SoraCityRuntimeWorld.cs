@@ -138,11 +138,11 @@ namespace Sora.AfterTheRain.Demo
                 RenderSettings.skybox = null;
                 var moon = new GameObject("City night fill");
                 moon.transform.SetParent(city, false);
-                moon.transform.localRotation = Quaternion.Euler(48f, -30f, 0f);
+                moon.transform.localRotation = Quaternion.Euler(38f, -30f, 0f);
                 var light = moon.AddComponent<Light>();
                 light.type = LightType.Directional;
-                light.color = new Color(.62f, .72f, 1f);
-                light.intensity = .34f;
+                light.color = new Color(.43f, .55f, 1f);
+                light.intensity = .78f;
                 light.shadows = LightShadows.Soft;
                 light.shadowStrength = .65f;
                 light.shadowBias = .03f;

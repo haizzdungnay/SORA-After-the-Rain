@@ -61,8 +61,9 @@ namespace Sora.AfterTheRain.Demo
             }
             if (!RenderPipeline.SupportsRenderRequest(mirror, request)) return;
 
-            int width = Mathf.Clamp(source.pixelWidth / 2, 32, 640);
-            int height = Mathf.Max(16, Mathf.RoundToInt(width / source.aspect));
+            // Keep window frames legible in a small Game view and cap the extra pass at half Full HD width.
+            int width = Mathf.Clamp(source.pixelWidth / 2, 640, 960);
+            int height = Mathf.Clamp(Mathf.RoundToInt(width / source.aspect), 16, 960);
             if (image == null || image.width != width || image.height != height)
             {
                 if (image != null) Destroy(image);

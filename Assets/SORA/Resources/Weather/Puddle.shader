@@ -42,6 +42,7 @@ Shader "SORA/Weather/Puddle"
             CBUFFER_START(UnityPerMaterial)
                 half4 _WaterColor;
                 float4 _SoraMartDrain;
+                float4 _SoraFootsteps[4]; // World XZ, contact time, impact strength.
             CBUFFER_END
             float _SoraRain, _SoraWetness, _SoraPuddles;
             float4 _SoraWetCenter;
@@ -77,13 +78,35 @@ Shader "SORA/Weather/Puddle"
                     float eventSeed = Hash(cell + floor(cycle) * .37);
                     float2 delta = p - cell - float2(eventSeed * .8 + .1, Hash(cell + 19 + floor(cycle)) * .8 + .1);
                     float distance = length(delta);
-                    float ring = distance - lerp(.035, .64, life);
-                    float pulse = exp2(-abs(ring) * 85) * smoothstep(.03,.16,life) *
-                        (1 - smoothstep(.36, 1, life)) * step(eventSeed, _SoraRain * .66);
+                    float ring = distance - lerp(.035, .48, life);
+                    float pulse = exp2(-abs(ring) * 56) * smoothstep(.03,.16,life) *
+                        (1 - smoothstep(.36, 1, life)) * step(eventSeed, _SoraRain * .30);
                     result.xy += delta / max(distance,.001) * pulse * sin(ring * 95);
                     result.z = max(result.z, pulse);
                 }
                 return result;
+            }
+
+            float4 FootRipples(float2 world)
+            {
+                float4 wave = 0;
+                float width = clamp(.62 * length(fwidth(world)), .0065, .021);
+                [unroll] for (int i = 0; i < 4; i++)
+                {
+                    float4 hit = _SoraFootsteps[i];
+                    float age = (_Time.y - hit.z) * 1.9;
+                    float2 delta = world - hit.xy;
+                    UNITY_BRANCH if (hit.w <= 0 || age < 0 || age >= 1 || dot(delta, delta) > .64) continue;
+                    float radius = .065 + (.15 + .4 * hit.w) * age * (1.6 - .6 * age);
+                    float dist = length(delta);
+                    float offset = dist - radius;
+                    float fade = hit.w * (1 - smoothstep(.32, 1, age));
+                    float swell = fade * exp2(-abs(offset) * 37);
+                    wave.xy += delta / max(.001, dist) * swell * clamp(offset * 100, -1, 1);
+                    wave.z += fade * (1 - smoothstep(.002, width * (.9 + .65 * hit.w), abs(offset)));
+                    wave.w += swell;
+                }
+                return wave;
             }
 
             half3 ReflectRoad(float3 world, half3 normalWS, half3 view, float roughness)
@@ -102,10 +125,12 @@ Shader "SORA/Weather/Puddle"
                 #if UNITY_UV_STARTS_AT_TOP
                     uv.y = 1 - uv.y;
                 #endif
-                uv += normalWS.xz * .045;
+                uv += normalWS.xz * .024;
                 float distanceToBorder = min(min(uv.x, 1 - uv.x), min(uv.y, 1 - uv.y));
                 half3 reflected = SAMPLE_TEXTURE2D_LOD(_SoraRainReflection, sampler_SoraRainReflection,
-                    saturate(uv), lerp(.25, 5, roughness * roughness)).rgb;
+                    saturate(uv), lerp(.65, 5, roughness * roughness)).rgb;
+                // Lift lit windows in the reflection without spreading lamps into adjacent dark pixels.
+                reflected *= 1 + .24 * smoothstep(.12, .60, Luminance(reflected));
                 return lerp(fallback, reflected, weight * smoothstep(0,.05,distanceToBorder));
             }
 
@@ -129,11 +154,16 @@ Shader "SORA/Weather/Puddle"
                     pool = 0;
                 }
                 clip(coverage - .002);
-                float roughness = lerp(.59,.14,pool);
+                // A continuous film joins deep puddles in heavy rain. Keep the covered apron matte.
+                float film = smoothstep(.25, 1, _SoraWetness) * smoothstep(.05, .75, _SoraPuddles) * (1 - input.exposure.y);
+                float gloss = lerp(film * .9, 1, pool);
+                float roughness = lerp(.59,.095,gloss);
                 half3 grain = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailNormal, world * .8),
-                    lerp(.17,.021,pool));
-                float3 ripple = Ripple(world * 2.8) * pool * saturate(_SoraRain * 4);
-                half3 normalWS = normalize(half3(grain.x + ripple.x * .19, grain.z, grain.y + ripple.y * .19));
+                    lerp(.15,.012,gloss));
+                float3 ripple = Ripple(world * 1.85) * gloss * saturate(_SoraRain * 4);
+                float4 wave = FootRipples(world + grain.xy * .10) * (1 - input.exposure.y);
+                ripple.xy += wave.xy * 2.5;
+                half3 normalWS = normalize(half3(grain.x + ripple.x * .12, grain.z, grain.y + ripple.y * .12));
                 InputData lighting = (InputData)0;
                 lighting.positionWS = input.positionWS;
                 lighting.normalWS = normalWS;
@@ -151,12 +181,13 @@ Shader "SORA/Weather/Puddle"
                 surface.occlusion = 1;
                 surface.alpha = 1;
                 half fresnel = .025 + .975 * pow(1 - saturate(dot(normalWS, lighting.viewDirectionWS)), 3.5);
-                half reflectance = fresnel * lerp(.16,.95,pool);
-                half opacity = saturate(reflectance + lerp(.075,.22,pool)) * coverage;
+                half reflectance = lerp(.16 * fresnel, .80 + .19 * fresnel, gloss);
+                half opacity = saturate(reflectance + .075) * coverage;
                 half3 reflection = ReflectRoad(input.positionWS, normalWS, lighting.viewDirectionWS, roughness);
-                half3 specular = UniversalFragmentPBR(lighting,surface).rgb * lerp(.8,.32,pool);
-                half3 light = reflection * lerp(half3(1,1,1), _WaterColor.rgb, .12) * reflectance
-                    + specular + ripple.z * .026;
+                half3 specular = UniversalFragmentPBR(lighting,surface).rgb * lerp(.8,.12,gloss);
+                half3 light = reflection * lerp(half3(1,1,1), _WaterColor.rgb, .04) * reflectance
+                    + specular + ripple.z * half3(.17,.24,.36);
+                light = light * (1 - .72 * saturate(wave.w)) + wave.z * half3(1.12, 1.34, 1.8);
                 return half4(MixFogColor(light * coverage, unity_FogColor.rgb * opacity, input.fog), opacity);
             }
             ENDHLSL

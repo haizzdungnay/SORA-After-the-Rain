@@ -310,7 +310,7 @@ namespace Sora.AfterTheRain.Demo
         {
             int count = 0;
 
-            // Utility poles, overhead wire spans, street lamps, and non-shadow warm point fill
+            // Violet street lights separate the road from the warm store entrance.
             // Note: keep X in [-7.2..+7.2], Z in [-8.0..-5.0] clear of SORA MART frontage & fixtures.
             float[] poleXs = { -22.5f, -9.2f, 9.5f, 23.0f, 34.0f, 45.0f };
             foreach (float px in poleXs)
@@ -319,8 +319,13 @@ namespace Sora.AfterTheRain.Demo
                 count += PlaceProp(ntrRoot, "Electric_Post_Big_02", new Vector3(px, 0f, -16.8f), 180f);
                 count += PlaceProp(ntrRoot, "Street_Lamp_02", new Vector3(px, 5.2f, -7.2f), 90f);
                 AddPointLight(ntrRoot, "NTR_StreetLampLight", new Vector3(px, 5.2f, -7.8f),
-                    new Color(1.0f, 0.78f, 0.48f), 11f, 14f);
+                    new Color(.52f, .49f, 1f), 23f, 16f);
             }
+
+            // The opposite pole lights the back of a pedestrian approaching the entrance.
+            count += PlaceProp(ntrRoot, "Street_Lamp_02", new Vector3(-9.2f, 5.2f, -16.8f), -90f);
+            AddPointLight(ntrRoot, "NTR_StreetLampLight", new Vector3(-9.2f, 5.2f, -16.2f),
+                new Color(.63f, .74f, 1f), 21f, 13f);
 
             for (int i = 0; i < poleXs.Length - 1; i++)
             {
@@ -345,11 +350,13 @@ namespace Sora.AfterTheRain.Demo
             count += PlaceProp(ntrRoot, "Vending_Machine_01", new Vector3(-8.4f, 0f, -6.2f), 0f);
             count += PlaceProp(ntrRoot, "Vending_Machine_02", new Vector3(-9.7f, 0f, -6.2f), 0f);
             AddPointLight(ntrRoot, "NTR_VendingGlow", new Vector3(-9.0f, 1.3f, -7.1f),
-                new Color(0.68f, 0.88f, 1.0f), 6.5f, 7f);
+                new Color(.35f, .83f, 1f), 11f, 8f);
             count += PlaceProp(ntrRoot, "Vending_Machine_01", new Vector3(23.5f, 0f, -6.2f), 0f);
 
             // Illuminated Japanese signboards outside SORA MART frontage
             count += PlaceProp(ntrRoot, "Signboard_02", new Vector3(-11.2f, 0f, -6.8f), 15f);
+            AddPointLight(ntrRoot, "NTR_SignGlow", new Vector3(-11.7f, 1.6f, -6.6f),
+                new Color(1f, .38f, .16f), 12f, 6f);
             count += PlaceProp(ntrRoot, "Signboard_06", new Vector3(8.0f, 0f, -6.8f), -25f);
             count += PlaceProp(ntrRoot, "Signboard_07", new Vector3(-15.5f, 2.8f, -5.0f), 90f);
             count += PlaceProp(ntrRoot, "Signboard_02", new Vector3(25.8f, 0f, -6.8f), 10f);
@@ -369,7 +376,7 @@ namespace Sora.AfterTheRain.Demo
             count += PlaceProp(ntrRoot, "Support_Post", new Vector3(12.2f, 0f, -7.3f), 0f);
             count += PlaceProp(ntrRoot, "Canopy_Base", new Vector3(-10.5f, 0f, -6.3f), 0f);
 
-            // Road markings & asphalt decals at Y = 0.025m (collider-free so SoraWetSurfaces hits road MeshCollider)
+            // Collider-free road markings. Ground queries must hit the road MeshCollider.
             count += PlaceProp(ntrRoot, "Pedestrian_Crossing_01_Marking", new Vector3(11.8f, 0.025f, -12.0f), 0f);
             count += PlaceProp(ntrRoot, "Pedestrian_Crossing_01_Marking", new Vector3(-23.2f, 0.025f, -12.0f), 0f);
             count += PlaceProp(ntrRoot, "Stop_Line_Marking", new Vector3(9.6f, 0.025f, -10.2f), 0f);
@@ -378,8 +385,9 @@ namespace Sora.AfterTheRain.Demo
                 count += PlaceProp(ntrRoot, "Line_Yellow", new Vector3(lx, 0.025f, -12.0f), 0f);
             for (float lx = 24f; lx <= 52f; lx += 5.2f)
                 count += PlaceProp(ntrRoot, "Line_Yellow", new Vector3(lx, 0.025f, -12.0f), 0f);
-            count += PlaceProp(ntrRoot, "Road_Patches_01", new Vector3(-4.5f, 0.02f, -10.5f), 12f);
-            count += PlaceProp(ntrRoot, "Road_Patches_01", new Vector3(18.0f, 0.02f, -13.5f), -8f);
+            Physics.SyncTransforms();
+            count += PlaceProp(ntrRoot, "Road_Patches_01", new Vector3(-4.5f, 0, -10.5f), 12f);
+            count += PlaceProp(ntrRoot, "Road_Patches_01", new Vector3(18f, 0, -13.5f), -8f);
             count += PlaceProp(ntrRoot, "Road_Hatch_06", new Vector3(-2.5f, 0.025f, -8.3f), 0f);
             count += PlaceProp(ntrRoot, "Road_Hatch_06", new Vector3(5.5f, 0.025f, -8.3f), 0f);
 
@@ -397,6 +405,13 @@ namespace Sora.AfterTheRain.Demo
             go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             go.transform.localScale = Vector3.one;
             StripColliders(go);
+            // Transparent repairs sit between the asphalt and the 4 mm wet film, and must draw first.
+            if (kitName == "Road_Patches_01")
+            {
+                if (SoraWetSurfaces.TryGround(worldPos, out var road))
+                    go.transform.position = road.point + Vector3.up * .002f;
+                foreach (var patch in go.GetComponentsInChildren<MeshRenderer>()) patch.sortingOrder = -1;
+            }
             return 1;
         }
 
