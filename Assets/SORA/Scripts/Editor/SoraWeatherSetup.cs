@@ -60,18 +60,27 @@ namespace Sora.AfterTheRain.Demo.Editor
             }
             if (profile.TryGet(out Bloom bloom))
             {
-                bloom.intensity.Override(.18f);
-                bloom.threshold.Override(1.4f);
+                bloom.intensity.Override(.37f);
+                bloom.threshold.Override(1.18f);
                 EditorUtility.SetDirty(bloom);
             }
             if (profile.TryGet(out Tonemapping tone)) tone.mode.Override(TonemappingMode.Neutral);
             if (profile.TryGet(out ColorAdjustments color))
             {
-                color.postExposure.Override(.2f);
-                color.contrast.Override(8);
-                color.saturation.Override(4);
+                color.postExposure.Override(.72f);
+                color.contrast.Override(5);
+                color.saturation.Override(16);
                 EditorUtility.SetDirty(color);
             }
+            if (!profile.TryGet(out SplitToning split))
+            {
+                split = profile.Add<SplitToning>();
+                AssetDatabase.AddObjectToAsset(split, profile);
+            }
+            split.shadows.Override(new Color(.36f, .43f, .65f));
+            split.highlights.Override(new Color(.61f, .54f, .40f));
+            split.balance.Override(-24);
+            EditorUtility.SetDirty(split);
             var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/SORA/Settings/SoraPipeline.asset");
             if (pipeline != null)
             {

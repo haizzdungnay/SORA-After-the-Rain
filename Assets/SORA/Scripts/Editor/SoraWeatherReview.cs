@@ -17,7 +17,7 @@ namespace Sora.AfterTheRain.Demo.Editor
         private const string Folder = "Artifacts/SaltlineWeather";
         private static double began;
         private static Report report;
-        private static int movieFrames;
+        private static int movieFrames, lastMovieFrame = -1;
         private static readonly bool RecordMovie = Environment.GetCommandLineArgs().Contains("-soraRainMovie");
 
         static SoraWeatherReview()
@@ -81,18 +81,6 @@ namespace Sora.AfterTheRain.Demo.Editor
                     }
                     else if (step == 4)
                     {
-                        if (RecordMovie && movieFrames < 90)
-                        {
-                            Time.captureFramerate = 15;
-                            Directory.CreateDirectory(Folder + "/Frames");
-                            Camera.main.transform.position = new Vector3(0, 1.6f, -17.5f);
-                            Camera.main.transform.LookAt(new Vector3(0, 1.65f, -5.5f));
-                            Camera.main.fieldOfView = 58;
-                            Capture("Frames/frame-" + movieFrames.ToString("D3"));
-                            movieFrames++;
-                            return;
-                        }
-                        Time.captureFramerate = 0;
                         Require(weather.Surfaces.GroundTiles > 0, "No outdoor wet-ground tiles");
                         int wetPoints = 0;
                         for (int x = -6; x <= 6; x++)
@@ -101,33 +89,50 @@ namespace Sora.AfterTheRain.Demo.Editor
                         Require(wetPoints > 0, "Wet shader/footstep query has no puddles on the street");
                         report.puddleQueryPoints = wetPoints;
                         report.rainParticles = weather.Rain.particleCount;
-                        report.movieFrames = movieFrames;
                         Require(!ShaderUtil.ShaderHasError(Resources.Load<Material>("Weather/Puddle").shader), "Puddle shader failed");
-                        Camera.main.transform.position = new Vector3(3.7f, 1.35f, -16.5f);
-                        Camera.main.transform.LookAt(new Vector3(-.5f, 1.25f, -4.3f));
-                        Camera.main.fieldOfView = 65;
                         Capture("rain-front");
+                        // The mirror updates in LateUpdate. Let it settle after each camera cut.
                         Camera.main.transform.position = new Vector3(0, 1.6f, -17.5f);
                         Camera.main.transform.LookAt(new Vector3(0, 1.65f, -5.5f));
                         Camera.main.fieldOfView = 58;
+                        Next(5);
+                    }
+                    else if (step == 5)
+                    {
+                        if (RecordMovie && movieFrames < 90)
+                        {
+                            if (lastMovieFrame == Time.frameCount) return;
+                            lastMovieFrame = Time.frameCount;
+                            Time.captureFramerate = 15;
+                            if (movieFrames == 0) Directory.CreateDirectory(Folder + "/Frames");
+                            Capture("Frames/frame-" + movieFrames.ToString("D3"));
+                            movieFrames++;
+                            return;
+                        }
+                        Time.captureFramerate = 0;
+                        report.movieFrames = movieFrames;
                         Capture("rain-front-wide");
                         Camera.main.transform.position = new Vector3(-8.5f, 1.5f, -13.5f);
                         Camera.main.transform.LookAt(new Vector3(0, 1.65f, -5.5f));
                         Camera.main.fieldOfView = 65;
+                        Next(6);
+                    }
+                    else if (step == 6)
+                    {
                         Capture("rain-street-angle");
                         Camera.main.transform.position = new Vector3(-.5f, .85f, -13.5f);
                         Camera.main.transform.LookAt(new Vector3(.8f, .5f, -6.3f));
-                        Next(5);
+                        Next(7);
                     }
-                    else if (step == 5)
+                    else if (step == 7)
                     {
                         Capture("puddle-closeup");
                         Camera.main.transform.position = new Vector3(1.3f, 1.9f, -.6f);
                         Camera.main.transform.LookAt(new Vector3(0, 1.25f, -8.2f));
                         Place(core.ActiveCharacter, new Vector3(0, 0, -.5f));
-                        Next(6);
+                        Next(8);
                     }
-                    else if (step == 6)
+                    else if (step == 8)
                     {
                         Require(weather.Shelter > .9f, "Interior rain audio did not become sheltered");
                         Require(!SoraWetSurfaces.TryGround(new Vector3(0, 0, 0), out _), "Interior received wet surface");
@@ -136,7 +141,7 @@ namespace Sora.AfterTheRain.Demo.Editor
                         Camera.main.transform.LookAt(new Vector3(-.5f, 1.25f, -4.3f));
                         Place(core.ActiveCharacter, new Vector3(-2.4f, 0, -10.5f));
                         Set(weather, 0, .9f, .9f);
-                        Next(7);
+                        Next(9);
                     }
                     else
                     {

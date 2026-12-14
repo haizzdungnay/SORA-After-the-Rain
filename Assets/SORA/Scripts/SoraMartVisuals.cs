@@ -67,11 +67,13 @@ namespace Sora.AfterTheRain.Demo
                 if (lamp.name.StartsWith("Warm store lamp "))
                 {
                     if (!int.TryParse(lamp.name.Substring("Warm store lamp ".Length), out int index)) continue;
-                    lamp.transform.localPosition = new Vector3((index % 3 - 1) * 4.4f, 2.87f, index / 3 * 4.9f - 2.4f);
+                    // Keep the till fixture behind the CHECKOUT sign.
+                    float z = index == 0 ? -2.2f : index < 3 ? -3.15f : 2.5f;
+                    lamp.transform.localPosition = new Vector3((index % 3 - 1) * 4.4f, 2.87f, z);
                     lamp.type = LightType.Point;
-                    lamp.color = new Color(1f, .92f, .82f);
-                    lamp.intensity = 4.5f;
-                    lamp.range = 7.5f;
+                    lamp.color = new Color(1f, .86f, .57f);
+                    lamp.intensity = index == 1 ? 7f : 9f;
+                    lamp.range = 8.5f;
                     if (index == 1)
                     {
                         lamp.type = LightType.Spot;
@@ -83,11 +85,29 @@ namespace Sora.AfterTheRain.Demo
                 }
                 else if (lamp.name == "Front neon")
                 {
-                    lamp.transform.localPosition = new Vector3(0, 3.15f, -6.2f);
-                    lamp.color = new Color(1f, .93f, .84f);
-                    lamp.intensity = 1.55f;
-                    lamp.range = 10;
+                    // Indirect light from the bright threshold lifts the ceiling visible in the reflection.
+                    lamp.transform.localPosition = new Vector3(0, 1.8f, -5.7f);
+                    lamp.transform.localRotation = Quaternion.Euler(-75, 0, 0);
+                    lamp.type = LightType.Spot;
+                    lamp.spotAngle = 155;
+                    lamp.innerSpotAngle = 105;
+                    lamp.color = new Color(1f, .91f, .76f);
+                    lamp.intensity = 5.5f;
+                    lamp.range = 8;
                 }
+            }
+            // Wide light from the front window bays reaches vertical surfaces below the ceiling grid.
+            WindowFill(new Vector3(-4.6f, 2.1f, -4.9f), 4.5f);
+            WindowFill(new Vector3(3.7f, 2.1f, -5.85f), 6.5f);
+            void WindowFill(Vector3 position, float intensity)
+            {
+                var window = new GameObject("SORA window fill").AddComponent<Light>();
+                window.transform.SetParent(store.transform, false);
+                window.transform.localPosition = position;
+                window.type = LightType.Point;
+                window.color = new Color(1f, .85f, .57f);
+                window.intensity = intensity;
+                window.range = 7f;
             }
             var spill = new GameObject("SORA storefront rain spill").AddComponent<Light>();
             spill.transform.SetParent(store.transform, false);
@@ -96,10 +116,21 @@ namespace Sora.AfterTheRain.Demo
             spill.type = LightType.Spot;
             spill.spotAngle = 125;
             spill.innerSpotAngle = 68;
-            spill.color = new Color(1, .92f, .82f);
-            spill.intensity = 5.4f;
+            spill.color = new Color(1, .85f, .62f);
+            spill.intensity = 26f;
             spill.range = 16;
             SetContactShadows(spill, .72f);
+            // Light returning from the wet apron reaches faces below the umbrella brim.
+            var bounce = new GameObject("SORA entrance bounce").AddComponent<Light>();
+            bounce.transform.SetParent(store.transform, false);
+            bounce.transform.localPosition = new Vector3(0, 1.05f, -11.1f);
+            bounce.transform.localRotation = Quaternion.Euler(-10, 0, 0);
+            bounce.type = LightType.Spot;
+            bounce.spotAngle = 116;
+            bounce.innerSpotAngle = 72;
+            bounce.color = new Color(1f, .81f, .63f);
+            bounce.intensity = 9f;
+            bounce.range = 8f;
             // ponytail: decorative stock; bind individual displays when inventory gains per-SKU state.
             Debug.Log("SORA MART: authored exterior/interior loaded; existing POS, stock and save anchors retained.");
             return true;
