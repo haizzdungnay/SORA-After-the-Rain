@@ -37,7 +37,7 @@ namespace Sora.AfterTheRain.Demo
              animator.runtimeAnimatorController.name == "SoraNtrMaleGameplay");
         public bool IsSitting => motion != null && motion.IsReady ? motion.IsSitting : sitting;
         public float Height => controller != null ? controller.height : 1.72f;
-        public bool HasAnimatedFootsteps => motion != null && motion.enabled && motion.IsReady;
+        public bool HasAnimatedFootsteps => motion != null && motion.enabled && motion.IsReady && motion.HasGaitContacts;
 
         private readonly struct WorkStation
         {
@@ -234,8 +234,11 @@ namespace Sora.AfterTheRain.Demo
             var visual = Instantiate(prefab, transform, false);
             NormalizeLocalVisual(id, visual, definition.Height);
             var nextAnimator = visual.GetComponentInChildren<Animator>();
-            if (nextAnimator == null || nextAnimator.avatar == null || !nextAnimator.avatar.isHuman || nextAnimator.runtimeAnimatorController == null)
+            if (nextAnimator == null || !nextAnimator.enabled || nextAnimator.avatar == null || !nextAnimator.avatar.isValid ||
+                !nextAnimator.avatar.isHuman || nextAnimator.runtimeAnimatorController == null ||
+                (SoraCharacterModels.IsLocalNtr(id) && nextAnimator.runtimeAnimatorController != SoraCharacterModels.LoadLocalNtrController(twinIndex)))
             {
+                Debug.LogWarning("SORA: invalid avatar or controller for " + id);
                 ReleaseVisual(visual);
                 return false;
             }

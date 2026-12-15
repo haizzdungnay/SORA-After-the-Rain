@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -15,6 +16,47 @@ namespace Sora.AfterTheRain.Demo
         private const string Root = "Assets/SORA/Characters/LocalImported/NTRMaster/";
         private const string PreviewScene = Root + "Preview/NTRMasterLocalPreview.unity";
         private const string GameplayScene = "Assets/SORA/Scenes/SORA_Prototype.unity";
+
+        [MenuItem("SORA/NTR Master/Prepare local gameplay gaits")]
+        public static void PrepareGaits()
+        {
+            foreach (int twin in new[] { 0, 1 })
+            {
+                var controller = SoraCharacterModels.LoadLocalNtrController(twin) as AnimatorController;
+                if (!controller) throw new InvalidOperationException("Missing NTR gameplay controller for twin " + twin);
+                if (controller.layers[0].stateMachine.defaultState.motion is not BlendTree tree ||
+                    tree.children.Length != 4 || !AssetDatabase.GetAssetPath(tree).StartsWith(Root))
+                    throw new InvalidOperationException("Unexpected locomotion tree in " + controller.name);
+                var children = tree.children;
+                if (children[1].motion is not AnimationClip walk || children[3].motion is not AnimationClip run ||
+                    walk.name != (twin == 0 ? "Walking" : "KA_Walk04") ||
+                    run.name != (twin == 0 ? "Running" : "KA_Run01") ||
+                    !AssetDatabase.GetAssetPath(walk).StartsWith(Root) || !AssetDatabase.GetAssetPath(run).StartsWith(Root))
+                    throw new InvalidOperationException("Unexpected NTR gait clips in " + controller.name);
+                children[1].timeScale = twin == 0 ? .88f : 1.38f;
+                children[2].motion = run;
+                children[2].timeScale = .92f;
+                children[3].timeScale = 1.4f;
+                tree.children = children;
+                EditorUtility.SetDirty(tree);
+
+                // Heel strikes in the original 30 Hz clips. The two rigs lead with opposite feet.
+                void Contacts(AnimationClip clip, int first, int second)
+                {
+                    var events = new List<AnimationEvent>(clip.events);
+                    events.RemoveAll(e => e.functionName == "Footstep");
+                    events.Add(new AnimationEvent { functionName = "Footstep", time = first / 30f, intParameter = 1 - twin, messageOptions = SendMessageOptions.DontRequireReceiver });
+                    events.Add(new AnimationEvent { functionName = "Footstep", time = second / 30f, intParameter = twin, messageOptions = SendMessageOptions.DontRequireReceiver });
+                    AnimationUtility.SetAnimationEvents(clip, events.ToArray());
+                    EditorUtility.SetDirty(clip);
+                    AssetDatabase.SaveAssetIfDirty(clip);
+                }
+                if (twin == 0) Contacts(walk, 23, 8);
+                else Contacts(walk, 30, 10);
+                Contacts(run, 1, 12);
+                AssetDatabase.SaveAssetIfDirty(controller);
+            }
+        }
 
         [MenuItem("SORA/NTR Master/Open and Play SORA gameplay")]
         public static void OpenGameplay()
