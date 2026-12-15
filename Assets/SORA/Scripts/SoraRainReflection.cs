@@ -11,13 +11,11 @@ namespace Sora.AfterTheRain.Demo
         private static readonly int PlaneId = Shader.PropertyToID("_SoraRainReflectionPlane");
         private static readonly int MatrixId = Shader.PropertyToID("_SoraRainReflectionVP");
         private static readonly int TextureId = Shader.PropertyToID("_SoraRainReflection");
-        private readonly Plane[] frustum = new Plane[6];
         private readonly UniversalRenderPipeline.SingleCameraRequest request = new();
         private SoraWeather weather;
         private Camera source, mirror;
         private ParticleSystemRenderer rainRenderer;
         private RenderTexture image;
-        private Bounds road;
         private float planeY, renderAt;
         private bool visible;
 
@@ -27,7 +25,6 @@ namespace Sora.AfterTheRain.Demo
             source = camera;
             rainRenderer = weather.Rain.GetComponent<ParticleSystemRenderer>();
             planeY = groundY;
-            road = new Bounds(StorefrontRoad + Vector3.up * groundY, new Vector3(28, .1f, 20));
         }
 
         private void LateUpdate()
@@ -39,8 +36,8 @@ namespace Sora.AfterTheRain.Demo
                 return;
             }
 
-            GeometryUtility.CalculateFrustumPlanes(source, frustum);
-            if (!GeometryUtility.TestPlanesAABB(frustum, road) || road.SqrDistance(source.transform.position) > 625)
+            // Both road grids are level within 1 cm. The wet mesh follows the active twin.
+            if (source.transform.position.y > planeY + 25 || source.transform.forward.y > .8f)
             {
                 SetVisible(false);
                 return;
@@ -49,7 +46,7 @@ namespace Sora.AfterTheRain.Demo
 
             if (mirror == null)
             {
-                var rig = new GameObject("SORA storefront reflection camera");
+                var rig = new GameObject("SORA street reflection camera");
                 rig.transform.SetParent(transform, false);
                 mirror = rig.AddComponent<Camera>();
                 mirror.enabled = false;
@@ -69,7 +66,7 @@ namespace Sora.AfterTheRain.Demo
                 if (image != null) Destroy(image);
                 image = new RenderTexture(width, height, 24, RenderTextureFormat.DefaultHDR)
                 {
-                    name = "SORA storefront wet road reflection",
+                    name = "SORA wet road reflection",
                     useMipMap = true,
                     autoGenerateMips = false,
                     filterMode = FilterMode.Trilinear,
@@ -124,7 +121,7 @@ namespace Sora.AfterTheRain.Demo
         {
             if (value == visible) return;
             visible = value;
-            Shader.SetGlobalVector(PlaneId, new Vector4(planeY, value ? 1 : 0, StorefrontRoad.z, 0));
+            Shader.SetGlobalVector(PlaneId, new Vector4(planeY, value ? 1 : 0, 0, 0));
         }
 
         private void OnDisable() => SetVisible(false);

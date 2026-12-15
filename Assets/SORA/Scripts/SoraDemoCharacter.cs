@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Sora.AfterTheRain.Demo
 {
@@ -318,6 +319,7 @@ namespace Sora.AfterTheRain.Demo
             float speed = 0f;
             bool wantsJump = false;
             float pivot = 0;
+            Vector3? facing = null;
             bool blocked = SoraDemoCore.Instance.IsChoosingModels ||
                 (isPlayer && (SoraDemoCore.Instance.IsDialogue || SoraDemoCore.Instance.ShiftSummary));
             if (blocked) { aiRetargetAt = 0; jumpBufferedUntil = -10; }
@@ -330,9 +332,11 @@ namespace Sora.AfterTheRain.Demo
                 Vector3 right = cam != null ? cam.transform.right : Vector3.right;
                 forward.y = 0; right.y = 0;
                 forward.Normalize(); right.Normalize();
+                if (cam != null && cam.TryGetComponent(out SoraThirdPersonCamera follow) && follow.FirstPerson)
+                    facing = forward;
                 intended = (right * x + forward * z).normalized;
                 if (Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.RightControl)) walking = !walking;
-                speed = Input.GetKey(KeyCode.LeftShift) ? 5f : walking ? 1.25f : 3.05f;
+                speed = Input.GetKey(KeyCode.LeftShift) ? 5f : walking ? 1.25f : facing.HasValue ? 1.62f : 3.05f;
                 wantsJump = Input.GetKeyDown(KeyCode.Space);
                 pivot = (Input.GetKey(KeyCode.R) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
             }
@@ -380,11 +384,11 @@ namespace Sora.AfterTheRain.Demo
                     }
                 }
             }
-            Move(intended, speed, wantsJump, pivot, Time.deltaTime, blocked);
+            Move(intended, speed, wantsJump, pivot, Time.deltaTime, blocked, facing);
         }
 
         // Shared by player input, worker AI and the scripted Play Mode acceptance routes.
-        public void Move(Vector3 intended, float speed, bool jumpPressed, float pivot, float deltaTime, bool blocked = false)
+        public void Move(Vector3 intended, float speed, bool jumpPressed, float pivot, float deltaTime, bool blocked = false, Vector3? facing = null)
         {
             if (controller == null || !controller.enabled || deltaTime <= 0 || !float.IsFinite(deltaTime)) return;
             if (!float.IsFinite(intended.x) || !float.IsFinite(intended.y) || !float.IsFinite(intended.z) ||
@@ -422,7 +426,7 @@ namespace Sora.AfterTheRain.Demo
             float yaw = transform.eulerAngles.y;
             if (intended.sqrMagnitude > .001f)
             {
-                Quaternion desired = Quaternion.LookRotation(intended, Vector3.up);
+                Quaternion desired = Quaternion.LookRotation(facing ?? intended, Vector3.up);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, desired, 720f * deltaTime);
             }
             else if (groundedBefore && planarVelocity.sqrMagnitude < .04f)
@@ -454,37 +458,108 @@ namespace Sora.AfterTheRain.Demo
         private float yaw = 0f;
         private float pitch = 15f;
         private Vector3 velocity;
+        public bool FirstPerson { get; private set; }
+        private float orbitFov, orbitNear, step;
+        private SoraDemoCharacter character;
+        private CharacterController motor;
+        private string hiddenModel;
+        private readonly List<(Renderer mesh, ShadowCastingMode mode)> hidden = new();
 
         public void SetTarget(Transform focus)
         {
             target = focus;
+            character = focus != null ? focus.GetComponent<SoraDemoCharacter>() : null;
+            motor = focus != null ? focus.GetComponent<CharacterController>() : null;
+            if (FirstPerson) UpdateAvatar();
             if (focus != null)
             {
-                yaw = focus.eulerAngles.y;
-                pitch = defaultPitch;
+                step = 0;
+                SetLook(focus.eulerAngles.y, FirstPerson ? 0 : defaultPitch);
             }
             velocity = Vector3.zero;
+        }
+
+        public void SetFirstPerson(bool enabled)
+        {
+            if (FirstPerson == enabled) return;
+            FirstPerson = enabled;
+            if (TryGetComponent(out Camera lens))
+            {
+                if (enabled)
+                {
+                    orbitFov = lens.fieldOfView;
+                    orbitNear = lens.nearClipPlane;
+                }
+                lens.fieldOfView = enabled ? 64f : orbitFov;
+                lens.nearClipPlane = enabled ? .045f : orbitNear;
+            }
+            UpdateAvatar();
+            step = 0;
+            velocity = Vector3.zero;
+            SetLook(yaw, enabled ? 0 : defaultPitch);
+            if (!enabled && target != null && isActiveAndEnabled) Orbit(true);
+        }
+
+        private void OnDisable() => SetFirstPerson(false);
+
+        // Hide only this twin's body. Keep shadows, animation and the held umbrella.
+        private void UpdateAvatar()
+        {
+            foreach (var (mesh, mode) in hidden)
+                if (mesh != null) mesh.shadowCastingMode = mode;
+            hidden.Clear();
+            if (!FirstPerson || target == null) return;
+            hiddenModel = character != null ? character.ModelId : null;
+            var umbrella = target.GetComponentInChildren<SoraCharacterUmbrella>()?.Prop;
+            foreach (var mesh in target.GetComponentsInChildren<Renderer>())
+            {
+                if (umbrella != null && mesh.transform.IsChildOf(umbrella)) continue;
+                hidden.Add((mesh, mesh.shadowCastingMode));
+                mesh.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            }
+        }
+
+        public void SetLook(float yaw, float pitch)
+        {
+            if (!float.IsFinite(yaw) || !float.IsFinite(pitch)) return;
+            this.yaw = yaw;
+            this.pitch = Mathf.Clamp(pitch, -77f, 76f);
+            if (FirstPerson && target != null) EyeView(0f);
+        }
+
+        private void EyeView(float speed)
+        {
+            step += speed * Time.deltaTime * 4.4f;
+            float amount = Mathf.Clamp01(speed / 1.62f);
+            float sway = Mathf.Sin(step) * amount;
+            float height = character != null && character.IsSitting ? 1.14f : 1.61f;
+            height += Mathf.Sin(2f * step) * .023f * amount;
+            transform.SetPositionAndRotation(target.position + Vector3.up * height,
+                Quaternion.Euler(pitch + Mathf.Cos(2f * step) * .155f * amount, yaw + sway * .23f, sway * .4f));
         }
 
         private void LateUpdate()
         {
             if (target == null) return;
 
-            // Instant snap camera behind character with Middle Click or C key
-            bool choosingModels = SoraDemoCore.Instance != null && SoraDemoCore.Instance.IsChoosingModels;
-            if (!choosingModels && (Input.GetMouseButtonDown(2) || Input.GetKeyDown(KeyCode.C)))
+            var core = SoraDemoCore.Instance;
+            bool choosingModels = core != null && core.IsChoosingModels;
+            bool blocked = choosingModels || (core != null && (core.IsDialogue || core.ShiftSummary));
+            if (!blocked && Input.GetKeyDown(KeyCode.V)) SetFirstPerson(!FirstPerson);
+            bool canLook = FirstPerson ? !blocked : !choosingModels;
+            if (canLook && (Input.GetMouseButtonDown(2) || Input.GetKeyDown(KeyCode.C)))
             {
                 yaw = target.eulerAngles.y;
-                pitch = defaultPitch;
+                pitch = FirstPerson ? 0f : defaultPitch;
             }
 
-            if (!choosingModels && Input.GetMouseButton(1))
+            if (canLook && Input.GetMouseButton(1))
             {
-                // Free look while holding Right Mouse Button
+                // RMB drag keeps the cursor available to the IMGUI panels.
                 yaw += Input.GetAxis("Mouse X") * 3.1f;
-                pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * 2.3f, 5f, 65f);
+                pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * 2.3f, FirstPerson ? -77f : 5f, FirstPerson ? 76f : 65f);
             }
-            else
+            else if (!FirstPerson)
             {
                 // Smoothly return behind character when Right Mouse Button is released
                 float targetYaw = target.eulerAngles.y;
@@ -492,9 +567,28 @@ namespace Sora.AfterTheRain.Demo
                 pitch = Mathf.Lerp(pitch, defaultPitch, Time.deltaTime * recenterSpeed);
             }
 
+            if (FirstPerson)
+            {
+                if (character != null && hiddenModel != character.ModelId) UpdateAvatar();
+                if (canLook)
+                {
+                    float turn = (Input.GetKey(KeyCode.R) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
+                    yaw += turn * 150f * Time.deltaTime;
+                    if ((turn != 0 || Input.GetMouseButton(1)) && (character == null || !character.IsSitting))
+                        target.rotation = Quaternion.Euler(0, yaw, 0);
+                }
+                Vector3 motion = motor != null && motor.isGrounded && !blocked ? motor.velocity : Vector3.zero;
+                motion.y = 0;
+                EyeView(motion.magnitude);
+                return;
+            }
             if (!choosingModels) distance = Mathf.Clamp(distance - Input.mouseScrollDelta.y * 0.5f, 2.0f, 6.5f);
+            Orbit(false);
+        }
+
+        private void Orbit(bool snap)
+        {
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0);
-            var character = target.GetComponent<SoraDemoCharacter>();
             Vector3 focus = target.position + Vector3.up * (character != null ? character.Height * 0.82f : 1.45f);
             Vector3 wanted = focus + rotation * new Vector3(0f, 0f, -distance);
 
@@ -504,7 +598,7 @@ namespace Sora.AfterTheRain.Demo
             {
                 if (!hit.transform.IsChildOf(target)) wanted = focus + towards.normalized * Mathf.Max(0.7f, hit.distance - 0.20f);
             }
-            transform.position = Vector3.SmoothDamp(transform.position, wanted, ref velocity, 0.08f);
+            transform.position = snap ? wanted : Vector3.SmoothDamp(transform.position, wanted, ref velocity, 0.08f);
             transform.rotation = Quaternion.LookRotation(focus - transform.position, Vector3.up);
         }
     }

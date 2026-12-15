@@ -111,13 +111,11 @@ Shader "SORA/Weather/Puddle"
 
             half3 ReflectRoad(float3 world, half3 normalWS, half3 view, float roughness)
             {
-                // The baked/realtime probe is the fallback on other streets and raised sidewalks.
+                // Raised sidewalks and points outside the camera use the local probe.
                 half4 encodedProbe = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0,
                     reflect(-view, normalWS), PerceptualRoughnessToMipmapLevel(roughness));
                 half3 fallback = DecodeHDREnvironment(encodedProbe, unity_SpecCube0_HDR);
-                float2 footprint = abs(float2(world.x, world.z - _SoraRainReflectionPlane.z));
-                float weight = _SoraRainReflectionPlane.y * (1 - smoothstep(.012,.045,abs(world.y - _SoraRainReflectionPlane.x)));
-                weight *= (1 - smoothstep(10,14,footprint.x)) * (1 - smoothstep(7,10,footprint.y));
+                float weight = _SoraRainReflectionPlane.y * (1 - smoothstep(.016,.045,abs(world.y - _SoraRainReflectionPlane.x)));
                 UNITY_BRANCH if (weight <= .001) return fallback;
                 float4 reflectedClip = mul(_SoraRainReflectionVP, float4(world, 1));
                 if (reflectedClip.w <= 0) return fallback;
@@ -125,10 +123,10 @@ Shader "SORA/Weather/Puddle"
                 #if UNITY_UV_STARTS_AT_TOP
                     uv.y = 1 - uv.y;
                 #endif
-                uv += normalWS.xz * .024;
+                uv += normalWS.xz * float2(.044,.126);
                 float distanceToBorder = min(min(uv.x, 1 - uv.x), min(uv.y, 1 - uv.y));
                 half3 reflected = SAMPLE_TEXTURE2D_LOD(_SoraRainReflection, sampler_SoraRainReflection,
-                    saturate(uv), lerp(.65, 5, roughness * roughness)).rgb;
+                    saturate(uv), lerp(.25, 5.3, smoothstep(.07,.65,roughness))).rgb;
                 // Lift lit windows in the reflection without spreading lamps into adjacent dark pixels.
                 reflected *= 1 + .24 * smoothstep(.12, .60, Luminance(reflected));
                 return lerp(fallback, reflected, weight * smoothstep(0,.05,distanceToBorder));
@@ -143,9 +141,11 @@ Shader "SORA/Weather/Puddle"
                 float runoff = _SoraMartDrain.w * smoothstep(0,.6,verge) *
                     (1 - smoothstep(.06,.95,abs(world.y - _SoraMartDrain.z)));
                 float threshold = .67 - _SoraPuddles * .18 - .085 * runoff;
-                float pool = smoothstep(threshold - .055, threshold + .075, noise) *
+                half3 grit = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, world * .68).rgb;
+                noise += .12 * (grit.r - .5) + .055 * (SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, world * 1.8).g - .5);
+                float pool = smoothstep(threshold - .012, threshold + .032, noise) *
                     smoothstep(.02,.26,_SoraPuddles);
-                float coverage = max(_SoraWetness, _SoraPuddles * pool) * (1 - smoothstep(_SoraWetCenter.z - 3, _SoraWetCenter.z,
+                float coverage = max(_SoraWetness, _SoraPuddles * pool) * (1 - smoothstep(_SoraWetCenter.z - 7, _SoraWetCenter.z,
                     length(world - _SoraWetCenter.xy)));
                 if (input.exposure.y > .5)
                 {
@@ -155,12 +155,14 @@ Shader "SORA/Weather/Puddle"
                 }
                 clip(coverage - .002);
                 // A continuous film joins deep puddles in heavy rain. Keep the covered apron matte.
-                float film = smoothstep(.25, 1, _SoraWetness) * smoothstep(.05, .75, _SoraPuddles) * (1 - input.exposure.y);
-                float gloss = lerp(film * .9, 1, pool);
-                float roughness = lerp(.59,.095,gloss);
+                float film = smoothstep(.18, .97, _SoraWetness) * (1 - input.exposure.y);
+                float damp = smoothstep(threshold - .22, threshold + .06, noise);
+                float gloss = lerp(film * (.13 + .57 * damp), 1, pool);
+                float roughness = lerp(.69,.068,gloss);
                 half3 grain = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailNormal, world * .8),
-                    lerp(.15,.012,gloss));
-                float3 ripple = Ripple(world * 1.85) * gloss * saturate(_SoraRain * 4);
+                    lerp(.58,.015,gloss));
+                float3 ripple = 0;
+                UNITY_BRANCH if (_SoraRain > .001) ripple = Ripple(world * 1.85) * gloss * saturate(_SoraRain * 4);
                 float4 wave = FootRipples(world + grain.xy * .10) * (1 - input.exposure.y);
                 ripple.xy += wave.xy * 2.5;
                 half3 normalWS = normalize(half3(grain.x + ripple.x * .12, grain.z, grain.y + ripple.y * .12));
@@ -180,11 +182,11 @@ Shader "SORA/Weather/Puddle"
                 surface.normalTS = half3(0,0,1);
                 surface.occlusion = 1;
                 surface.alpha = 1;
-                half fresnel = .025 + .975 * pow(1 - saturate(dot(normalWS, lighting.viewDirectionWS)), 3.5);
-                half reflectance = lerp(.16 * fresnel, .80 + .19 * fresnel, gloss);
-                half opacity = saturate(reflectance + .075) * coverage;
+                half fresnel = .155 + .845 * pow(1 - saturate(dot(normalWS, lighting.viewDirectionWS)), 2.95);
+                half reflectance = fresnel * lerp(.11, 1, gloss);
+                half opacity = saturate(.12 + reflectance + .18 * pool) * coverage;
                 half3 reflection = ReflectRoad(input.positionWS, normalWS, lighting.viewDirectionWS, roughness);
-                half3 specular = UniversalFragmentPBR(lighting,surface).rgb * lerp(.8,.12,gloss);
+                half3 specular = UniversalFragmentPBR(lighting,surface).rgb * lerp(.58,.09,gloss);
                 half3 light = reflection * lerp(half3(1,1,1), _WaterColor.rgb, .04) * reflectance
                     + specular + ripple.z * half3(.17,.24,.36);
                 light = light * (1 - .72 * saturate(wave.w)) + wave.z * half3(1.12, 1.34, 1.8);

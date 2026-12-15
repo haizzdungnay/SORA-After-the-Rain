@@ -5,11 +5,8 @@ using UnityEngine;
 namespace Sora.AfterTheRain.Demo
 {
     /// <summary>
-    /// Optional local-only NTR level2 Japanese neighborhood overlay for SoraCityRuntimeWorld.
-    /// When extracted prefabs are present under local Resources/SoraNtrEnvironment, replaces the
-    /// placeholder V03/V05/V06/V02 building visuals 1:1 on their existing gameplay colliders while
-    /// preserving roads, sidewalks, SORA MART, all 42 Kenney vehicles, and the 122 collision proxies.
-    /// Falls back cleanly with zero changes when local assets are unavailable or disabled.
+    /// Fit the local district or the portable alley kit to the same 75 existing lots.
+    /// Roads, SORA MART, all 42 Kenney vehicles and the 122 collision proxies stay in place.
     /// </summary>
     public static class SoraNtrRuntimeDistrict
     {
@@ -48,8 +45,10 @@ namespace Sora.AfterTheRain.Demo
         public static bool TryApply(Transform world, Transform city, out int placedCount)
         {
             placedCount = 0;
-            if (!AllowLocalOverride || world == null || city == null || !IsAvailable())
-                return false;
+            if (world == null || city == null) return false;
+            bool local = AllowLocalOverride && IsAvailable();
+            var alley = SoraAlleyDistrict.Load(local);
+            if (!local && alley == null) return false;
 
             PrefabCache.Clear();
             NativeFootprintCache.Clear();
@@ -62,16 +61,21 @@ namespace Sora.AfterTheRain.Demo
             {
                 HidePlaceholderVisuals(city, disabledRenderers);
 
-                var rootGo = new GameObject(RootName);
+                var rootGo = new GameObject(local ? RootName : SoraAlleyDistrict.RootName);
                 rootGo.transform.position = Vector3.zero;
                 rootGo.transform.rotation = Quaternion.identity;
                 rootGo.transform.localScale = Vector3.one;
                 rootGo.transform.SetParent(city, true);
                 ntrRoot = rootGo.transform;
 
-                int buildingCount = PlaceAllDistrictBuildings(city, ntrRoot);
-                int streetPropCount = PlaceStreetCorridorAndProps(ntrRoot);
-                placedCount = buildingCount + streetPropCount;
+                int buildingCount = PlaceAllDistrictBuildings(city, ntrRoot, alley);
+                if (alley != null)
+                {
+                    alley.Finish(city, ntrRoot);
+                    if (local) PlaceStoreNeighbors(ntrRoot);
+                }
+                else PlaceStreetCorridorAndProps(ntrRoot);
+                placedCount = ntrRoot.childCount;
 
                 if (buildingCount < 70 || placedCount < 100)
                 {
@@ -79,7 +83,7 @@ namespace Sora.AfterTheRain.Demo
                         $"Insufficient NTR runtime district placement: buildings={buildingCount}, total={placedCount}.");
                 }
 
-                Material nightSky = Resources.Load<Material>(SkyboxResource);
+                Material nightSky = local ? Resources.Load<Material>(SkyboxResource) : null;
                 if (nightSky != null)
                     RenderSettings.skybox = nightSky;
 
@@ -145,7 +149,7 @@ namespace Sora.AfterTheRain.Demo
                    rendererName.StartsWith("V05/KENNEY_CAR/", StringComparison.Ordinal);
         }
 
-        private static int PlaceAllDistrictBuildings(Transform city, Transform ntrRoot)
+        private static int PlaceAllDistrictBuildings(Transform city, Transform ntrRoot, SoraAlleyDistrict alley)
         {
             int count = 0;
 
@@ -173,7 +177,7 @@ namespace Sora.AfterTheRain.Demo
                     faceDir.y = 0f;
                     if (faceDir.sqrMagnitude < 0.001f) faceDir = Vector3.back;
 
-                    if (PlaceFittedBuilding(ntrRoot, kitName, "Lot_" + box.name, center, faceDir.normalized, box.size.x, box.size.z))
+                    if (PlaceFittedBuilding(ntrRoot, kitName, "Lot_" + box.name, center, faceDir.normalized, box.size.x, box.size.z, alley))
                         count++;
                 }
             }
@@ -253,7 +257,7 @@ namespace Sora.AfterTheRain.Demo
                         streetIndex++;
                     }
 
-                    if (PlaceFittedBuilding(ntrRoot, kitName, "Lot_" + id, center, faceDir, lotW, lotD))
+                    if (PlaceFittedBuilding(ntrRoot, kitName, "Lot_" + id, center, faceDir, lotW, lotD, alley))
                         count++;
                 }
             }
@@ -284,8 +288,13 @@ namespace Sora.AfterTheRain.Demo
             Vector3 worldCenter,
             Vector3 faceDir,
             float lotW,
-            float lotD)
+            float lotD, SoraAlleyDistrict alley)
         {
+            if (alley != null && (!alley.Local || kitName.StartsWith("BG_", StringComparison.Ordinal)))
+            {
+                alley.House(parent, instanceLabel, worldCenter, kitName == "House_08" ? -faceDir : faceDir, lotW, lotD);
+                return true;
+            }
             GameObject prefab = LoadKitPrefab(kitName);
             if (prefab == null) return false;
 
@@ -303,6 +312,7 @@ namespace Sora.AfterTheRain.Demo
             go.transform.rotation = Quaternion.LookRotation(faceDir, Vector3.up);
             go.transform.localScale = new Vector3(finalX, finalY, finalZ);
             StripColliders(go);
+            alley?.Dress(go.transform, kitName == "House_08" ? -faceDir : faceDir, lotW, lotD);
             return true;
         }
 
@@ -346,6 +356,12 @@ namespace Sora.AfterTheRain.Demo
             count += PlaceParkedMinivan(ntrRoot, new Vector3(-16.5f, 0f, -14.8f), 180f);
             count += PlaceParkedMinivan(ntrRoot, new Vector3(31.5f, 0f, -9.2f), 0f);
 
+            return count + PlaceStoreNeighbors(ntrRoot);
+        }
+
+        private static int PlaceStoreNeighbors(Transform ntrRoot)
+        {
+            int count = 0;
             // Vending machines & cool night glow beside SORA MART west edge and east block
             count += PlaceProp(ntrRoot, "Vending_Machine_01", new Vector3(-8.4f, 0f, -6.2f), 0f);
             count += PlaceProp(ntrRoot, "Vending_Machine_02", new Vector3(-9.7f, 0f, -6.2f), 0f);

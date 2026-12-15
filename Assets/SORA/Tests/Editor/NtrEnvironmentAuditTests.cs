@@ -140,6 +140,26 @@ namespace Sora.AfterTheRain.Demo.Tests
                 Transform city = world.transform.Find("SORA_CITY_V05_REAL_ASSETS - 9 blocks - 42 Kenney vehicles");
                 Assert.That(city, Is.Not.Null);
                 Assert.That(city.Find(SoraNtrRuntimeDistrict.RootName), Is.Null);
+                var portable = city.Find("SORA Three.js District");
+                Assert.That(portable, Is.Not.Null, "The authored alley kit must work without local imports.");
+                Assert.That(portable.Cast<Transform>().Count(t => t.name.Contains("_Lot_")), Is.EqualTo(75));
+                Assert.That(portable.Cast<Transform>().Count(t => t.name == "Car"), Is.EqualTo(3));
+                Assert.That(portable.Cast<Transform>().Count(t => t.name == "WireSpan"), Is.EqualTo(112));
+                var kit = Resources.LoadAll<GameObject>("Alley/Prefabs");
+                Assert.That(kit.Length, Is.GreaterThanOrEqualTo(35));
+                foreach (var prefab in kit)
+                {
+                    Assert.That(prefab.GetComponentsInChildren<Collider>(), Is.Empty, prefab.name);
+                    var meshes = prefab.GetComponentsInChildren<MeshFilter>();
+                    Assert.That(meshes, Is.Not.Empty, prefab.name);
+                    foreach (var mesh in meshes)
+                    {
+                        Assert.That(mesh.sharedMesh, Is.Not.Null, prefab.name);
+                        Assert.That(mesh.GetComponent<Renderer>().sharedMaterial, Is.Not.Null, prefab.name);
+                    }
+                }
+                Assert.That(city.GetComponentsInChildren<MeshCollider>()
+                    .Count(m => m.name.StartsWith("V04/ASPHALT/")), Is.EqualTo(15));
 
                 int enabledCityRenderers = city.GetComponentsInChildren<MeshRenderer>(true).Count(r => r.enabled);
                 Assert.That(enabledCityRenderers, Is.GreaterThan(50));

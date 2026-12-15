@@ -1,11 +1,50 @@
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Sora.AfterTheRain.Demo.Tests
 {
     public sealed class CharacterMotionTests
     {
+        [Test]
+        public void FirstPersonSwitchesTwinsAndRestoresOrbitAndVisibility()
+        {
+            var camera = new GameObject("camera").AddComponent<Camera>();
+            var first = GameObject.CreatePrimitive(PrimitiveType.Capsule).GetComponent<Renderer>();
+            var second = GameObject.CreatePrimitive(PrimitiveType.Capsule).GetComponent<Renderer>();
+            try
+            {
+                camera.fieldOfView = 59f;
+                camera.nearClipPlane = .15f;
+                first.shadowCastingMode = ShadowCastingMode.TwoSided;
+                second.shadowCastingMode = ShadowCastingMode.On;
+                second.transform.position = new Vector3(9f, .2f, 2f);
+                var follow = camera.gameObject.AddComponent<SoraThirdPersonCamera>();
+                follow.SetTarget(first.transform);
+                Assert.That(follow.FirstPerson, Is.False);
+                follow.SetFirstPerson(true);
+                follow.SetLook(90f, 0f);
+                Assert.That(camera.fieldOfView, Is.EqualTo(64f));
+                Assert.That(Vector3.Dot(camera.transform.forward, Vector3.right), Is.GreaterThan(.999f));
+                Assert.That(first.shadowCastingMode, Is.EqualTo(ShadowCastingMode.ShadowsOnly));
+                follow.SetTarget(second.transform);
+                Assert.That(camera.transform.position.y, Is.EqualTo(1.81f).Within(.001f));
+                Assert.That(first.shadowCastingMode, Is.EqualTo(ShadowCastingMode.TwoSided));
+                Assert.That(second.shadowCastingMode, Is.EqualTo(ShadowCastingMode.ShadowsOnly));
+                follow.SetFirstPerson(false);
+                Assert.That(second.shadowCastingMode, Is.EqualTo(ShadowCastingMode.On));
+                Assert.That(camera.fieldOfView, Is.EqualTo(59f).Within(.001f));
+                Assert.That(camera.nearClipPlane, Is.EqualTo(.15f).Within(.001f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(camera.gameObject);
+                Object.DestroyImmediate(first.gameObject);
+                Object.DestroyImmediate(second.gameObject);
+            }
+        }
+
         [Test]
         public void MotionUpgradePreservesLegacySourceBlendTreeAndClipBindings()
         {

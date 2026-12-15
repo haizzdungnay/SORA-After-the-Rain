@@ -7,7 +7,7 @@ namespace Sora.AfterTheRain.Demo
 {
     public sealed class SoraWetSurfaces : MonoBehaviour
     {
-        private const int Side = 23;
+        private const int Side = 31;
         private const float Cell = 1.6f;
         private const int Refinement = 16;
         private const float SampleSize = Cell / Refinement;
@@ -278,9 +278,9 @@ namespace Sora.AfterTheRain.Demo
             if (core == null || core.ActiveCharacter == null) return;
             Footsteps();
             Vector3 focus = core.ActiveCharacter.transform.position;
-            Vector3 next = new Vector3(Mathf.Floor(focus.x / (Cell * 4)) * Cell * 4, focus.y,
-                Mathf.Floor(focus.z / (Cell * 4)) * Cell * 4);
-            Shader.SetGlobalVector("_SoraWetCenter", new Vector4(focus.x, focus.z, 16, 0));
+            Vector3 next = new Vector3(Mathf.Round(focus.x / (Cell * 4)) * Cell * 4, focus.y,
+                Mathf.Round(focus.z / (Cell * 4)) * Cell * 4);
+            Shader.SetGlobalVector("_SoraWetCenter", new Vector4(focus.x, focus.z, GridRadius - Cell * 3, 0));
             if (cursor >= Side * Side && (next - anchor).sqrMagnitude > Cell * Cell)
             {
                 anchor = buildingAt = next;
@@ -290,7 +290,7 @@ namespace Sora.AfterTheRain.Demo
             }
             if (cursor < Side * Side)
             {
-                int end = Mathf.Min(cursor + 16, Side * Side);
+                int end = Mathf.Min(cursor + 30, Side * Side);
                 for (; cursor < end; cursor++) AddTile(cursor);
                 if (cursor == Side * Side)
                 {
