@@ -1,4 +1,7 @@
 * text=auto
+Assets/SORA/Alley/Models/*.glb filter=lfs diff=lfs merge=lfs -text
+Assets/SORA/Alley/Textures/*.png filter=lfs diff=lfs merge=lfs -text
+Docs/Media/Alley/*.jpg filter=lfs diff=lfs merge=lfs -text
 *.unity text eol=lf
 *.prefab text eol=lf
 *.asset text eol=lf

@@ -431,7 +431,7 @@ namespace Sora.AfterTheRain.Demo
             GUI.Label(new Rect(24, 54, 425, 24), "Dieu khien: " + ActiveCharacter.DisplayName + " | Tokyo / 20:" + Mathf.FloorToInt((Time.time - begunAt) / 12f).ToString("00"), hudStyle);
             GUI.Label(new Rect(24, 80, 415, 24), "Quy cua hang: " + State.storeCash + " yen  |  Don POS: " + State.sales, hudStyle);
             GUI.Label(new Rect(24, 106, 415, 24), "Ton ke: " + State.shelfStock + "  |  Ton kho: " + State.backStock + "  |  Hang nhan: " + (State.deliveryReceived ? "Co" : "Chua"), hudStyle);
-            GUI.Label(new Rect(24, 136, 415, 60), "WASD: chay nhe | Ctrl: di bo | Shift: chay nhanh | Space: nhay\nQ/R: quay | TAB: doi nguoi | E: tuong tac | M: chon model\nRMB: camera | F5/F9: save/load | ESC: dong", infoStyle);
+            GUI.Label(new Rect(24, 136, 415, 60), "WASD: di chuyen | Ctrl: di bo | Shift: chay | Space: nhay\nQ/R: quay | TAB: doi nguoi | E: tuong tac | M: chon model\nV: goc nhin | RMB: xoay | F5/F9: luu/tai | ESC: dong", infoStyle);
             if (CurrentTarget != null && !IsDialogue && !ShiftSummary)
             {
                 GUI.Box(new Rect(Screen.width / 2f - 170f, Screen.height - 106, 340, 46), "[E] " + CurrentTarget.PromptFor(ActiveCharacter), buttonStyle);

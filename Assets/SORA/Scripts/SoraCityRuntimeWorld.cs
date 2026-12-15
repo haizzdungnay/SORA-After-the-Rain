@@ -157,7 +157,7 @@ namespace Sora.AfterTheRain.Demo
                     throw new InvalidOperationException("glTF files did not instantiate usable MeshRenderers (" +
                                                         importedRenderers + "). Check glTFast import.");
 
-                bool ntrDistrictApplied = SoraNtrRuntimeDistrict.TryApply(world, city, out int ntrPlaced);
+                bool districtApplied = SoraNtrRuntimeDistrict.TryApply(world, city, out int placed);
 
                 // Both existing character controllers remain owned by SoraDemoCore;
                 // the guard is a defensive fallback, not a replacement state system.
@@ -170,7 +170,7 @@ namespace Sora.AfterTheRain.Demo
                     "Imported renderer count=" + importedRenderers +
                     ", street props=" + streetProps + ", collision proxies=" + proxyData.items.Length +
                     ", private AFX=" + (privateV03 != null) +
-                    ", local NTR district=" + (ntrDistrictApplied ? ntrPlaced + " objects" : "fallback") +
+                    ", district=" + (districtApplied ? placed + " objects" : "fallback") +
                     ". POS / twins / save remain owned by SoraDemoCore.");
                 return true;
             }
@@ -264,7 +264,7 @@ namespace Sora.AfterTheRain.Demo
             foreach (var mesh in model.GetComponentsInChildren<MeshFilter>())
             {
                 string name = mesh.name;
-                if (name.StartsWith("V03/ROAD_PBR/") || name.StartsWith("V03/SIDEWALK") ||
+                if (name.StartsWith("V03/ROAD_PBR/") || name.StartsWith("V04/ASPHALT/") || name.StartsWith("V03/SIDEWALK") ||
                     name.StartsWith("ROAD/") || name.StartsWith("SIDEWALK/") ||
                     name.StartsWith("CURB/") || name.StartsWith("BLOCK_LAND/") ||
                     name.StartsWith("OUTER_PATH/") || name.StartsWith("V04/ENV/") ||

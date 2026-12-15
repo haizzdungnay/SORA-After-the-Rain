@@ -37,7 +37,8 @@ namespace Sora.AfterTheRain.Demo
             // Do NOT render the old fake street over the imported city; only
             // create the legacy district when genuine models are unavailable.
             if (!cityLoaded) SoraNeighborhoodDistrict.Build(world);
-            SoraWeather.Create(world, game, SetupRain());
+            var weather = SoraWeather.Create(world, game, SetupRain());
+            if (cityLoaded) SoraAlleySky.Create(world, weather);
         }
 
         private static Material Mat(Color c, float smoothness = 0.5f, bool emissive = false)

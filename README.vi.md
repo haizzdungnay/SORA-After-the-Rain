@@ -82,6 +82,8 @@ Sơ đồ mô tả mã prototype đang có. `SoraDemoCore` hiện kiêm nhiều 
 
 ## Khởi chạy trên máy cá nhân
 
+**[Phố sau mưa từ Three.js trong Unity](Docs/StreetExterior/ThreeJS-Alley.md)** · Mở cảnh prototype hiện có. Nhấn **V** đổi góc nhìn, mở **F8** và chọn **Sau mua / hoang hon**. Có [thư viện Blender](ArtSource/Generated/ThreeJS/SORA-Alley.blend), [35 prefab](Assets/SORA/Resources/Alley/Prefabs) và [texture rời](Assets/SORA/Alley/Textures).
+
 Cài Git, Python 3, Unity Hub và **Unity Editor `6000.3.7f1`** với license hợp lệ; cài thành phần build Windows phù hợp nếu cần. Cài Git LFS trước khi thêm asset nhị phân.
 
 ```powershell
@@ -102,7 +104,9 @@ Scene và asset URP sẽ do Editor sinh ra, chưa phải scene đã nghiệm thu
 
 | Phím | Tác dụng |
 |---|---|
-| WASD / Shift | Đi bộ / chạy |
+| WASD / Ctrl / Shift | Di chuyển / bật tắt đi chậm / chạy nhanh |
+| V | Đổi giữa góc nhìn thứ ba mặc định và thứ nhất |
+| F8 | Thời tiết, chu kỳ tự động và cảnh sau mưa |
 | Tab | Đổi nhân vật |
 | E | Tương tác; quét hàng / xác nhận POS |
 | Giữ chuột phải + di chuột / con lăn | Xoay / zoom camera |
