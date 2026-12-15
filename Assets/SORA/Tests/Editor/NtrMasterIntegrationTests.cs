@@ -167,6 +167,8 @@ namespace Sora.AfterTheRain.Demo.Tests
             if (femaleController == null || maleController == null) Assert.Ignore("Local NTR Master gameplay controllers are not installed.");
 
             AssertControllerHealthy(femaleController);
+            AssertGaits(femaleController, "KA_Walk04", "KA_Run01");
+            AssertGaits(maleController, "Walking", "Running");
             Assert.That(femaleController.layers.Any(l => l.name == "Expression"), Is.True, "Missing Expression layer on female controller");
             AssertControllerHealthy(maleController);
             var maleClips = maleController.animationClips.Select(c => c.name).ToArray();
@@ -183,6 +185,7 @@ namespace Sora.AfterTheRain.Demo.Tests
         }
 
         [TestCase("ShinanoClothNTR", 1)]
+        [TestCase("ShinanoServantNTR", 1)]
         [TestCase("RenNTR", 0)]
         [TestCase("KevinNTR", 0)]
         public void LocalNtrCharactersBindFacialExpressionsAndBlink(string modelId, int twinIndex)
@@ -197,6 +200,10 @@ namespace Sora.AfterTheRain.Demo.Tests
                 var character = root.AddComponent<SoraDemoCharacter>();
                 character.InitializeAppearance(twinIndex);
                 Assert.That(character.TrySetModel(modelId), Is.True);
+                var animator = character.GetComponentInChildren<Animator>();
+                Assert.That(animator.runtimeAnimatorController, Is.SameAs(SoraCharacterModels.LoadLocalNtrController(twinIndex)));
+                Assert.That(animator.avatar.isValid, Is.True);
+                Assert.That(character.HasAnimatedFootsteps, Is.True);
                 Assert.That(character.Expression, Is.Not.Null);
                 Assert.That(character.Expression.IsReady, Is.True);
                 Assert.That(character.Expression.HasBlinkBinding, Is.True);
@@ -208,6 +215,19 @@ namespace Sora.AfterTheRain.Demo.Tests
             finally
             {
                 Object.DestroyImmediate(root);
+            }
+        }
+
+        private static void AssertGaits(UnityEditor.Animations.AnimatorController controller, string walk, string run)
+        {
+            var tree = (UnityEditor.Animations.BlendTree)controller.layers[0].stateMachine.defaultState.motion;
+            var gaits = tree.children.Skip(1).Select(c => (AnimationClip)c.motion).ToArray();
+            Assert.That(gaits.Select(c => c.name), Is.EqualTo(new[] { walk, run, run }), "Run SORA / NTR Master / Prepare local gameplay gaits");
+            foreach (var clip in gaits.Distinct())
+            {
+                Assert.That(clip.isLooping, Is.True, clip.name);
+                Assert.That(clip.events.Select(e => e.functionName), Is.EqualTo(new[] { "Footstep", "Footstep" }), clip.name);
+                Assert.That(clip.events.Select(e => e.intParameter), Is.EquivalentTo(new[] { 0, 1 }), clip.name);
             }
         }
 

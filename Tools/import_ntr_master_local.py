@@ -2400,6 +2400,7 @@ def main() -> None:
     print(f"copied={len(manifest_rows)} omitted_references={len(unique_omitted)} unhashed_blendshape_curves={unhashed_curves_total}")
     for category in sorted(SELECTED_CATEGORIES):
         print(category, sum(1 for row in manifest_rows if row["category"] == category))
+    print("In Unity, run SORA / NTR Master / Prepare local gameplay gaits after import to bind running and foot contacts.")
 
 
 if __name__ == "__main__":

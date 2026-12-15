@@ -18,7 +18,8 @@ Các bất biến của SORA không được phá vỡ khi thêm model local:
 - Giữ nguyên phiên bản Unity `6000.3.7f1`, URP `17.3.0`; không tự ý thêm package ngoài.
 - Giữ nguyên 6 prefab và controller công khai (`PlayableLocomotion.controller`, `Chisa`, `Citlali`, `Denia`, `Lynae`, `MaleRover`, `Zhongli`) để bản clone công khai và các test hiện tại không bị hỏng.
 - Khi tạo/di chuyển asset trong Unity, luôn giữ file `.meta` đi kèm để bảo toàn GUID.
-- Theo `StoreIntegrityTests`, ngoại hình mặc định khi khởi động của Toshiharu (`TwinIndex == 0`) phải giữ là `"Zhongli"`; các model nam local mới được đăng ký vào danh sách chọn trong menu `M`.
+- Khi bắt đầu lượt mới, SORA ưu tiên Ren và Shinano Cloth. Nếu thiếu một mẫu, SORA thử mẫu NTR còn lại của nhân vật đó rồi mới dùng Zhongli hoặc Chisa. F9 vẫn khôi phục lựa chọn đã lưu.
+- Trong menu `M`, phím `3` chọn Ren, `4` chọn Kevin, `9` chọn Shinano Cloth, `0` chọn Shinano Servant. Nút đổi bộ chuyển động chỉ áp dụng cho model thử nghiệm. Hai mẫu nam dùng `SoraNtrMaleGameplay`, hai trang phục Shinano dùng `SoraNtrGameplay`.
 
 ---
 
@@ -137,7 +138,7 @@ Cập nhật tối thiểu ở các file C# trong `Sora.Demo` / `Sora.Demo.Edito
    - Nếu model mới dùng tên blendshape khác chuẩn trên (ví dụ `Blink_All` hay `Mouth_Happy_01`), bổ sung tên đó vào mảng `BindingSpecs` trong `SoraCharacterExpression.cs`.
 3. **Tự động nhận ở Gameplay (`SoraDemoCharacter.cs`, `SoraCharacterMotion.cs`, `SoraDemoCore.cs`):**
    - `SoraDemoCharacter.BindMotion()` tự gắn `SoraCharacterExpression` và gọi `LoadLocalNtrController(twinIndex)` dựa theo `SoraCharacterModels.IsLocalNtr(...)`.
-   - `SoraDemoCore` đọc tự động danh sách `SoraCharacterModels.LocalOnly` vào menu chọn ngoại hình `M` (chỉ cần giữ nguyên ràng buộc `SelectCharacterModel(0, "Zhongli")` làm mặc định lúc khởi tạo).
+   - `SoraDemoCore` lấy mẫu hợp lệ đầu tiên của mỗi nhân vật trong `SoraCharacterModels.LocalOnly` để bắt đầu lượt mới. Giữ thứ tự menu để tránh đổi phím tắt.
 4. **`Assets/SORA/Scripts/Editor/NtrMasterLocalPreviewMenu.cs`:**
    - Nạp thêm prefab `<TenPreview>.prefab` trong `OpenPreviewScene()`, `SelectPreviewPrefabs()` và `CapturePreview()` (sắp xếp vị trí X hợp lý để chụp đủ toàn thân và cận mặt).
 5. **`Assets/SORA/Tests/Editor/NtrMasterIntegrationTests.cs`:**
@@ -153,6 +154,18 @@ python Tools/import_ntr_master_local.py
 python Tools/validate_project.py
 ```
 > **Lưu ý quan trọng:** `validate_project.py` **không** biên dịch C# và **không** kiểm tra được lỗi render hay animation trong Unity. Bắt buộc phải chạy thêm Tầng 2 và Tầng 3.
+
+#### Kiểm tra bản cục bộ sau khi nhập hoặc đổi worktree
+
+Git bỏ qua thư mục `Assets/SORA/Characters/LocalImported/NTRMaster` và file `.meta` đi kèm. Mỗi project Unity dùng thư mục riêng. Trước khi build, kiểm tra đúng project có bốn prefab và hai controller trong `NTRMaster/Resources/SoraCharacters`. Unity không tự nạp các tệp trích xuất dưới `Artifacts`.
+
+Sau khi tạo lại controller, chọn **SORA / NTR Master / Prepare local gameplay gaits** trong Unity. Lệnh chỉnh tốc độ đi, chạy và chạy nước rút, đồng thời đặt hai sự kiện `Footstep` theo nhịp từng clip. Đóng Editor và chạy kiểm tra từ thư mục project. Biến `$UnityExe` trỏ đến Unity 6000.3.7f1.
+
+```powershell
+Start-Process -FilePath $UnityExe -WindowStyle Hidden -Wait -PassThru -ArgumentList "-batchmode -projectPath `"$PWD`" -soraNtrReview -logFile `"$PWD/Logs/ntr-review.log`""
+```
+
+Đọc `Artifacts/NtrStreet/PlayMode/report.json` và kiểm tra mã thoát. Thiếu prefab hoặc sai nhân vật khởi động sẽ làm lượt kiểm tra này thất bại. Bản công khai có thể bỏ qua các bài EditMode phụ thuộc tài nguyên cục bộ.
 
 #### Tầng 2 — Chụp Render kiểm chứng trực quan trong Unity (KHÔNG dùng `-nographics`)
 Đóng Unity Editor nếu đang mở, hoặc chạy trực tiếp menu **`SORA -> NTR Master -> Capture complete model preview PNG`** trong Unity Editor. Nếu chạy batchmode:
@@ -192,7 +205,7 @@ Kiểm tra trực tiếp cả ảnh render lẫn báo cáo JSON trong `Artifacts
 | Model nam/phụ lộ đồ nhạy cảm hoặc mesh thừa | Copy cả scene/prefab nguồn mà không lọc whitelist SFW | Khai báo whitelist `keep_mesh_names` nghiêm ngặt trong `male_configs` và lọc material NSFW |
 | Mặt đơ hoàn toàn, không nháy mắt hoặc clip `Shy` mất tác dụng | Blendshape trong `.anim` bị AssetRipper băm thành `path_0x<CRC32>` hoặc `SoraCharacterExpression` chưa khớp tên kênh | Chạy `unhash_clip_blendshapes()` trong importer và kiểm tra alias tên kênh trong `SoraCharacterExpression.BindingSpecs` |
 | Material bị hồng hoặc mất chi tiết nổi (normal bị tối/bóng sai) | Còn sót dummy shader của AssetRipper hoặc texture normal chưa đặt `textureType: 2` | Chạy `cleanup_dummy_shaders()`, ép URP Lit GUID `933532a4fcc9baf4fa0491de14d08ed7`, và gọi `set_normal_map_metas()` |
-| `StoreIntegrityTests` báo lỗi sau khi thêm model | Đổi nhầm ngoại hình khởi tạo của Toshiharu (`TwinIndex == 0`) khỏi `"Zhongli"` | Giữ `SelectCharacterModel(0, "Zhongli")` khi `Start()`, để model nam mới chọn qua menu `M` |
+| Mở bản phố nhưng chỉ thấy model thử nghiệm | Thư mục nhân vật riêng chỉ tồn tại ở project cũ | Kiểm tra tài nguyên ở đúng worktree, chạy `-soraNtrReview` rồi build lại |
 
 ---
 

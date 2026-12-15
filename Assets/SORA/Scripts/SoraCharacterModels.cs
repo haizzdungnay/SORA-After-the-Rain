@@ -13,15 +13,10 @@ namespace Sora.AfterTheRain.Demo
         public static RuntimeAnimatorController LoadLocalNtrController() =>
             Resources.Load<RuntimeAnimatorController>(LocalNtrControllerResource);
 
-        public static RuntimeAnimatorController LoadLocalNtrController(int twinIndex)
-        {
-            if (twinIndex == 0)
-            {
-                var male = Resources.Load<RuntimeAnimatorController>(LocalNtrMaleControllerResource);
-                if (male != null) return male;
-            }
-            return LoadLocalNtrController();
-        }
+        public static RuntimeAnimatorController LoadLocalNtrController(int twinIndex) =>
+            Resources.Load<RuntimeAnimatorController>(twinIndex == 0 ? LocalNtrMaleControllerResource : LocalNtrControllerResource);
+
+        public static bool HasLocalControllers => LoadLocalNtrController(0) != null && LoadLocalNtrController(1) != null;
 
         public static bool IsLocalNtr(string id) =>
             id == "ShinanoServantNTR" || id == "ShinanoClothNTR" || id == "RenNTR" || id == "KevinNTR";
