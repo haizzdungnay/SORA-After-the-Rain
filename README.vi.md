@@ -20,6 +20,10 @@ Trọng tâm thiết kế: **vừa vận hành cửa hàng, vừa tìm chỗ cho
 
 [GDD](Docs/GAME_DESIGN_DOCUMENT_v0.4.md) · [Kiến trúc](Docs/ARCHITECTURE.md) · [Lộ trình](Docs/ROADMAP_GITHUB.md) · [Changelog](CHANGELOG.md) · [Nội dung portfolio](Docs/PORTFOLIO.md)
 
+## Three.js tham khảo
+
+[Đi bộ trong hẻm Tokyo sau mưa](Three.js/README.md) bằng trình duyệt, góc nhìn thứ nhất. Xem ảnh chụp trong Chrome tại [đầu hẻm](Three.js/views/dusk.jpg), [đoạn có xe đạp](Three.js/views/walk.jpg) và [gần xe bật đèn](Three.js/views/headlights.jpg). Bản này chạy độc lập với game Unity.
+
 ## Định hướng gameplay
 
 1. Bắt đầu ca và phân chia sự chú ý giữa hai anh em.

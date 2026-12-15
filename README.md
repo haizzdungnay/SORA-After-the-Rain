@@ -22,6 +22,10 @@ The design centers on a simple tension: **keep the store running while making ro
 
 **Environment direction (2026-11-05):** [Phased street exterior rebuild plan — Vietnamese](Docs/STREET_EXTERIOR_REBUILD_PLAN.md). The owner selected AFX/CGMotion's *Japanese street at night* as the primary visual reference. Reference inspection comes first, followed by a finished sample segment and storefront-by-storefront production. This is a planning milestone; it does not claim new art, imported assets or a completed street.
 
+## Three.js tham khảo
+
+[Walk through a Tokyo alley after the rain](Three.js/README.md) in a separate first-person browser study. See the [entrance](Three.js/views/dusk.jpg), [wet street](Three.js/views/walk.jpg) and [headlights](Three.js/views/headlights.jpg) captured in Chrome. The Unity game runs independently.
+
 ## Gameplay direction
 
 1. Enter the shift and split attention between the two twins.
