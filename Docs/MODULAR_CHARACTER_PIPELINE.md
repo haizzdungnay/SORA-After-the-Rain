@@ -108,6 +108,12 @@ Animation từ game nguồn thường dùng shader/component riêng hoặc bị 
    - Nếu cần thêm clip mới cho nam hoặc nữ, bổ sung vào `neutral_names` và hai hàm `write_ntr_gameplay_controller()` / `write_ntr_male_gameplay_controller()`.
 4. Trên Animator của prefab, luôn đặt `m_ApplyRootMotion: 0` vì `SoraDemoCharacter` quản lý vận tốc và va chạm trực tiếp.
 
+#### Tóc và vải của Shinano
+
+`SoraCharacterMotion` khôi phục góc nghỉ trước khi Animator lấy mẫu. Sau IK, `ShinanoSecondaryMotion` đo chuyển động tại điểm gắn và truyền dao động dọc từng chuỗi xương. Hai bộ dùng chung cách xử lý tóc. Bộ Cloth dùng `BeltB1.L` và `BeltB1.R` cho hai dải, `Costume_support2/3` cho tay áo và các nhánh dưới `Skirt_root` cho gấu áo cùng lớp váy. Bộ Servant dùng `SS_LS_BackRibbon2` và `SS_LS_Apron`. Giữ nguyên các xương con khi nhập lại model.
+
+Chạy `-soraNtrReview` và tìm `local bend` trong báo cáo. Kiểm tra góc xoay cục bộ của đốt con để phát hiện cả dải chỉ xoay theo vai. Khi xem trực tiếp, chạy, dừng đột ngột, xoay người và nhảy. Quan sát đuôi tóc, dải vải và chỗ gấu áo sát khuỷu tay. Khoảng hở được ước lượng từ hông và cánh tay, chưa mô phỏng va chạm từng tam giác vải.
+
 ---
 
 ### Bước 4 — Dựng Prefab tự động trong `Tools/import_ntr_master_local.py`

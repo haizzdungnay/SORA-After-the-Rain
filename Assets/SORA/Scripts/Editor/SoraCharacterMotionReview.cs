@@ -178,6 +178,16 @@ namespace Sora.AfterTheRain.Demo.Editor
                 }
             }
             Capture(model.Id + "-idle");
+            // Measure local bends below each root. A rigid strand still travels with the actor.
+            string[] probes = model.Id switch
+            {
+                "ShinanoClothNTR" => new[] { "Hair_backA3", "BeltB6.L", "BeltB6.R", "Skirt_BackB3.L", "Costume_support2.R" },
+                "ShinanoServantNTR" => new[] { "Hair_backA3", "SS_LS_BackRibbon2.L.006", "SS_LS_BackRibbon2.R.006", "SS_LS_Apron1.002" },
+                _ => Array.Empty<string>()
+            };
+            var links = animator.GetComponentsInChildren<Transform>().Where(b => probes.Contains(b.name)).ToArray();
+            var rest = links.Select(b => b.localRotation).ToArray();
+            var bend = new float[links.Length];
             foreach (var gait in new[] { ("walk", 1.25f), ("jog", 3.05f), ("sprint", 5f) })
             {
                 direction = Vector3.forward; speed = gait.Item2;
@@ -192,6 +202,8 @@ namespace Sora.AfterTheRain.Demo.Editor
                         float z = focus.transform.InverseTransformPoint(foot.position).z;
                         min = Mathf.Min(min, z);
                         max = Mathf.Max(max, z);
+                        for (int j = 0; j < links.Length; j++)
+                            bend[j] = Mathf.Max(bend[j], Quaternion.Angle(rest[j], links[j].localRotation));
                     }
                     Require(max - min > .08f, $"{model.Id} {gait.Item1} foot travel {max - min:F3} m");
                     var clip = animator.GetCurrentAnimatorClipInfo(0).OrderByDescending(c => c.weight).First().clip;
@@ -204,6 +216,12 @@ namespace Sora.AfterTheRain.Demo.Editor
                     model.Id + " " + gait.Item1 + " actual speed " + animator.GetFloat("Speed") + " dt " + Time.deltaTime);
                 Require(motion.FootstepCount > before, model.Id + " " + gait.Item1 + " foot contact events");
                 Capture(model.Id + "-" + gait.Item1);
+            }
+            if (NtrOnly && probes.Length > 0)
+            {
+                Require(probes.All(name => links.Any(b => b.name == name)), model.Id + " accessory bones present");
+                for (int j = 0; j < links.Length; j++)
+                    Require(bend[j] > 1 && bend[j] < 45, $"{model.Id} {links[j].name} local bend {bend[j]:F2} degrees");
             }
             direction = Vector3.zero; speed = 0;
             yield return .4f;
