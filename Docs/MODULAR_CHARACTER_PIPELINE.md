@@ -112,9 +112,13 @@ Animation từ game nguồn thường dùng shader/component riêng hoặc bị 
 
 `SoraCharacterMotion` khôi phục góc nghỉ trước khi Animator lấy mẫu. Sau IK, `ShinanoSecondaryMotion` đo chuyển động tại điểm gắn và truyền dao động dọc từng chuỗi xương. Hai bộ dùng chung cách xử lý tóc. Bộ Cloth dùng `BeltB1.L` và `BeltB1.R` cho hai dải, `Costume_support2/3` cho tay áo và các nhánh dưới `Skirt_root` cho gấu áo cùng lớp váy. Bộ Servant dùng `SS_LS_BackRibbon2` và `SS_LS_Apron`. Giữ nguyên các xương con khi nhập lại model.
 
-Với áo len, 18 chuỗi xương từ eo đến gấu nhận chuyển động riêng ở từng đốt. Phần sát eo bám theo thân, phần dưới khuy lưng trễ hơn khi xoay hoặc dừng. Khi cẳng tay áp sát hông, vạt bên ép vào và tay áo thu nhẹ theo bề ngang. Hai xương quanh khuỷu tay điều khiển hai phía nếp gấp. Trước khung hình tiếp theo, hệ thống trả cả vị trí, góc và tỉ lệ xương tay áo về tư thế gốc.
+Với áo len, 18 chuỗi xương từ eo đến gấu nhận chuyển động riêng ở từng đốt. Phần sát eo bám theo thân, phần dưới khuy lưng trễ hơn khi xoay hoặc dừng. Mỗi đốt lấy khoảng cách đến đoạn từ khuỷu tay tới cổ tay cùng bên để ép nếp vải gần nhất. Giới hạn theo hướng đùi giữ khoảng trống cho bước chân. Tay áo thu nhẹ khi khuỷu tay gần trục hông–ngực, rồi nới ra khi cánh tay gập. Hai xương quanh khuỷu tay điều khiển hai phía nếp gấp. Trước khung hình tiếp theo, hệ thống trả cả vị trí, góc và tỉ lệ xương tay áo về tư thế gốc.
 
 Hai dải áo len giữ điểm may trên vai. Từ đốt thứ tư, mỗi đoạn có quán tính riêng và xoay nhẹ quanh trục dọc. Đuôi dải phản ứng chậm hơn phần trên. Ngoài trời có thêm gió nhẹ, giảm khi nhân vật vào chỗ có mái che. Khoảng hở được ước lượng từ hông và cánh tay, chưa mô phỏng va chạm từng tam giác vải.
+
+Tóc sau có độ nghiêng nghỉ để chừa chỗ cho cổ áo. Tóc sau, gấu áo len và phần tự do của hai dải dùng tia ngang từ trục nhân vật đến gần đầu mỗi đốt để phát hiện tường. Góc xoay bị giới hạn để tránh gãy nếp. Phép dò bỏ qua vùng kích hoạt và lớp chắn mưa. Vật thể nhô ra, mặt bàn và các lớp vải vẫn có thể xuyên nhau.
+
+Trong `-soraNtrReview`, mục `sleeve offset` đo khoảng cách ngang từ xương đỡ tay áo đến khuỷu tay lúc đứng. Mục `wall contact` kiểm tra đầu dải bên phải khi đặt rồi gỡ tường ở cùng tư thế. Hai phép đo này chỉ kiểm tra chuyển động xương. Để đánh giá xuyên vải, cần xem ảnh ở góc trước, sau và bên khi gập tay, chạy và dừng.
 
 Chạy `-soraNtrReview` và tìm `lateral hem travel` trong báo cáo. Phép đo theo dõi hai đốt `Skirt_BackB4.L/R` trong hệ tọa độ của hông khi đi bộ, loại trừ phần chuyển động do cả người nghiêng hoặc xoay. Mục `local bend` kiểm tra góc xoay của đốt con khi chạy. Mục `midpoint offset` đo khoảng cách từ đốt 7 đến đường thẳng qua đốt 4 và 10 của dải áo lúc đứng. Khi xem trực tiếp, đặt camera sau vai, vẫy tay, đi chậm rồi dừng. Kiểm tra cả hai dải ở đoạn qua khuỷu tay và độ rủ của gấu áo dưới khuy lưng.
 

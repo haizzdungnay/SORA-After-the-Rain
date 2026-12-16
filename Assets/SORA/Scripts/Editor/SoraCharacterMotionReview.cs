@@ -180,6 +180,10 @@ namespace Sora.AfterTheRain.Demo.Editor
                 var bones = animator.GetComponentsInChildren<Transform>();
                 foreach (var side in new[] { "L", "R" })
                 {
+                    var sleeve = bones.Single(b => b.name == $"Costume_support2.{side}");
+                    var elbow = animator.GetBoneTransform(side == "L" ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+                    float gap = Vector3.Dot(sleeve.position - elbow.position, focus.transform.right) * (side == "L" ? -1 : 1);
+                    Require(gap > .01f && gap < .044f, $"Shinano {side} sleeve offset from elbow {gap:F3} m");
                     Vector3 Point(int i) => bones.Single(b => b.name == $"BeltB{i}.{side}").position;
                     var start = Point(4);
                     float arc = Vector3.ProjectOnPlane(Point(7) - start, Point(10) - start).magnitude;
@@ -292,6 +296,26 @@ namespace Sora.AfterTheRain.Demo.Editor
             direction = Vector3.zero; speed = 0;
             Place(focus, Stage);
             yield return .25f;
+            if (model.Id == "ShinanoClothNTR")
+            {
+                var tip = animator.GetComponentsInChildren<Transform>().Single(b => b.name == "BeltB10.R");
+                // Isolate wall response from the landing transition and the idle arm swing.
+                float animationSpeed = animator.speed;
+                animator.speed = 0;
+                yield return 1f;
+                float free = tip.position.x;
+                var wall = Box("Side wall", new Vector3(free + .045f, Stage.y + .8f, Stage.z), new Vector3(.1f, 1.6f, 1));
+                Physics.IgnoreCollision(focus.GetComponent<CharacterController>(), wall.GetComponent<Collider>());
+                Physics.SyncTransforms();
+                yield return null;
+                float pushed = free - tip.position.x;
+                wall.SetActive(false);
+                Require(pushed > .005f && pushed < .09f, $"Shinano ribbon deflects at side wall {pushed:F3} m");
+                yield return null;
+                float residual = Mathf.Abs(tip.position.x - free);
+                animator.speed = animationSpeed;
+                Require(residual < pushed * .5f, $"Shinano ribbon releases after wall contact {residual:F3} m");
+            }
             yield return UmbrellaMotion(model.Id, animator, motion);
         }
 
