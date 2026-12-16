@@ -34,29 +34,37 @@ Mở `atlas/index.html` trên máy, không cần máy chủ. Chọn mã, bấm v
 
 ## Kho prompt tạo tài nguyên
 
-Dùng [danh mục 60 mã](CITY_ASSETS.csv) và [công cụ tạo kho](../../Tools/StreetExterior/city_assets.py). Mỗi mã chỉ tạo một lần rồi dùng thử ở một hoặc nhiều vị trí trong [CITY_WORK.csv](CITY_WORK.csv). Đây là danh sách đề xuất. Cột `use_vi` phân biệt mẫu mới, biến thể có thể tận dụng và ảnh định hướng. Tên prefab hoặc texture hiện có đối chiếu theo [bộ phố hiện tại](ThreeJS-Alley.md). Vị trí thử là phương án lựa chọn. Không cần đặt mọi món lên tất cả mặt phố liên kết.
+Kho gồm **17 prompt cho 60 mã**, liên kết với 64 vị trí trong [CITY_WORK.csv](CITY_WORK.csv). Mỗi mã thuộc đúng một nhóm, có thể dùng thử ở nhiều nơi. [Danh mục](CITY_ASSETS.csv) ghi kích thước đề xuất và phân biệt mẫu mới, biến thể và ảnh định hướng. Xem thêm [kho hiện có](ThreeJS-Alley.md).
 
-Chạy từ gốc dự án khi cần khởi tạo hoặc cập nhật bộ prompt, dùng Python 3.9 trở lên.
+| Nhóm | Nội dung | Số mã |
+|---|---|---:|
+| P01–P03 | Nhà tại bốn mặt phố ưu tiên, nhà hẹp, cửa hàng | 10 |
+| P04 | Tường, cổng, sân và giàn phơi | 5 |
+| P05–P06 | Cây sân vườn, hàng rào và cây lớn | 6 |
+| P07–P08 | Ô tô, xe tải, xe đạp và xe tay ga | 5 |
+| P09–P10 | Đồ gia đình, quầy nhỏ và tiện ích ven đường | 6 |
+| P11–P12 | Hạ tầng và cụm nhà hậu cảnh | 8 |
+| P13–P14 | Vật liệu PBR, sáu kênh mỗi mẫu | 10 |
+| P15 | Decal vệt nước, rêu, vết nứt và gỉ | 4 |
+| P16–P17 | Ảnh phối cảnh và hình in | 6 |
+
+### Cách dùng
+
+Từ gốc dự án có [city_assets.py](../../Tools/StreetExterior/city_assets.py), chạy PowerShell với Python 3.9 trở lên khi cần tạo lại kho.
 
 ```powershell
 python Tools/StreetExterior/city_assets.py
 Start-Process .\LocalReferenceAssets\CityInbox\index.html
 ```
 
-1. Mở `LocalReferenceAssets/CityInbox/index.html` bằng Edge hoặc Chrome. Lọc **1 · Mẫu B05**. Chọn **ANH-01** để hình dung bố cục hoặc **NHA-01** để bắt đầu dựng nhà. Bấm vào mã phố để xem ảnh hiện trạng nếu có khảo sát cục bộ `survey03`. Giữ ảnh khảo sát trên máy.
-2. Chọn một prompt tiếng Anh phù hợp và bấm **Sao chép prompt**. Dùng **Ảnh cho 3D** để tạo hình đơn nền sạch. Chuyển ảnh đó kèm prompt **Model 3D** sang công cụ dựng mesh. Công cụ viết code có thể dùng riêng prompt **Three.js → GLB**. Các prompt vật liệu tách ảnh màu và bộ PBR đồng bộ. Ảnh phối cảnh chỉ dùng để duyệt bố cục.
-3. Lưu file vào `Files/<mã>/` theo đường dẫn trên thẻ. Ví dụ `Files/NHA-01/NHA-01.glb` và `Files/NHA-01/NHA-01_Ref.png`. Tên file gợi ý giúp nhận dạng phiên bản. Giữ đủ file phụ của FBX, OBJ hoặc glTF. Với vật liệu, giữ các hậu tố PNG `_BaseColor`, `_NormalGL`, `_Roughness`, `_AO`, `_Height`, `_Metallic`. Dùng thư mục con riêng cho các bản thử. Nên kiểm tra từng bộ PBR cùng phiên bản vì trang chỉ đếm hậu tố trong cùng mã.
-4. Bấm **Chọn thư mục Files**, chọn thư mục đó trên máy rồi **Lưu kết quả CSV** nếu cần bản đối chiếu. Trang chỉ đọc tên và dung lượng trong phiên đang mở. Quét lại khi thay đổi file. Dùng `THEO_DOI.csv` cho tên file được chọn, công cụ, tác giả, bằng chứng sử dụng, trạng thái duyệt và ghi chú. Mỗi lần xuất lại chỉ cập nhật `index.html`, `PROMPTS.md` và `THEO_PHO.csv`. Giữ nguyên thư mục nhận và bảng nhập tay, kể cả khi thêm mã mới vào danh mục. Khi có mã mới, bổ sung dòng tương ứng vào bảng nhập tay.
+1. Mở kho trong Edge hoặc Chrome. Chọn **P01** và bấm **Sao chép P01 · 4 mã**. Dán một lần vào công cụ tạo tài nguyên. Phần mô tả, nơi lưu, kiểm tra và cập nhật bảng nằm chung trong prompt. Bộ lọc và nút chọn mã chỉ thay nội dung tra cứu. Nút sao chép luôn lấy cả nhóm.
+2. Với công cụ có quyền ghi file và chạy Python, prompt yêu cầu lưu riêng từng mã rồi chạy lệnh cập nhật. Nếu công cụ chỉ cho tải về, lưu đúng tên dưới `LocalReferenceAssets/CityInbox/Files/<mã>/`, sau đó chạy lệnh dưới prompt. Ví dụ cho nhóm đầu là `python Tools/StreetExterior/city_assets.py --update P01`. Tải lại trang để xem kết quả. Có thể dùng `--update ALL` để kiểm kê toàn bộ.
+3. Mỗi model cần một GLB và một ảnh xem trước, ví dụ `Files/NHA-01/NHA-01.glb` và `Files/NHA-01/NHA-01_Ref.png`. Mỗi vật liệu cần sáu PNG với hậu tố `_BaseColor`, `_NormalGL`, `_Roughness`, `_AO`, `_Height`, `_Metallic`. Mỗi ảnh, hình in hoặc decal dùng một PNG tên theo mã. Bản thử đặt trong thư mục con để tránh trộn kênh với bản chính.
+4. Mở `THEO_DOI.csv` để xem `nhom_prompt`, `tep_da_nhan` và `tinh_trang_tep`. Lệnh cập nhật ba cột này cho nhóm đã chọn, lưu bản trước thay đổi vào `Backups/` và giữ các trường nhập tay. Ghi nguồn, quyền sử dụng, bản chọn và quyết định duyệt vào các cột riêng. Đóng bảng nếu Excel đang khóa file.
 
-| Đợt đầu, cùng mặt phố V2-2-E | Kết quả cần xem |
-|---|---|
-| ANH-01 | Phối cảnh B05 ở góc nhìn người đi bộ |
-| NHA-01 | Nhà 7,6 × 6,4 × 7,5 m. Mặt chính hướng tây khi đặt vào B05. |
-| SAN-01, CAY-01 | Tường thấp và thông đen tỉa tầng. Đo lại lối sân và dây điện. |
-| XE-04, DO-01 | Xe đạp và kệ chậu cây trong sân |
-| MAT-01, DEC-01 | Vữa ngà lặp được và vệt nước tách nền |
+**Kiểm kê** chỉ xét tên, vị trí và phần đầu file GLB hoặc PNG. Nút **Kiểm tra thư mục Files** chỉ cho xem nhanh và tải báo cáo riêng. Các file `index.html`, `PROMPTS.md`, `THEO_PHO.csv` được tạo lại từ danh mục. Khi bổ sung mã mới, thêm cả dòng tương ứng vào bảng theo dõi cũ. Ảnh tham chiếu Unity hiển thị khi có dữ liệu `survey03` trên máy.
 
-Thư mục nhận nằm ngoài `Assets` và đã được Git bỏ qua. Có file mới chỉ là bước tiếp nhận. Trước khi tích hợp, kiểm tra nguồn và quyền sử dụng, ghi tài nguyên bên thứ ba vào [sổ tài nguyên](../ASSET_REGISTER.csv), đo kích thước và hướng sau import, xem UV và kênh vật liệu, thử va chạm và lối đi tại vị trí thật. Chuyển roughness thành smoothness khi đóng gói cho URP theo shader đích. Không thay mã `asset` hoặc trạng thái trong CITY_WORK cho đến khi chọn phương án cụ thể.
+**Tích hợp sau khi duyệt.** Thư mục nhận nằm ngoài `Assets` và đã được Git bỏ qua. Giữ ảnh riêng tại máy. Đối chiếu nguồn và quyền sử dụng, ghi tài nguyên bên thứ ba vào [sổ tài nguyên](../ASSET_REGISTER.csv). Đo kích thước và hướng sau import, kiểm tra UV, chuyển roughness sang smoothness theo shader URP, thử va chạm và lối đi. Chỉ cập nhật CITY_WORK khi đã chọn phương án cụ thể.
 
 ## Đo lại từ gốc dự án
 
