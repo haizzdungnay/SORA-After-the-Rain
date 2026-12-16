@@ -190,13 +190,17 @@ namespace Sora.AfterTheRain.Demo.Editor
             // Measure local bends below each root. A rigid strand still travels with the actor.
             string[] probes = model.Id switch
             {
-                "ShinanoClothNTR" => new[] { "Hair_backA3", "BeltB6.L", "BeltB6.R", "Skirt_BackB3.L", "Costume_support2.R" },
+                "ShinanoClothNTR" => new[] { "Hair_backA3", "BeltB6.L", "BeltB6.R", "Skirt_BackB3.L",
+                    "Skirt_BackB4.L", "Skirt_BackB4.R", "Costume_support2.R", "Costume_support3.R" },
                 "ShinanoServantNTR" => new[] { "Hair_backA3", "SS_LS_BackRibbon2.L.006", "SS_LS_BackRibbon2.R.006", "SS_LS_Apron1.002" },
                 _ => Array.Empty<string>()
             };
             var links = animator.GetComponentsInChildren<Transform>().Where(b => probes.Contains(b.name)).ToArray();
             var rest = links.Select(b => b.localRotation).ToArray();
             var bend = new float[links.Length];
+            var hem = links.Where(b => b.name.StartsWith("Skirt_BackB4.", StringComparison.Ordinal)).ToArray();
+            var waist = animator.GetBoneTransform(HumanBodyBones.Hips);
+            var travel = new Bounds[hem.Length];
             foreach (var gait in new[] { ("walk", 1.25f), ("jog", 3.05f), ("sprint", 5f) })
             {
                 direction = Vector3.forward; speed = gait.Item2;
@@ -213,10 +217,21 @@ namespace Sora.AfterTheRain.Demo.Editor
                         max = Mathf.Max(max, z);
                         for (int j = 0; j < links.Length; j++)
                             bend[j] = Mathf.Max(bend[j], Quaternion.Angle(rest[j], links[j].localRotation));
+                        // Subtract the animated hips so a rigid garment cannot pass by following the stride.
+                        for (int j = 0; j < hem.Length; j++)
+                        {
+                            var p = Quaternion.Inverse(waist.rotation) * (hem[j].position - waist.position);
+                            if (i == 0) travel[j] = new Bounds(p, Vector3.zero);
+                            else travel[j].Encapsulate(p);
+                        }
                     }
                     Require(max - min > .08f, $"{model.Id} {gait.Item1} foot travel {max - min:F3} m");
                     var clip = animator.GetCurrentAnimatorClipInfo(0).OrderByDescending(c => c.weight).First().clip;
                     bool walk = gait.Item1 == "walk";
+                    if (walk)
+                        for (int j = 0; j < hem.Length; j++)
+                            Require(travel[j].size.x > .02f && travel[j].size.x < .09f,
+                                $"{model.Id} {hem[j].name} lateral hem travel at walk {travel[j].size.x:F3} m");
                     string expected = model.TwinIndex == 0 ? (walk ? "Walking" : "Running") : (walk ? "KA_Walk04" : "KA_Run01");
                     Require(clip.name == expected, $"{model.Id} {gait.Item1} plays {clip.name}");
                 }

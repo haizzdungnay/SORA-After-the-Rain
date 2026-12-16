@@ -7,7 +7,7 @@ namespace Sora.AfterTheRain.Demo
     // The local Shinano outfits share the hair skeleton. Only drive their skinned accessory bones.
     internal sealed class ShinanoSecondaryMotion
     {
-        private enum Part { Strap, Bow, Hair, Fringe, Hem, Apron, Sleeve, Trim }
+        private enum Part { Strap, Bow, Hair, Fringe, Hem, Apron, Knit, Sleeve, Trim }
 
         private sealed class Joint
         {
@@ -16,15 +16,16 @@ namespace Sora.AfterTheRain.Demo
             public Joint Parent;
             public Part Part;
             public float Side, Depth, Panel;
-            public Vector3 Anchor, Direction, Swing;
+            public Vector3 RestPosition, RestScale, Anchor, Direction, Swing;
             public Vector2 Target, Bend, Velocity;
+            public Vector2 Outward => new(-Panel, Side);
         }
 
         private readonly List<Joint> joints = new();
         private readonly Transform leftThigh, rightThigh, leftKnee, rightKnee, hips, leftElbow, rightElbow;
         private readonly SoraWeather weather;
         private float exposure, probeAt;
-        private Vector3 previousPosition, previousForward;
+        private Vector3 previousPosition, previousForward, drift;
         private bool initialized;
         public int Count => joints.Count;
 
@@ -46,7 +47,7 @@ namespace Sora.AfterTheRain.Demo
                 Part part;
                 if (name is "BeltB1.L" or "BeltB1.R") part = Part.Strap;
                 else if (parent == "Hair_root") part = Is("Hair_back") ? Part.Hair : Part.Fringe;
-                else if (parent == "Skirt_root") part = Part.Hem;
+                else if (parent == "Skirt_root") part = sweater ? Part.Knit : Part.Hem;
                 else if (parent == "SS_LS_BackRibbon_Master" && Is("SS_LS_BackRibbon2")) part = Part.Bow;
                 else if (parent == "Hips" && Is("SS_LS_Apron")) part = Part.Apron;
                 else if (sweater && (Is("Costume_support2") || Is("Costume_support3"))) part = Part.Sleeve;
@@ -55,12 +56,25 @@ namespace Sora.AfterTheRain.Demo
                 float side = name.Contains(".L") ? -1 : name.Contains(".R") ? 1 : 0;
                 float panel = part == Part.Apron || Is("Skirt_Front") ? 1 : Is("Skirt_Back") ? -1 :
                     Is("Skirt_SideA") ? .55f : Is("Skirt_SideD") ? -.55f : 0;
+                if (part == Part.Knit)
+                {
+                    var radial = new Vector2(bone.localPosition.x, bone.localPosition.z).normalized;
+                    side = radial.x;
+                    panel = radial.y;
+                }
+                // Both sleeve weights pivot at the elbow, on opposite sides of the crease.
+                if (part == Part.Sleeve) panel = Is("Costume_support2") ? 1 : -1;
                 Add(bone, null, 0);
 
                 void Add(Transform link, Joint upstream, int depth)
                 {
                     var joint = new Joint { Bone = link, Rest = link.localRotation, Parent = upstream,
                         Part = part, Side = side, Panel = panel, Depth = depth };
+                    if (part == Part.Sleeve)
+                    {
+                        joint.RestPosition = link.localPosition;
+                        joint.RestScale = link.localScale;
+                    }
                     joints.Add(joint);
                     foreach (Transform child in link)
                         if (bones.Contains(child)) Add(child, joint, depth + 1);
@@ -70,7 +84,13 @@ namespace Sora.AfterTheRain.Demo
 
         public void Restore()
         {
-            foreach (var joint in joints) joint.Bone.localRotation = joint.Rest;
+            foreach (var joint in joints)
+            {
+                joint.Bone.localRotation = joint.Rest;
+                if (joint.Part != Part.Sleeve) continue;
+                joint.Bone.localPosition = joint.RestPosition;
+                joint.Bone.localScale = joint.RestScale;
+            }
         }
 
         public void Reset() => initialized = false;
@@ -83,19 +103,51 @@ namespace Sora.AfterTheRain.Demo
             bool reset = !initialized || dt > .12f || travel.sqrMagnitude > .25f ||
                          Vector3.Dot(previousForward, forward) < .5f;
             float yaw = reset || dt <= 0 ? 0 : -Vector3.Dot(previousForward, right) / dt;
+            var speed = reset || dt <= 0 ? Vector3.zero : travel / dt;
+            drift = reset ? Vector3.zero : Vector3.Lerp(drift, speed, 1 - Mathf.Exp(-10 * dt));
+            float leftLeg = Vector3.Dot((leftKnee.position - leftThigh.position).normalized, forward);
+            float rightLeg = Vector3.Dot((rightKnee.position - rightThigh.position).normalized, forward);
             if (weather && (reset || Time.time >= probeAt))
             {
                 exposure = weather.IsSheltered(hips.position) ? 0 : 1 + .35f * weather.State.rain;
                 probeAt = Time.time + .2f;
             }
+            float crosswind = (Mathf.PerlinNoise(Time.time * .86f, 3.5f) - .5f) * exposure * 9;
+            var leftSleeve = leftElbow.position + leftElbow.up * .16f;
+            var rightSleeve = rightElbow.position + rightElbow.up * .16f;
             foreach (var joint in joints)
             {
                 if (reset) joint.Bend = joint.Velocity = Vector2.zero;
-                if (joint.Parent != null) continue;
+                if (joint.Parent != null && joint.Part != Part.Knit) continue;
                 // Measure the animated attachment, including head bob, arm swings and braking.
                 var position = joint.Bone.position;
+                if (joint.Part == Part.Knit) position += joint.Bone.up * .075f;
+                if (joint.Part == Part.Sleeve) position += joint.Bone.up * (.1f * joint.Panel);
                 var v = reset || dt <= 0 ? Vector3.zero : (position - joint.Anchor) / dt;
                 joint.Anchor = position;
+                if (joint.Part is Part.Knit or Part.Sleeve)
+                {
+                    // Sample the animated cloth before applying offsets. Steady travel cancels out.
+                    var pull = v - drift;
+                    var lag = new Vector2(Vector3.Dot(pull, forward), -Vector3.Dot(pull, right));
+                    if (joint.Part == Part.Sleeve)
+                    {
+                        lag.y += joint.Side * Mathf.Max(0, -joint.Bone.up.y);
+                        joint.Target = Vector2.ClampMagnitude(lag * (6 * joint.Panel), 12);
+                        continue;
+                    }
+                    // ponytail: use a forearm contact point and a knee limit until mesh collisions are available.
+                    float leg = joint.Side < 0 ? leftLeg : rightLeg;
+                    float lift = 47 * Mathf.Max(0, joint.Panel * leg - .12f);
+                    float wake = 3 * Mathf.Max(0, -joint.Panel) * Vector3.Dot(speed, forward);
+                    float gap = Vector3.Distance(position, joint.Side < 0 ? leftSleeve : rightSleeve);
+                    float press = Mathf.SmoothStep(14, 0, Mathf.InverseLerp(.075f, .235f, gap));
+                    float flare = lift + wake + Mathf.Min(6, 2 * Mathf.Abs(yaw)) - Mathf.Clamp(v.y * 24, -17, 17) - press;
+                    lag = lag * 21 + joint.Outward * flare;
+                    lag.y += crosswind;
+                    joint.Target = Vector2.ClampMagnitude(lag, 39);
+                    continue;
+                }
                 float pitch = Vector3.Dot(v, forward) - 1.35f * v.y;
                 float sway = .4f * yaw - Vector3.Dot(v, right);
                 if (joint.Part == Part.Strap && !reset && dt > 0)
@@ -111,8 +163,6 @@ namespace Sora.AfterTheRain.Demo
             previousForward = forward;
             if (!reset && dt > 0) Advance(dt);
 
-            float leftLeg = Vector3.Dot((leftKnee.position - leftThigh.position).normalized, forward);
-            float rightLeg = Vector3.Dot((rightKnee.position - rightThigh.position).normalized, forward);
             foreach (var joint in joints)
             {
                 var bone = joint.Bone;
@@ -171,6 +221,26 @@ namespace Sora.AfterTheRain.Demo
                     case Part.Bow:
                         bend = new Vector2(Mathf.Clamp(bend.x * 9, -4, 57), bend.y * 6) * Mathf.Clamp01((depth + 1) * .14f);
                         break;
+                    case Part.Knit:
+                        // Let folds slide along the hem even when the thigh stops inward movement.
+                        var radial = joint.Outward;
+                        float flare = Vector2.Dot(bend, radial);
+                        var slide = Vector2.ClampMagnitude(bend - radial * flare, 14);
+                        float knee = joint.Side < 0 ? leftLeg : rightLeg;
+                        float clearance = Mathf.Max(-4 - depth * 4, (joint.Panel * knee - .20f) * 37 - 9 * Mathf.Abs(joint.Side));
+                        float drape = Mathf.Clamp(flare - 11 * weight, clearance, 29);
+                        bend = (slide + radial * drape) * weight;
+                        break;
+                    case Part.Sleeve:
+                        // Ease the loose fold out as the arm closes against the side seam.
+                        float down = Mathf.InverseLerp(.15f, .9f, -bone.up.y);
+                        var axis = bone.InverseTransformDirection(right);
+                        var scale = joint.RestScale;
+                        scale.x *= 1 - .3f * down * axis.x * axis.x;
+                        scale.z *= 1 - .3f * down * axis.z * axis.z;
+                        bone.localScale = scale;
+                        bone.position += right * (joint.Side * .028f * down);
+                        break;
                     case Part.Hem:
                     case Part.Apron:
                         float leg = joint.Side < 0 ? leftLeg : joint.Side > 0 ? rightLeg : Mathf.Max(leftLeg, rightLeg);
@@ -228,6 +298,14 @@ namespace Sora.AfterTheRain.Demo
                     float frequency = loose ? 34 : 44;
                     float damping = loose ? 1.24f : 1.4f;
                     var target = joint.Parent == null ? joint.Target : joint.Parent.Bend;
+                    if (joint.Part == Part.Knit)
+                    {
+                        // The back panels hang free below the button. Delay the edge more than the waist.
+                        frequency = 36 - 7 * joint.Depth + 4 * Mathf.Min(0, joint.Panel);
+                        damping = 1.06f;
+                        target = Vector2.Lerp(target, joint.Target, .35f);
+                    }
+                    if (joint.Part == Part.Sleeve) frequency = joint.Panel > 0 ? 18 : 26;
                     joint.Velocity += ((target - joint.Bend) * frequency - damping * joint.Velocity) * (frequency * h);
                     joint.Bend += joint.Velocity * h;
                 }
