@@ -1,6 +1,6 @@
 # Khảo sát khu phố SORA · 16/12/2026
 
-[Bảng theo dõi 64 hạng mục](CITY_WORK.csv) · [Công cụ xuất bản đồ](../../Tools/StreetExterior/city_survey.py)
+[Kho prompt và nơi nhận file](#kho-prompt-tạo-tài-nguyên) · [Bảng theo dõi 64 hạng mục](CITY_WORK.csv) · [Công cụ xuất bản đồ](../../Tools/StreetExterior/city_survey.py)
 
 Mốc gameplay `ab92e67`, Unity 6000.3.7f1, D3D11, Play Mode sau mưa, V03 + V05 + V06 và mặt nhà cục bộ. Chưa dời nhà, xe, camera gameplay hoặc điểm tương tác. Dữ liệu chi tiết và ảnh Unity chỉ lưu dưới `Artifacts/ThreeJS/<lần đo>/`. Bản dùng bộ nhà công khai có thể khác.
 
@@ -31,6 +31,40 @@ Mở `atlas/index.html` trên máy, không cần máy chủ. Chọn mã, bấm v
 - `gaps.csv` lọc hình chữ nhật rộng ít nhất 6 m, sâu 8 m, lùi 2 m từ mép đường, cách góc 3 m và chừa 0,75 m hai bên lô lân cận. conflicts ghi vùng giao nhau. objects liên kết tới `objects.csv`, gồm xe, rào, biên, điểm tương tác và hộp bao các nhóm hiển thị trực tiếp trong district. Hình chiếu XZ có thể tính cả tán cây, dây trên cao. Không kiểm tra mọi mesh con, độ cao thông thủy, điều hướng hay va chạm khi đi bộ.
 - `views.csv` ghi vị trí, góc và FOV của 64 ảnh dọc đường ở cao độ 1,61 m, 48 ảnh nhìn ngang phố từ 4 m (F-) và 9 ảnh trên cao từ 42 m. `city.json` gom các bảng tại thời điểm xuất. ID D và I theo thứ tự của lần đo, mã vùng sau @ có thể đổi khi dời lô.
 - **Theo dõi lâu dài bằng CITY_WORK.csv.** Bảng này khởi tạo từ work.csv của lần khảo sát đầu, công cụ đo không ghi đè. Mỗi mặt phố hoặc đầu đường một dòng. Dùng id làm khóa, điền status, asset, owner, notes, verified_at. Giữ bản đã điền riêng, đối chiếu bằng id với lần sau. CSV chỉnh tay không tự đồng bộ về JSON, HTML hay Unity. Mỗi lần xuất cần thư mục mới.
+
+## Kho prompt tạo tài nguyên
+
+Kho gồm **17 prompt cho 60 mã**, liên kết với 64 vị trí trong [CITY_WORK.csv](CITY_WORK.csv). Mỗi mã thuộc đúng một nhóm, có thể dùng thử ở nhiều nơi. [Danh mục](CITY_ASSETS.csv) ghi kích thước đề xuất và phân biệt mẫu mới, biến thể và ảnh định hướng. Xem thêm [kho hiện có](ThreeJS-Alley.md).
+
+| Nhóm | Nội dung | Số mã |
+|---|---|---:|
+| P01–P03 | Nhà tại bốn mặt phố ưu tiên, nhà hẹp, cửa hàng | 10 |
+| P04 | Tường, cổng, sân và giàn phơi | 5 |
+| P05–P06 | Cây sân vườn, hàng rào và cây lớn | 6 |
+| P07–P08 | Ô tô, xe tải, xe đạp và xe tay ga | 5 |
+| P09–P10 | Đồ gia đình, quầy nhỏ và tiện ích ven đường | 6 |
+| P11–P12 | Hạ tầng và cụm nhà hậu cảnh | 8 |
+| P13–P14 | Vật liệu PBR, sáu kênh mỗi mẫu | 10 |
+| P15 | Decal vệt nước, rêu, vết nứt và gỉ | 4 |
+| P16–P17 | Ảnh phối cảnh và hình in | 6 |
+
+### Cách dùng
+
+Từ gốc dự án có [city_assets.py](../../Tools/StreetExterior/city_assets.py), chạy PowerShell với Python 3.9 trở lên khi cần tạo lại kho.
+
+```powershell
+python Tools/StreetExterior/city_assets.py
+Start-Process .\LocalReferenceAssets\CityInbox\index.html
+```
+
+1. Mở kho trong Edge hoặc Chrome. Chọn **P01** và bấm **Sao chép P01 · 4 mã**. Dán một lần vào công cụ tạo tài nguyên. Phần mô tả, nơi lưu, kiểm tra và cập nhật bảng nằm chung trong prompt. Bộ lọc và nút chọn mã chỉ thay nội dung tra cứu. Nút sao chép luôn lấy cả nhóm.
+2. Với công cụ có quyền ghi file và chạy Python, prompt yêu cầu lưu riêng từng mã rồi chạy lệnh cập nhật. Nếu công cụ chỉ cho tải về, lưu đúng tên dưới `LocalReferenceAssets/CityInbox/Files/<mã>/`, sau đó chạy lệnh dưới prompt. Ví dụ cho nhóm đầu là `python Tools/StreetExterior/city_assets.py --update P01`. Tải lại trang để xem kết quả. Có thể dùng `--update ALL` để kiểm kê toàn bộ.
+3. Mỗi model cần một GLB và một ảnh xem trước, ví dụ `Files/NHA-01/NHA-01.glb` và `Files/NHA-01/NHA-01_Ref.png`. Mỗi vật liệu cần sáu PNG với hậu tố `_BaseColor`, `_NormalGL`, `_Roughness`, `_AO`, `_Height`, `_Metallic`. Mỗi ảnh, hình in hoặc decal dùng một PNG tên theo mã. Bản thử đặt trong thư mục con để tránh trộn kênh với bản chính.
+4. Mở `THEO_DOI.csv` để xem `nhom_prompt`, `tep_da_nhan` và `tinh_trang_tep`. Lệnh cập nhật ba cột này cho nhóm đã chọn, lưu bản trước thay đổi vào `Backups/` và giữ các trường nhập tay. Ghi nguồn, quyền sử dụng, bản chọn và quyết định duyệt vào các cột riêng. Đóng bảng nếu Excel đang khóa file.
+
+**Kiểm kê** chỉ xét tên, vị trí và phần đầu file GLB hoặc PNG. Nút **Kiểm tra thư mục Files** chỉ cho xem nhanh và tải báo cáo riêng. Các file `index.html`, `PROMPTS.md`, `THEO_PHO.csv` được tạo lại từ danh mục. Khi bổ sung mã mới, thêm cả dòng tương ứng vào bảng theo dõi cũ. Ảnh tham chiếu Unity hiển thị khi có dữ liệu `survey03` trên máy.
+
+**Tích hợp sau khi duyệt.** Thư mục nhận nằm ngoài `Assets` và đã được Git bỏ qua. Giữ ảnh riêng tại máy. Đối chiếu nguồn và quyền sử dụng, ghi tài nguyên bên thứ ba vào [sổ tài nguyên](../ASSET_REGISTER.csv). Đo kích thước và hướng sau import, kiểm tra UV, chuyển roughness sang smoothness theo shader URP, thử va chạm và lối đi. Chỉ cập nhật CITY_WORK khi đã chọn phương án cụ thể.
 
 ## Đo lại từ gốc dự án
 

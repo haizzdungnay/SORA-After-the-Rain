@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SORA · Prompt theo nhóm</title>
+<style>
+#cmd,#format{display:block;overflow-wrap:anywhere;white-space:pre-line;margin-top:6px}#notice{min-height:20px}#status{margin-top:10px}#tabs button{text-align:left}#cmd{background:#edf4ef;padding:10px;border-radius:6px}
+*{box-sizing:border-box}body{margin:auto;max-width:1560px;padding:20px 28px;background:#eff2ef;color:#193538;font:15px/1.5 system-ui,sans-serif}
+header,.row,nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}header{justify-content:space-between;margin-bottom:14px}
+small,.hint,footer{font-size:13px;color:#53686c}h1,h2,h3,p{margin:0 0 8px}h1,h2{font-size:24px;letter-spacing:-.5px}h3{font-size:16px}
+strong{color:#096557}.eyebrow{letter-spacing:1.8px;font-size:12px;font-weight:750;color:#126658}
+a{color:#085f58;text-underline-offset:3px}a:hover{text-decoration-thickness:2px}
+button,input,select,.action{border:1px solid #b8c8c5;border-radius:7px;padding:8px 10px;background:white;color:inherit;font:inherit;font-size:14px;max-width:100%}
+button,.action,select{cursor:pointer}button:hover,.action:hover{background:#e5f1ee}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ed922f;outline-offset:1px}
+.action{text-decoration:none;display:inline-block}.primary,.primary:hover{background:#096557;border-color:#096557;color:white;font-weight:650}
+nav{padding:12px 0 16px}nav a{margin-left:4px}#search{flex:1;min-width:min(180px,100%)}
+main{display:grid;grid-template-columns:minmax(235px,1fr) minmax(330px,2.12fr) minmax(265px,1.08fr);gap:16px;align-items:start}
+section,article,aside{background:#fff;border:1px solid #d4dfdb;padding:18px;border-radius:14px;min-width:0}
+section{padding:10px}#list{overflow:auto;max-height:calc(100vh - 300px);min-height:132px}#list button{display:block;text-align:left;width:100%;margin:0 0 3px;padding:9px 10px;border:1px solid transparent;font-weight:580}
+#list small{display:flex;gap:12px;justify-content:space-between;font-weight:450;margin-bottom:2px}#list b{color:#175d59}.current{background:#e3f2ed!important;border-color:#88bdb0!important}
+#count{padding:6px 10px 12px}#tabs{margin:18px 0 10px}#tabs button{padding:6px 9px;font-size:13px}
+#prompt{font:14.5px/1.58 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;max-height:calc(100vh - 496px);min-height:250px;overflow:auto;background:#f5f7f5;padding:14px;border-radius:8px;margin:8px 0 14px}
+#notice{color:#096557;min-height:22px}#copy{margin-left:auto}#folder{font-family:monospace}
+#sitepic{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;border-radius:9px;margin:12px 0 6px}
+#siteinfo{font-size:14px}#places{margin-top:8px}#places button{padding:5px 8px}
+hr{border:0;border-top:1px solid #e2e7e3;margin:16px 0}footer{margin:12px 0}#status{font-weight:650;color:#865417}
+#how{padding:12px 16px;background:#e3ebe6;border-radius:10px;font-size:14px}#how p{margin:5px 0 0}
+[hidden]{display:none!important}
+@media(max-width:1060px){main{grid-template-columns:1fr 2fr}aside{grid-column:2}#sitepic{max-width:430px}}
+@media(max-width:730px){body{padding:12px}main{display:block}section,article{margin-bottom:10px}#list{max-height:180px}#prompt{max-height:380px}#copy{margin:0}h1,h2{font-size:21px}}
+</style>
+<header><div><div class="eyebrow">SORA　 /　 AFTER THE RAIN</div><h1>Prompt theo nhóm</h1><div id="totals"></div></div>
+<div class="row"><a class="action" href="PROMPTS.md">Toàn bộ prompt</a><a class="action" href="THEO_PHO.csv">Theo mặt phố</a><a class="action" href="THEO_DOI.csv">Bảng theo dõi</a></div></header>
+<div id="how"><strong>Mỗi nhóm chỉ cần sao chép một lần.</strong> Chọn nhóm bên trái. Nút sao chép lấy đủ mọi mã trong nhóm, cả khi lọc theo phố. Bấm từng mã để xem vị trí và nơi lưu.
+<p>Mỗi prompt có đường dẫn lưu và lệnh cập nhật THEO_DOI.csv. Nếu công cụ không ghi được file trên máy, lưu file vào đúng thư mục rồi chạy lệnh bên dưới.</p>
+<p><button id="scan">Kiểm tra thư mục Files</button> <input type="file" id="files" webkitdirectory multiple hidden><button id="save" hidden>Lưu kết quả CSV</button> <span id="summary" role="status">Đối chiếu trên máy. Trình duyệt không ghi vào bảng theo dõi.</span></p></div>
+<nav><input id="search" type="search" aria-label="Tìm tài nguyên" placeholder="Tìm P01, NHA-01, cây, B05, V2-2-E…">
+<select id="batch" aria-label="Đợt"><option value="">Mọi đợt</option><option value="1">1 · Mẫu B05</option><option value="2">2 · Bốn mặt ưu tiên</option><option value="3">3 · Góc phố & chi tiết</option><option value="4">4 · Rìa & hậu cảnh</option></select>
+<select id="site" aria-label="Vị trí"><option value="">Mọi vị trí</option></select>
+<select id="state" aria-label="Trạng thái file"><option value="">Mọi trạng thái</option><option value="no">Còn thiếu file</option><option value="yes">Đủ file chờ kiểm</option></select>
+<button id="reset">Bỏ lọc</button></nav>
+<main>
+<section><div id="count" class="hint"></div><div id="list"></div></section>
+<article id="card"><div class="eyebrow" id="meta"></div><h2 id="title"></h2>
+<div class="row" id="tabs"></div>
+<div class="row"><small id="length"></small><button id="copy" class="primary">Sao chép prompt</button></div>
+<pre id="prompt" tabindex="0"></pre><div id="notice" role="status"></div>
+<div class="row"><small>Chạy ở gốc dự án sau khi lưu file</small><button id="command">Chép lệnh</button></div>
+<code id="cmd"></code></article>
+<aside id="side"><div class="eyebrow" id="code"></div><h3 id="selected"></h3><p id="purpose"></p><strong id="size"></strong><div id="places" class="row"></div>
+<a id="imageLink" target="_blank" rel="noopener"><img id="sitepic" alt="Góc khảo sát Unity"></a>
+<p class="hint" id="photoLabel"></p><div id="siteinfo"></div>
+<hr><h3>Thư mục nhận file</h3><p><a id="folder" target="_blank" rel="noopener"></a></p>
+<div class="row"><button id="path">Chép đường dẫn</button><button id="name">Chép mã</button></div>
+<p id="status"></p><div id="format" class="hint"></div>
+<p class="hint">Cất file nguồn và bằng chứng quyền sử dụng cùng mã. Ghi file đã chọn, công cụ và phê duyệt trong THEO_DOI.csv. Lệnh cập nhật chỉ ghi nhận file. Tải lại trang sau khi chạy.</p>
+</aside></main>
+<footer>Ảnh nhỏ là hiện trạng Unity tại lần khảo sát 03. Giữ ảnh riêng trên máy. Kích thước là đề xuất theo mét. Kiểm tra hướng mặt, đường đi và va chạm trước khi đưa vào Unity.</footer>
+<script>
+const [packs, assets, work] = __DATA__
+const $=id=>document.getElementById(id)
+const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d')
+const byId=new Map(assets.map(a=>[a.id,a]))
+let current,active
+$('totals').textContent=packs.length+' prompt  ·  '+assets.length+' mã tài nguyên  ·  '+Object.keys(work).length+' vị trí'
+for(const [id,w] of Object.entries(work))$('site').add(new Option((w.block||'END')+' · '+id,id))
+function choice(parent,caption,active,act){
+ const b=document.createElement('button')
+ b.textContent=caption;b.classList.toggle('current',active);b.setAttribute('aria-pressed',active)
+ b.onclick=act;$(parent).append(b);return b
+}
+function complete(a){return a.status==='Đủ file · chờ kiểm'}
+function matches(a){
+ const pack=packs.find(p=>p.id===a.pack)
+ const words=[pack.id,pack.title,a.id,a.name_vi,a.subject,a.work_ids,...a.sites.map(k=>work[k].block)].join(' ')
+ return fold(words).includes(fold($('search').value.trim()))&&
+  (!$('batch').value||a.batch==$('batch').value)&&(!$('site').value||a.sites.includes($('site').value))&&
+  (!$('state').value||complete(a)==($('state').value==='yes'))
+}
+function renderList(){
+ const l=$('list'),filtered=packs.filter(p=>p.ids.some(id=>matches(byId.get(id))))
+ $('count').textContent=filtered.length+' / '+packs.length+' nhóm'
+ l.replaceChildren()
+ for(const p of filtered){
+  const b=choice('list',p.title,false,()=>show(p))
+  b.dataset.pack=p.id
+  const tag=document.createElement('small'),code=document.createElement('b')
+  const n=p.ids.filter(id=>complete(byId.get(id))).length
+  code.textContent=p.id;tag.append(code,n+' / '+p.ids.length+' mã đủ file');b.prepend(tag)
+ }
+ $('card').hidden=$('side').hidden=!filtered.length
+ if(filtered.length)show(filtered.includes(current)?current:filtered[0])
+ else l.textContent='Chưa có kết quả. Thử bỏ lọc.'
+}
+function show(p){
+ current=p
+ for(const b of $('list').children){
+  const chosen=b.dataset.pack===p.id;b.classList.toggle('current',chosen);b.setAttribute('aria-pressed',chosen)
+ }
+ const items=p.ids.map(id=>byId.get(id))
+ $('meta').textContent=p.id+'   /   '+items.length+' MÃ   /   '+items.reduce((n,a)=>n+a.outputs.length,0)+' FILE'
+ $('title').textContent=p.title
+ $('copy').textContent='Sao chép '+p.id+' · '+items.length+' mã'
+ $('prompt').textContent=p.prompt;$('prompt').scrollTop=0
+ $('cmd').textContent='python Tools/StreetExterior/city_assets.py --update '+p.id
+ $('length').textContent=p.prompt.length+' ký tự'
+ $('notice').textContent=''
+ inspect(items.find(matches))
+}
+function inspect(a){
+ active=a
+ $('tabs').replaceChildren()
+ for(const id of current.ids){
+  const item=byId.get(id)
+  const b=choice('tabs',id,id===a.id,()=>inspect(item))
+  b.title=item.name_vi+' · '+item.status
+ }
+ $('code').textContent=a.id+' · ĐỢT '+a.batch
+ $('selected').textContent=a.name_vi
+ $('purpose').textContent=a.use_vi+' · '+a.purpose_vi
+ $('size').textContent=a.kind=='scene'?'Khung hình '+a.size_m:a.size_m.replaceAll('x',' × ')+' m · '+(a.kind=='model'?'ngang × sâu × cao':'ngang × cao')
+ $('folder').textContent=$('folder').href='Files/'+a.id+'/'
+ $('status').textContent=a.status
+ $('format').textContent=a.outputs.join('\n')
+ const query=fold($('search').value.trim())
+ showSite(a.sites.includes($('site').value)?$('site').value:a.sites.find(k=>fold(k)==query||fold(work[k].block)==query)||a.sites[0])
+}
+function showSite(key){
+ const w=work[key]
+ $('places').replaceChildren()
+ for(const id of active.sites)choice('places',id,key==id,()=>showSite(id))
+ $('imageLink').hidden=!w.photo
+ if(w.photo){$('sitepic').src=$('imageLink').href=w.photo;$('sitepic').alt='Hiện trạng Unity · '+key}
+ $('photoLabel').textContent=w.photo?'Ảnh Unity · '+w.photos.split(' ')[0]+' · Nhấn để xem gốc':'Chưa có ảnh survey03 trên máy.'
+ const info=$('siteinfo');info.replaceChildren()
+ function say(t){const p=document.createElement('p');p.textContent=t;info.append(p)}
+ say((w.block||'Đầu đường')+' · '+w.priority+' · Tâm khảo sát X '+w.x+', Z '+w.z)
+ if(w.survey)say('Vùng thử '+w.width_m+' × 8 m tại X '+w.zone_x+', Z '+w.zone_z+'.')
+ if(w.conflicts)say('Giao vùng '+w.conflicts+'. Chọn một phương án.')
+ if(w.vehicles)say('Xe hiện tại · '+w.vehicles+'.')
+ if(w.id=='H2-2-N')say('Giữ lối trước MART, giá ô và ghế.')
+ say(w.proposal+'.')
+}
+async function copy(text, label){
+ try{await navigator.clipboard.writeText(text);$('notice').textContent='Đã sao chép · '+label}
+ catch{const area=document.createElement('textarea');area.value=text;$('notice').replaceChildren('Nhấn Ctrl+C để sao chép.',area);area.select()}
+}
+$('copy').onclick=()=>copy(current.prompt,current.id)
+$('command').onclick=()=>copy($('cmd').textContent,'lệnh '+current.id)
+$('path').onclick=()=>{
+ let path=decodeURIComponent(new URL($('folder').href).pathname)
+ if(/^\/[A-Za-z]:\//.test(path))path=path.slice(1).replaceAll('/','\\')
+ copy(path,active.id)
+}
+$('name').onclick=()=>copy(active.id,active.id)
+$('scan').onclick=()=>$('files').click()
+$('files').onchange=async e=>{
+ const files=[...e.target.files];e.target.value=''
+ const root=files[0]?.webkitRelativePath.split('/')[0]
+ if(root!=='Files'&&!byId.has(root)){$('summary').textContent='Chọn thư mục Files hoặc thư mục mã.';return}
+ const paths=new Map(files.map(f=>[f.webkitRelativePath,f]))
+ for(const a of assets){
+  if(root!=='Files'&&a.id!==root)continue
+  const prefix=(root==='Files'?'Files/':'')+a.id+'/'
+  const names=[]
+  for(const name of a.outputs){
+   const f=paths.get(prefix+name)
+   if(!f||f.size<24)continue
+   const h=new DataView(await f.slice(0,24).arrayBuffer())
+   const valid=name.endsWith('.glb')
+    ?h.getUint32(0)==0x676c5446&&h.getUint32(4,true)==2&&h.getUint32(8,true)==f.size&&h.getUint32(16)==0x4a534f4e
+    :h.getUint32(0)==0x89504e47&&h.getUint32(4)==0x0d0a1a0a&&h.getUint32(12)==0x49484452
+   if(valid)names.push(name)
+  }
+  a.status=names.length===a.outputs.length?'Đủ file · chờ kiểm':!names.length?'Chưa nhận':a.kind==='model'?
+   (names[0].endsWith('.png')?'Thiếu GLB':'Thiếu ảnh xem trước'):names.length+'/6 kênh'
+ }
+ $('summary').textContent=assets.filter(complete).length+' / '+assets.length+' mã đủ file. Chạy lệnh dưới prompt để ghi vào bảng.'
+ $('save').hidden=false;renderList()
+}
+$('save').onclick=()=>{
+ const rows=assets.map(a=>[a.id,a.pack,a.work_ids,a.status].join(','))
+ const blob=new Blob(['\uFEFFid,nhom_prompt,vi_tri,ket_qua_kiem_file\r\n'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'})
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(blob);link.download='SORA_KIEM_FILE.csv'
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+}
+for(const id of ['batch','site','state'])$(id).onchange=renderList
+$('search').oninput=renderList
+$('reset').onclick=()=>{for(const id of ['batch','site','state','search'])$(id).value='';renderList()}
+renderList()
+</script></html>
