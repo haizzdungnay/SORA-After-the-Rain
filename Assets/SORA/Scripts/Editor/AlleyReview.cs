@@ -86,11 +86,74 @@ namespace Sora.AfterTheRain.Demo.Editor
                         .Select(c => $"{c.name}\t{c.bounds.center:F3}\t{c.bounds.size:F3}"));
                     File.WriteAllLines(output + "/interactions.tsv", game.Interactables.Select(t => $"{t.kind}\t{t.transform.position:F3}"));
                 }
-                if (args.Contains("-alleyProfile")) Walk(true);
+                if (args.Contains("-citySurvey")) Survey();
+                else if (args.Contains("-alleyProfile")) Walk(true);
                 else if (args.Contains("-alleyFilm")) Walk(false);
                 else Stills();
             }
             catch (Exception ex) { Debug.LogException(ex); EditorApplication.Exit(1); }
+        }
+
+        static readonly List<(string id, Vector3 at, float yaw, float pitch)> views = new();
+
+        static float originalNearClip;
+
+        static void Survey()
+        {
+            if (views.Count == 0)
+            {
+                originalNearClip = cam.nearClipPlane;
+                weather.AfterRain();
+                var city = weather.transform.parent.Cast<Transform>().Single(t => t.name.StartsWith("SORA_CITY_"));
+                var district = city.Cast<Transform>().Single(t => t.Cast<Transform>().Any(c => c.name.Contains("_Lot_")));
+                using var inventory = File.CreateText(output + "/district.tsv");
+                foreach (Transform t in district)
+                {
+                    var meshes = t.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled).ToArray();
+                    if (meshes.Length == 0) continue;
+                    var bounds = meshes[0].bounds;
+                    foreach (var mesh in meshes) bounds.Encapsulate(mesh.bounds);
+                    inventory.WriteLine($"{t.name}\t{t.position:F3}\t{t.forward:F3}\t{bounds.center:F3}\t{bounds.size:F3}");
+                }
+                var xs = SoraCityStreetProps.RoadCenters.Select(c => city.position.x - c).Reverse().ToArray();
+                var zs = SoraCityStreetProps.RoadCenters.Select(c => city.position.z + c).ToArray();
+                for (int i = 0; i < xs.Length; i++)
+                for (int j = 0; j < zs.Length; j++)
+                {
+                    var at = new Vector3(xs[i], 1.61f, zs[j]);
+                    views.Add(($"H{j+1}-{i+1}-E", at, 90, -4));
+                    views.Add(($"H{j+1}-{i}-W", at, -90, -4));
+                    views.Add(($"V{i+1}-{j+1}-N", at, 0, -4));
+                    views.Add(($"V{i+1}-{j}-S", at, 180, -4));
+                    if (i + 1 < xs.Length)
+                    {
+                        float x = (xs[i] + xs[i+1]) / 2;
+                        views.Add(($"F-H{j+1}-{i+1}-N", new Vector3(x, 4, zs[j] - 4.5f), 0, 6));
+                        views.Add(($"F-H{j+1}-{i+1}-S", new Vector3(x, 4, zs[j] + 4.5f), 180, 6));
+                    }
+                    if (j + 1 < zs.Length)
+                    {
+                        float z = (zs[j] + zs[j+1]) / 2;
+                        views.Add(($"F-V{i+1}-{j+1}-E", new Vector3(xs[i] - 4.5f, 4, z), 90, 6));
+                        views.Add(($"F-V{i+1}-{j+1}-W", new Vector3(xs[i] + 4.5f, 4, z), -90, 6));
+                    }
+                    if (i < xs.Length-1 && j < zs.Length-1)
+                        views.Add(($"B{(xs.Length-2-i)*(zs.Length-1)+j+1:D2}",
+                            new Vector3((xs[i]+xs[i+1])/2, 42, (zs[j]+zs[j+1])/2), 0, 90));
+                }
+                File.WriteAllLines(output + "/views.tsv", views.Select(v => $"{v.id}\t{v.at:F3}\t{v.yaw}\t{v.pitch}"));
+            }
+            var view = views[shot];
+            // For survey elevations, clip the camera-side balcony, tree and cable at the road centre.
+            bool elevation = view.id.StartsWith("F-");
+            cam.nearClipPlane = elevation ? 4.5f : originalNearClip;
+            cam.fieldOfView = elevation ? 86 : 64;
+            cam.transform.SetPositionAndRotation(view.at, Quaternion.Euler(view.pitch, view.yaw, 0));
+            if (++tick < (shot == 0 ? 75 : 6)) return;
+            if (renders == 0) throw new InvalidOperationException("No camera frames");
+            SoraWeatherReview.Capture(view.id, 1920, 1080, output);
+            tick = 0;
+            if (++shot == views.Count) EditorApplication.Exit(0);
         }
 
         static void Place(Vector3 position)
