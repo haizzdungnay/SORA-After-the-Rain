@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
@@ -16,6 +17,76 @@ namespace Sora.AfterTheRain.Demo
         private const string Root = "Assets/SORA/Characters/LocalImported/NTRMaster/";
         private const string PreviewScene = Root + "Preview/NTRMasterLocalPreview.unity";
         private const string GameplayScene = "Assets/SORA/Scenes/SORA_Prototype.unity";
+
+        private enum Finish { Face, Skin, Hair, Cloth, Coated, Atlas }
+
+        [MenuItem("SORA/NTR Master/Prepare local character materials")]
+        public static void PrepareMaterials()
+        {
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/SORA/Characters/SoraCharacterToon.shader");
+            if (!shader || !shader.isSupported || ShaderUtil.ShaderHasError(shader))
+                throw new InvalidOperationException("Character Toon shader unavailable");
+
+            T Load<T>(string file) where T : Object
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<T>(Root + file);
+                if (!asset) throw new FileNotFoundException("Missing local NTR asset", Root + file);
+                return asset;
+            }
+
+            var changes = new List<Action>();
+            void Prepare(string name, Finish finish, float bump, params (string property, string file)[] maps)
+            {
+                var mat = Load<Material>("Materials/" + name + ".mat");
+                if (!mat.GetTexture("_BaseMap") || (bump > 0 && !mat.GetTexture("_BumpMap")))
+                    throw new InvalidOperationException("Incomplete local material " + name);
+                var textures = Array.ConvertAll(maps, map => Load<Texture2D>("Textures/" + map.file + ".png"));
+                changes.Add(() =>
+                {
+                    // Preserve the importer’s culling, draw order and alpha cutout on the inner layers.
+                    int queue = mat.renderQueue;
+                    bool overlay = queue >= (int)RenderQueue.Transparent;
+                    bool cutout = queue == (int)RenderQueue.AlphaTest;
+                    mat.shader = shader;
+                    mat.shaderKeywords = new[] { "_FINISH_" + finish.ToString().ToUpperInvariant() };
+                    if (cutout) mat.EnableKeyword("_ALPHATEST_ON");
+                    mat.SetFloat("_Finish", (int)finish);
+                    mat.SetFloat("_BumpScale", bump);
+                    mat.SetFloat("_SrcBlend", (float)(overlay ? BlendMode.SrcAlpha : BlendMode.One));
+                    mat.SetFloat("_DstBlend", (float)(overlay ? BlendMode.OneMinusSrcAlpha : BlendMode.Zero));
+                    mat.SetFloat("_ZWrite", overlay ? 0 : 1);
+                    mat.renderQueue = queue;
+                    foreach (string pass in new[] { "ShadowCaster", "DepthOnly", "DepthNormals" })
+                        mat.SetShaderPassEnabled(pass, !overlay);
+                    for (int i = 0; i < maps.Length; i++) mat.SetTexture(maps[i].property, textures[i]);
+                    EditorUtility.SetDirty(mat);
+                    AssetDatabase.SaveAssetIfDirty(mat);
+                });
+            }
+
+            Prepare("Shinano_face_eye_kikyo", Finish.Face, 0, ("_ShadowMask", "Shinano_face_Shadow_mask1"),
+                ("_StrengthMask", "Shinano_face_Shadow_mask2"), ("_AccentMask", "Shinano_face_emission_mask"),
+                ("_TintMask", "Shinano_face_color_mask"));
+            Prepare("Shinano_face_alpha", Finish.Face, 0);
+            Prepare("Shinano_body_clip", Finish.Skin, 0, ("_ClipMask", "Shinano_mask"),
+                ("_ShadowMask", "Shinano_body_Shadow_mask"), ("_RimMask", "Shinano_body_lim_mask"));
+            Prepare("Shinano_hair_white", Finish.Hair, .5f, ("_RimMask", "Shinano_hair_lim_mask"),
+                ("_AccentMask", "Shinano_hair_emission_mask"), ("_TintMask", "Shinano_hair_mesh_mask1"), ("_MatCap", "Matcap"));
+            Prepare("Shinano_costume", Finish.Cloth, .5f, ("_RimMask", "Shinano_costume_lim_mask"));
+            Prepare("Shinano_body_LatexServant", Finish.Coated, 1.5f, ("_AccentMask", "Shinano_LatexServant_Bodytex_Metallic"),
+                ("_MatCap", "LatexServant_Matcap"), ("_RimMask", "Shinano_body_lim_mask"));
+            Prepare("_SS_Shinano_LatexServant", Finish.Coated, 1.2f, ("_AccentMask", "LatexServant_Metallic"), ("_MatCap", "LatexServant_Matcap"));
+            Prepare("M_Ren_Top", Finish.Atlas, 0);
+            Prepare("M_Ren_Bottom", Finish.Atlas, 0);
+            Prepare("M_Kevin_Head", Finish.Atlas, 0);
+            Prepare("M_Kevin_HeadAlpha", Finish.Atlas, 0);
+            Prepare("M_Kevin_Expressions", Finish.Atlas, 0);
+            Prepare("M_Kevin_BodyAlpha", Finish.Skin, .5f);
+            Prepare("M_Kevin_Hair1_Dark", Finish.Hair, 0);
+            Prepare("M_Kevin_Costume1", Finish.Cloth, .6f);
+            Prepare("M_Kevin_Costume2", Finish.Cloth, .6f);
+            foreach (var apply in changes) apply();
+        }
 
         [MenuItem("SORA/NTR Master/Prepare local gameplay gaits")]
         public static void PrepareGaits()
