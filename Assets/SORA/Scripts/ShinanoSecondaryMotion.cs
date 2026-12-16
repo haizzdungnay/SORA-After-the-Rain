@@ -16,18 +16,21 @@ namespace Sora.AfterTheRain.Demo
             public Joint Parent;
             public Part Part;
             public float Side, Depth, Panel;
-            public Vector3 Anchor;
+            public Vector3 Anchor, Direction, Swing;
             public Vector2 Target, Bend, Velocity;
         }
 
         private readonly List<Joint> joints = new();
         private readonly Transform leftThigh, rightThigh, leftKnee, rightKnee, hips, leftElbow, rightElbow;
+        private readonly SoraWeather weather;
+        private float exposure, probeAt;
         private Vector3 previousPosition, previousForward;
         private bool initialized;
         public int Count => joints.Count;
 
         public ShinanoSecondaryMotion(Animator animator, HashSet<Transform> bones, bool sweater)
         {
+            if (sweater) weather = UnityEngine.Object.FindFirstObjectByType<SoraWeather>();
             hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             leftThigh = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
             rightThigh = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
@@ -76,9 +79,15 @@ namespace Sora.AfterTheRain.Demo
         {
             var forward = actor.forward;
             var right = actor.right;
-            bool reset = !initialized || dt > .12f || (actor.position - previousPosition).sqrMagnitude > .25f ||
+            var travel = actor.position - previousPosition;
+            bool reset = !initialized || dt > .12f || travel.sqrMagnitude > .25f ||
                          Vector3.Dot(previousForward, forward) < .5f;
             float yaw = reset || dt <= 0 ? 0 : -Vector3.Dot(previousForward, right) / dt;
+            if (weather && (reset || Time.time >= probeAt))
+            {
+                exposure = weather.IsSheltered(hips.position) ? 0 : 1 + .35f * weather.State.rain;
+                probeAt = Time.time + .2f;
+            }
             foreach (var joint in joints)
             {
                 if (reset) joint.Bend = joint.Velocity = Vector2.zero;
@@ -89,6 +98,12 @@ namespace Sora.AfterTheRain.Demo
                 joint.Anchor = position;
                 float pitch = Vector3.Dot(v, forward) - 1.35f * v.y;
                 float sway = .4f * yaw - Vector3.Dot(v, right);
+                if (joint.Part == Part.Strap && !reset && dt > 0)
+                {
+                    float swing = pitch - Vector3.Dot(travel, forward) / dt;
+                    float breeze = Mathf.PerlinNoise(Time.time * 1.15f, 3.5f + .22f * joint.Side) - .5f;
+                    sway += joint.Side * Mathf.Clamp(swing, -1.6f, 1.6f) + 2.2f * breeze * exposure;
+                }
                 joint.Target = new Vector2(Mathf.Clamp(pitch, -4, 8), Mathf.Clamp(sway, -4, 4));
             }
             initialized = true;
@@ -110,12 +125,18 @@ namespace Sora.AfterTheRain.Demo
                     float top = Mathf.Clamp01(1 - depth / 4);
                     float edge = Mathf.InverseLerp(6, 9, depth);
                     float trail = Mathf.Clamp(8 + 34 * top - 12 * edge + (9 - 4 * top) * bend.x, -6 + 31 * top, 75);
-                    float spread = joint.Side * (23 * top - 3) + 7 * bend.y;
+                    float spread = joint.Side * (23 * top - 3) + (6 + 6 * edge) * bend.y;
+                    // The free strip falls inwards past the elbow, then rolls out over the hem.
+                    float curl = Mathf.Sin(Mathf.InverseLerp(3, 9, depth) * 2 * Mathf.PI) / (1 + .18f * Mathf.Abs(bend.x));
+                    spread -= joint.Side * 12 * curl;
+                    trail += 7 * curl;
                     var direction = Quaternion.AngleAxis(spread, forward) * Quaternion.AngleAxis(trail, right) * Vector3.down;
-                    // ponytail: approximate the flared sweater with an elliptical guard until mesh collision is available.
+                    if (depth >= 3) direction = SwingTail(joint, direction, travel, reset, dt);
+                    // ponytail: approximate the sweater with a flared guard until mesh collision is available.
                     var relative = bone.position - hips.position;
-                    float side = joint.Side * Vector3.Dot(relative, right) / .355f;
-                    float back = Mathf.Max(0, -Vector3.Dot(relative, forward)) / .345f;
+                    float radius = .365f + .042f * Mathf.InverseLerp(.15f, 0, Mathf.Abs(relative.y + .055f));
+                    float side = joint.Side * Vector3.Dot(relative, right) / radius;
+                    float back = Mathf.Max(0, -Vector3.Dot(relative, forward)) / radius;
                     float push = Mathf.SmoothStep(.62f, 0, Mathf.InverseLerp(.28f, 1, side * side + back * back));
                     var elbow = joint.Side < 0 ? leftElbow : rightElbow;
                     float gap = Vector3.Distance(bone.position, elbow.position);
@@ -131,6 +152,9 @@ namespace Sora.AfterTheRain.Demo
                     else if (depth < 3)
                         direction = Vector3.Slerp(direction.normalized, bone.parent.up, .2f * (3 - depth));
                     bone.rotation = Quaternion.FromToRotation(bone.up, direction) * bone.rotation;
+                    // Spread the roll over the strip, keeping the broad face visible below the elbow.
+                    if (depth >= 3)
+                        bone.rotation = Quaternion.AngleAxis(joint.Side * (depth <= 5 ? -8 : 4) + bend.y, direction) * bone.rotation;
                     continue;
                 }
 
@@ -162,6 +186,34 @@ namespace Sora.AfterTheRain.Demo
                 var inherited = parent == null ? Quaternion.identity : parent.Offset;
                 bone.rotation = joint.Offset * Quaternion.Inverse(inherited) * bone.rotation;
             }
+        }
+
+        private static Vector3 SwingTail(Joint joint, Vector3 target, Vector3 travel, bool reset, float dt)
+        {
+            // Forward speed already drives trail. Only motion relative to the body pulls on this link.
+            var pivot = joint.Bone.position;
+            var displacement = pivot - joint.Anchor - travel;
+            joint.Anchor = pivot;
+            if (reset)
+            {
+                joint.Swing = Vector3.zero;
+                joint.Direction = target;
+            }
+            else if (dt > 0)
+            {
+                float free = Mathf.InverseLerp(3, 9, joint.Depth);
+                float frequency = Mathf.Lerp(35, 10, free);
+                var drag = Vector3.ClampMagnitude(displacement / dt, 2) * Mathf.Lerp(.035f, .21f, free);
+                int steps = Mathf.CeilToInt(dt * 120);
+                float h = dt / steps;
+                for (int i = 0; i < steps; i++)
+                {
+                    joint.Swing += ((target - drag - joint.Direction) * frequency - .98f * joint.Swing) * (frequency * h);
+                    joint.Direction = (joint.Direction + joint.Swing * h).normalized;
+                    joint.Swing = Vector3.ProjectOnPlane(joint.Swing, joint.Direction);
+                }
+            }
+            return joint.Direction;
         }
 
         private void Advance(float dt)

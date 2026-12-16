@@ -112,7 +112,9 @@ Animation từ game nguồn thường dùng shader/component riêng hoặc bị 
 
 `SoraCharacterMotion` khôi phục góc nghỉ trước khi Animator lấy mẫu. Sau IK, `ShinanoSecondaryMotion` đo chuyển động tại điểm gắn và truyền dao động dọc từng chuỗi xương. Hai bộ dùng chung cách xử lý tóc. Bộ Cloth dùng `BeltB1.L` và `BeltB1.R` cho hai dải, `Costume_support2/3` cho tay áo và các nhánh dưới `Skirt_root` cho gấu áo cùng lớp váy. Bộ Servant dùng `SS_LS_BackRibbon2` và `SS_LS_Apron`. Giữ nguyên các xương con khi nhập lại model.
 
-Chạy `-soraNtrReview` và tìm `local bend` trong báo cáo. Kiểm tra góc xoay cục bộ của đốt con để phát hiện cả dải chỉ xoay theo vai. Khi xem trực tiếp, chạy, dừng đột ngột, xoay người và nhảy. Quan sát đuôi tóc, dải vải và chỗ gấu áo sát khuỷu tay. Khoảng hở được ước lượng từ hông và cánh tay, chưa mô phỏng va chạm từng tam giác vải.
+Hai dải áo len giữ điểm may trên vai. Từ đốt thứ tư, mỗi đoạn có quán tính riêng và xoay nhẹ quanh trục dọc. Đuôi dải phản ứng chậm hơn phần trên. Ngoài trời có thêm gió nhẹ, giảm khi nhân vật vào chỗ có mái che. Khoảng hở được ước lượng từ hông và cánh tay, chưa mô phỏng va chạm từng tam giác vải.
+
+Chạy `-soraNtrReview` và tìm `local bend` cùng `midpoint offset` trong báo cáo. Phép đo đầu kiểm tra góc xoay của đốt con khi chạy. Phép đo sau kiểm tra khoảng cách từ đốt 7 đến đường thẳng qua đốt 4 và 10 lúc đứng, tránh bỏ sót trường hợp dải chỉ cong ở vai. Khi xem trực tiếp, đặt camera sau vai, vẫy tay, đi chậm rồi dừng. Kiểm tra cả hai dải ở đoạn qua khuỷu tay và gấu áo.
 
 ---
 

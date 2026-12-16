@@ -176,6 +176,15 @@ namespace Sora.AfterTheRain.Demo.Editor
                     float gap = Vector3.Dot(animator.GetBoneTransform(hand).position - hips.position, focus.transform.right);
                     Require(Mathf.Abs(gap) > .28f, $"Shinano idle {hand} clear of sweater hem ({gap:F3} m)");
                 }
+                // A bend at the shoulder can hide a perfectly straight lower strip.
+                var bones = animator.GetComponentsInChildren<Transform>();
+                foreach (var side in new[] { "L", "R" })
+                {
+                    Vector3 Point(int i) => bones.Single(b => b.name == $"BeltB{i}.{side}").position;
+                    var start = Point(4);
+                    float arc = Vector3.ProjectOnPlane(Point(7) - start, Point(10) - start).magnitude;
+                    Require(arc > .033f && arc < .095f, $"Shinano idle strap {side} midpoint offset {arc:F3} m");
+                }
             }
             Capture(model.Id + "-idle");
             // Measure local bends below each root. A rigid strand still travels with the actor.
