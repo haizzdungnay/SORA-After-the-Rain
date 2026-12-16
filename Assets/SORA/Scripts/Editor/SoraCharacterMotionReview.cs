@@ -168,6 +168,15 @@ namespace Sora.AfterTheRain.Demo.Editor
             var animator = focus.GetComponentInChildren<Animator>();
             var motion = focus.GetComponentInChildren<SoraCharacterMotion>();
             Require(motion.IsReady && focus.GetComponent<CharacterController>().isGrounded, model.Id + " grounded initialized motion");
+            if (model.Id == "ShinanoClothNTR")
+            {
+                var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+                foreach (var hand in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand })
+                {
+                    float gap = Vector3.Dot(animator.GetBoneTransform(hand).position - hips.position, focus.transform.right);
+                    Require(Mathf.Abs(gap) > .28f, $"Shinano idle {hand} clear of sweater hem ({gap:F3} m)");
+                }
+            }
             Capture(model.Id + "-idle");
             foreach (var gait in new[] { ("walk", 1.25f), ("jog", 3.05f), ("sprint", 5f) })
             {
@@ -527,6 +536,8 @@ namespace Sora.AfterTheRain.Demo.Editor
             umbrella.ApplyLateVisuals();
             grip = Vector3.Distance(animator.GetBoneTransform(HumanBodyBones.RightHand).position, umbrella.GripPosition);
             Require(grip < .045f, model + " " + action + " hand grip error " + grip);
+            if (model == "ShinanoClothNTR" && action == "folded")
+                Require(focus.transform.InverseTransformPoint(umbrella.Prop.position).x > .30f, "Folded umbrella clears sweater");
             if (umbrella.OpenAmount > .9f) Require(top > head + .12f, model + " " + action + " umbrella clears head");
         }
 

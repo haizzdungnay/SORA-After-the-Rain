@@ -85,14 +85,14 @@ Trước khi sửa script, điền đủ bảng thông số cho model mới từ
 
 ---
 
-### Bước 2 — Chuẩn hóa Material & Texture cho URP Lit (`17.3.0`)
+### Bước 2 — Chuẩn hóa vật liệu cho URP `17.3.0`
 Thực hiện trong hàm `convert_ntr_materials_to_urp()` và `set_normal_map_metas()` tại `Tools/import_ntr_master_local.py`:
 1. Xóa bỏ các shader giả / dummy do AssetRipper sinh ra (`cleanup_dummy_shaders()`).
-2. Chuẩn hóa mọi material nhân vật về shader **URP Lit** (`guid: 933532a4fcc9baf4fa0491de14d08ed7`), chỉ định đầy đủ `_BaseMap`, `_BumpMap` (nếu có), `_MetallicGlossMap` / `_Smoothness`, `_EmissionMap`.
+2. Trình nhập dùng **URP Lit** làm bước trung gian để gắn `_BaseMap`, `_BumpMap` và thiết lập bề mặt. Sau khi Unity nhập xong, dùng **SORA / NTR Master / Prepare local character materials** để gắn shader `SORA/Character Toon`. Chỉ phụ kiện kim loại của Kevin giữ URP Lit.
 3. Phân loại đúng chế độ bề mặt:
    - **Opaque:** da thân thông thường, quần áo dày, tóc đặc, da latex (`Shinano_body_LatexServant.mat`).
-   - **Alpha Clip (`_AlphaClip: 1`, `_Cutoff: 0.5`):** vùng da ẩn dưới quần áo (`M_Kevin_BodyAlpha.mat`), viền ren/tóc/lông mi (`Shinano_face_alpha.mat`).
-   - **Transparent:** phần mờ mềm (nếu có).
+   - **Alpha Clip** giữ vùng da ẩn dưới quần áo của Kevin ở `_Cutoff = 0.5`. Shinano Cloth dùng `Shinano_mask`.
+   - **Transparent** giữ lớp biểu cảm `Shinano_face_alpha`, `M_Kevin_HeadAlpha` và `M_Kevin_Expressions` với `ZWrite` tắt.
 4. Với mọi texture normal map (`*_normal.png`, `*_Normal.png`), ép `.meta` về `textureType: 2` (Normal map) và `sRGBTexture: 0`.
 5. Kiểm tra 100% GUID của `_BaseMap` trên các material được dùng phải trỏ tới texture tồn tại thực sự (không để trống hoặc mất tham chiếu gây hồng/đen).
 
@@ -159,6 +159,8 @@ python Tools/validate_project.py
 
 Git bỏ qua thư mục `Assets/SORA/Characters/LocalImported/NTRMaster` và file `.meta` đi kèm. Mỗi project Unity dùng thư mục riêng. Trước khi build, kiểm tra đúng project có bốn prefab và hai controller trong `NTRMaster/Resources/SoraCharacters`. Unity không tự nạp các tệp trích xuất dưới `Artifacts`.
 
+Khi nhập lại vật liệu, chạy **SORA / NTR Master / Prepare local character materials**. Lệnh kiểm tra đủ ảnh trước khi sửa vật liệu dùng chung của prefab chơi và xem trước. Nếu thiếu ảnh, khôi phục đúng PNG cùng `.meta` từ `Texture2D` của nguồn riêng vào `NTRMaster/Textures`. Shader dùng mặt nạ gốc để giữ màu mắt, tóc, nếp áo và độ bóng từng vùng. Màu da được cân chỉnh cho chế độ Gamma và ánh sáng SORA. Hãy kiểm tra dưới mưa, lúc chạng vạng và trước cửa hàng sau khi thay đổi bộ lọc màu.
+
 Sau khi tạo lại controller, chọn **SORA / NTR Master / Prepare local gameplay gaits** trong Unity. Lệnh chỉnh tốc độ đi, chạy và chạy nước rút, đồng thời đặt hai sự kiện `Footstep` theo nhịp từng clip. Đóng Editor và chạy kiểm tra từ thư mục project. Biến `$UnityExe` trỏ đến Unity 6000.3.7f1.
 
 ```powershell
@@ -175,7 +177,7 @@ Start-Process -FilePath $UnityExe -WindowStyle Hidden -Wait -PassThru -ArgumentL
 Kiểm tra trực tiếp cả ảnh render lẫn báo cáo JSON trong `Artifacts/NTRMasterPreview/`:
 - `ntr-models-fullbody.png` (toàn cảnh các model xếp cạnh nhau)
 - `shinano-fullbody.png`, `shinano-closeup.png`, `male-closeup.png`
-- `preview-report.json` (xác nhận số blendshape, blink/smile binding, shader URP Lit, số broken bone = 0).
+- `preview-report.json` ghi số blendshape, kênh chớp mắt và cười, số bản đồ màu bị thiếu và shader từng mẫu. Kiểm tra xương bằng EditMode.
 
 #### Tầng 3 — Chạy EditMode Test Suite của Unity
 ```powershell
@@ -211,7 +213,11 @@ Kiểm tra trực tiếp cả ảnh render lẫn báo cáo JSON trong `Artifacts
 
 ## 4. Minh họa kết quả Render Unity
 
-Ảnh chụp trực tiếp bằng `CapturePreview()` trong Unity **6000.3.7f1** (URP Lit, không `-nographics`) sau khi ghép đủ 4 model modular:
+Ảnh Play Mode dưới đây so sánh URP Lit ở bên trái với Character Toon ở bên phải. Hai mẫu Tei Akiko do dự án tạo dùng cùng nguồn sáng lạnh. Mẫu này minh họa shader mà không dùng tài nguyên NTR riêng.
+
+![So sánh hai shader trên Tei Akiko](Media/Changelog/sora-modular-toon.png)
+
+Các ảnh bên dưới ghi lại lần ghép ban đầu bằng URP Lit trong Unity **6000.3.7f1**. Ảnh đối chiếu nhân vật NTR mới nằm trong `Artifacts/NtrLook` trên máy của chủ dự án.
 
 - Toàn thân cả 4 nhân vật (`KevinNTR`, `RenNTR`, `ShinanoServantNTR`, `ShinanoClothNTR`):  
   ![All four modular models](Media/Changelog/sora-modular-all-four-fullbody.png)

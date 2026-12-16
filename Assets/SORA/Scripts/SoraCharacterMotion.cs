@@ -414,6 +414,11 @@ namespace Sora.AfterTheRain.Demo
         private void LateUpdate()
         {
             if (!ready || owner == null) return;
+            if (owner.ModelId == "ShinanoClothNTR")
+            {
+                ClearSleeve(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftHand, -1);
+                if (!owner.HasUmbrella) ClearSleeve(HumanBodyBones.RightUpperArm, HumanBodyBones.RightHand, 1);
+            }
             // ponytail: existing dedicated garment roots only; authored per-rig constraints replace this bounded sway after art QA.
             var offset = Quaternion.AngleAxis(secondarySway.x, owner.transform.right) * Quaternion.AngleAxis(secondarySway.y, owner.transform.forward);
             foreach (var bone in secondary) if (bone != null) bone.rotation = offset * bone.rotation;
@@ -423,6 +428,21 @@ namespace Sora.AfterTheRain.Demo
                 Vector3 trail = Vector3.down - owner.transform.forward * (.32f + .075f * speed);
                 root.rotation = Quaternion.FromToRotation(tip.position - root.position, trail) * root.rotation;
             }
+        }
+
+        // ponytail: approximate the flared sweater hem until the rig has cloth collision.
+        private void ClearSleeve(HumanBodyBones armId, HumanBodyBones handId, int side)
+        {
+            var arm = animator.GetBoneTransform(armId);
+            var wrist = animator.GetBoneTransform(handId);
+            var reach = wrist.position - arm.position;
+            float down = Mathf.InverseLerp(.21f, .38f, -reach.y);
+            if (down <= 0) return;
+            var offset = wrist.position - animator.GetBoneTransform(HumanBodyBones.Hips).position;
+            offset.y = 0;
+            float clearance = Mathf.Clamp(.325f - offset.magnitude, 0, .135f) * down;
+            if (clearance > 0)
+                arm.rotation = Quaternion.FromToRotation(reach, reach + owner.transform.right * (side * clearance)) * arm.rotation;
         }
 
         private void OnDisable() { RestoreSecondary(); if (umbrella != null) umbrella.enabled = false; }

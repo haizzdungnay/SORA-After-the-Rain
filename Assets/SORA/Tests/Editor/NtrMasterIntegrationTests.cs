@@ -69,11 +69,19 @@ namespace Sora.AfterTheRain.Demo.Tests
             }
         }
 
+        [Test]
+        public void CharacterToonShaderCompilesWithoutLocalModels()
+        {
+            var shader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>("Assets/SORA/Characters/SoraCharacterToon.shader");
+            Assert.That(shader, Is.Not.Null);
+            Assert.That(UnityEditor.ShaderUtil.ShaderHasError(shader), Is.False);
+        }
+
         [TestCase("ShinanoClothNTR", "Body_base", "Cloth_sweater")]
         [TestCase("ShinanoServantNTR", "Body_base", "[SS]LS_Apron")]
         [TestCase("RenNTR", "Body", "Bottom")]
         [TestCase("KevinNTR", "BodyBase", "Jacket")]
-        public void LocalNtrCompleteModelsContainHeadBodyHairOutfitAndUrpLitMaterials(
+        public void LocalNtrCompleteModelsContainHeadBodyHairOutfitAndUrpMaterials(
             string modelId, string expectedBodyRenderer, string expectedOutfitRenderer)
         {
             var prefab = Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + modelId);
@@ -93,7 +101,30 @@ namespace Sora.AfterTheRain.Demo.Tests
                 Assert.That(byName.ContainsKey(expectedOutfitRenderer), Is.True, modelId + " missing " + expectedOutfitRenderer);
 
                 if (modelId.StartsWith("Shinano"))
-                    Assert.That(byName.ContainsKey("Hair_base"), Is.True, modelId + " missing Hair_base");
+                {
+                    var face = byName["Body"].sharedMaterials;
+                    Assert.That(face[0].IsKeywordEnabled("_FINISH_FACE"), Is.True);
+                    Assert.That(face[0].GetTexture("_AccentMask").name, Is.EqualTo("Shinano_face_emission_mask"));
+                    Assert.That(face[0].GetTexture("_ShadowMask").name, Is.EqualTo("Shinano_face_Shadow_mask1"));
+                    Assert.That(face[1].GetFloat("_ZWrite"), Is.Zero);
+                    Assert.That(face[1].GetShaderPassEnabled("ShadowCaster"), Is.False);
+                    Assert.That(byName["Hair_base"].sharedMaterial.GetTexture("_TintMask").name, Is.EqualTo("Shinano_hair_mesh_mask1"));
+                    var outfit = byName[expectedOutfitRenderer].sharedMaterial;
+                    Assert.That(outfit.GetFloat("_Cull"), Is.Zero);
+                    Assert.That(outfit.GetTexture("_BumpMap"), Is.Not.Null);
+                    if (modelId == "ShinanoClothNTR")
+                    {
+                        Assert.That(outfit.IsKeywordEnabled("_FINISH_CLOTH"), Is.True);
+                        Assert.That(outfit.GetTexture("_RimMask").name, Is.EqualTo("Shinano_costume_lim_mask"));
+                    }
+                    else
+                    {
+                        Assert.That(outfit.IsKeywordEnabled("_FINISH_COATED"), Is.True);
+                        Assert.That(outfit.GetTexture("_AccentMask").name, Is.EqualTo("LatexServant_Metallic"));
+                        Assert.That(byName["Body_base"].sharedMaterial.GetTexture("_AccentMask").name,
+                            Is.EqualTo("Shinano_LatexServant_Bodytex_Metallic"));
+                    }
+                }
 
                 if (modelId == "ShinanoClothNTR")
                 {
@@ -123,6 +154,7 @@ namespace Sora.AfterTheRain.Demo.Tests
                 }
                 else if (modelId == "KevinNTR")
                 {
+                    Assert.That(byName["BodyBase"].sharedMaterial.IsKeywordEnabled("_ALPHATEST_ON"), Is.True);
                     foreach (var required in new[] { "Hair", "T-Shirt", "Trousers", "Sneaker" })
                         Assert.That(byName.ContainsKey(required), Is.True, "KevinNTR missing " + required);
                     foreach (var forbidden in new[] { "sao", "tama", "doro", "gomu", "milk" })
@@ -145,10 +177,12 @@ namespace Sora.AfterTheRain.Demo.Tests
                         if (bw.weight3 > 0f) { weightedRefs++; Assert.That(bw.boneIndex3 >= 0 && bw.boneIndex3 < bones.Length && bones[bw.boneIndex3] != null, Is.True, renderer.name + " missing weighted bone3 index " + bw.boneIndex3); }
                     }
                     Assert.That(weightedRefs, Is.GreaterThan(0), renderer.name + " has no weighted bone references");
+                    Assert.That(renderer.sharedMaterials.Length, Is.EqualTo(renderer.sharedMesh.subMeshCount), renderer.name);
                     foreach (var mat in renderer.sharedMaterials)
                     {
                         Assert.That(mat, Is.Not.Null, renderer.name + " missing material");
-                        Assert.That(mat.shader.name, Is.EqualTo("Universal Render Pipeline/Lit"), mat.name);
+                        string expected = mat.name == "M_Kevin_Costume_Metal" ? "Universal Render Pipeline/Lit" : "SORA/Character Toon";
+                        Assert.That(mat.shader.name, Is.EqualTo(expected), mat.name + " — run SORA / NTR Master / Prepare local character materials");
                         Assert.That(mat.GetTexture("_BaseMap"), Is.Not.Null, mat.name + " missing _BaseMap");
                     }
                 }
