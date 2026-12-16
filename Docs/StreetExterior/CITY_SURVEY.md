@@ -1,6 +1,6 @@
 # Khảo sát khu phố SORA · 16/12/2026
 
-[Bảng theo dõi 64 hạng mục](CITY_WORK.csv) · [Công cụ xuất bản đồ](../../Tools/StreetExterior/city_survey.py)
+[Kho prompt và nơi nhận file](#kho-prompt-tạo-tài-nguyên) · [Bảng theo dõi 64 hạng mục](CITY_WORK.csv) · [Công cụ xuất bản đồ](../../Tools/StreetExterior/city_survey.py)
 
 Mốc gameplay `ab92e67`, Unity 6000.3.7f1, D3D11, Play Mode sau mưa, V03 + V05 + V06 và mặt nhà cục bộ. Chưa dời nhà, xe, camera gameplay hoặc điểm tương tác. Dữ liệu chi tiết và ảnh Unity chỉ lưu dưới `Artifacts/ThreeJS/<lần đo>/`. Bản dùng bộ nhà công khai có thể khác.
 
@@ -31,6 +31,32 @@ Mở `atlas/index.html` trên máy, không cần máy chủ. Chọn mã, bấm v
 - `gaps.csv` lọc hình chữ nhật rộng ít nhất 6 m, sâu 8 m, lùi 2 m từ mép đường, cách góc 3 m và chừa 0,75 m hai bên lô lân cận. conflicts ghi vùng giao nhau. objects liên kết tới `objects.csv`, gồm xe, rào, biên, điểm tương tác và hộp bao các nhóm hiển thị trực tiếp trong district. Hình chiếu XZ có thể tính cả tán cây, dây trên cao. Không kiểm tra mọi mesh con, độ cao thông thủy, điều hướng hay va chạm khi đi bộ.
 - `views.csv` ghi vị trí, góc và FOV của 64 ảnh dọc đường ở cao độ 1,61 m, 48 ảnh nhìn ngang phố từ 4 m (F-) và 9 ảnh trên cao từ 42 m. `city.json` gom các bảng tại thời điểm xuất. ID D và I theo thứ tự của lần đo, mã vùng sau @ có thể đổi khi dời lô.
 - **Theo dõi lâu dài bằng CITY_WORK.csv.** Bảng này khởi tạo từ work.csv của lần khảo sát đầu, công cụ đo không ghi đè. Mỗi mặt phố hoặc đầu đường một dòng. Dùng id làm khóa, điền status, asset, owner, notes, verified_at. Giữ bản đã điền riêng, đối chiếu bằng id với lần sau. CSV chỉnh tay không tự đồng bộ về JSON, HTML hay Unity. Mỗi lần xuất cần thư mục mới.
+
+## Kho prompt tạo tài nguyên
+
+Dùng [danh mục 60 mã](CITY_ASSETS.csv) và [công cụ tạo kho](../../Tools/StreetExterior/city_assets.py). Mỗi mã chỉ tạo một lần rồi dùng thử ở một hoặc nhiều vị trí trong [CITY_WORK.csv](CITY_WORK.csv). Đây là danh sách đề xuất. Cột `use_vi` phân biệt mẫu mới, biến thể có thể tận dụng và ảnh định hướng. Tên prefab hoặc texture hiện có đối chiếu theo [bộ phố hiện tại](ThreeJS-Alley.md). Vị trí thử là phương án lựa chọn. Không cần đặt mọi món lên tất cả mặt phố liên kết.
+
+Chạy từ gốc dự án khi cần khởi tạo hoặc cập nhật bộ prompt, dùng Python 3.9 trở lên.
+
+```powershell
+python Tools/StreetExterior/city_assets.py
+Start-Process .\LocalReferenceAssets\CityInbox\index.html
+```
+
+1. Mở `LocalReferenceAssets/CityInbox/index.html` bằng Edge hoặc Chrome. Lọc **1 · Mẫu B05**. Chọn **ANH-01** để hình dung bố cục hoặc **NHA-01** để bắt đầu dựng nhà. Bấm vào mã phố để xem ảnh hiện trạng nếu có khảo sát cục bộ `survey03`. Giữ ảnh khảo sát trên máy.
+2. Chọn một prompt tiếng Anh phù hợp và bấm **Sao chép prompt**. Dùng **Ảnh cho 3D** để tạo hình đơn nền sạch. Chuyển ảnh đó kèm prompt **Model 3D** sang công cụ dựng mesh. Công cụ viết code có thể dùng riêng prompt **Three.js → GLB**. Các prompt vật liệu tách ảnh màu và bộ PBR đồng bộ. Ảnh phối cảnh chỉ dùng để duyệt bố cục.
+3. Lưu file vào `Files/<mã>/` theo đường dẫn trên thẻ. Ví dụ `Files/NHA-01/NHA-01.glb` và `Files/NHA-01/NHA-01_Ref.png`. Tên file gợi ý giúp nhận dạng phiên bản. Giữ đủ file phụ của FBX, OBJ hoặc glTF. Với vật liệu, giữ các hậu tố PNG `_BaseColor`, `_NormalGL`, `_Roughness`, `_AO`, `_Height`, `_Metallic`. Dùng thư mục con riêng cho các bản thử. Nên kiểm tra từng bộ PBR cùng phiên bản vì trang chỉ đếm hậu tố trong cùng mã.
+4. Bấm **Chọn thư mục Files**, chọn thư mục đó trên máy rồi **Lưu kết quả CSV** nếu cần bản đối chiếu. Trang chỉ đọc tên và dung lượng trong phiên đang mở. Quét lại khi thay đổi file. Dùng `THEO_DOI.csv` cho tên file được chọn, công cụ, tác giả, bằng chứng sử dụng, trạng thái duyệt và ghi chú. Mỗi lần xuất lại chỉ cập nhật `index.html`, `PROMPTS.md` và `THEO_PHO.csv`. Giữ nguyên thư mục nhận và bảng nhập tay, kể cả khi thêm mã mới vào danh mục. Khi có mã mới, bổ sung dòng tương ứng vào bảng nhập tay.
+
+| Đợt đầu, cùng mặt phố V2-2-E | Kết quả cần xem |
+|---|---|
+| ANH-01 | Phối cảnh B05 ở góc nhìn người đi bộ |
+| NHA-01 | Nhà 7,6 × 6,4 × 7,5 m. Mặt chính hướng tây khi đặt vào B05. |
+| SAN-01, CAY-01 | Tường thấp và thông đen tỉa tầng. Đo lại lối sân và dây điện. |
+| XE-04, DO-01 | Xe đạp và kệ chậu cây trong sân |
+| MAT-01, DEC-01 | Vữa ngà lặp được và vệt nước tách nền |
+
+Thư mục nhận nằm ngoài `Assets` và đã được Git bỏ qua. Có file mới chỉ là bước tiếp nhận. Trước khi tích hợp, kiểm tra nguồn và quyền sử dụng, ghi tài nguyên bên thứ ba vào [sổ tài nguyên](../ASSET_REGISTER.csv), đo kích thước và hướng sau import, xem UV và kênh vật liệu, thử va chạm và lối đi tại vị trí thật. Chuyển roughness thành smoothness khi đóng gói cho URP theo shader đích. Không thay mã `asset` hoặc trạng thái trong CITY_WORK cho đến khi chọn phương án cụ thể.
 
 ## Đo lại từ gốc dự án
 
