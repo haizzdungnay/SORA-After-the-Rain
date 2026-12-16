@@ -176,8 +176,35 @@ namespace Sora.AfterTheRain.Demo.Editor
                     float gap = Vector3.Dot(animator.GetBoneTransform(hand).position - hips.position, focus.transform.right);
                     Require(Mathf.Abs(gap) > .28f, $"Shinano idle {hand} clear of sweater hem ({gap:F3} m)");
                 }
+                // A bend at the shoulder can hide a perfectly straight lower strip.
+                var bones = animator.GetComponentsInChildren<Transform>();
+                foreach (var side in new[] { "L", "R" })
+                {
+                    var sleeve = bones.Single(b => b.name == $"Costume_support2.{side}");
+                    var elbow = animator.GetBoneTransform(side == "L" ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+                    float gap = Vector3.Dot(sleeve.position - elbow.position, focus.transform.right) * (side == "L" ? -1 : 1);
+                    Require(gap > .01f && gap < .044f, $"Shinano {side} sleeve offset from elbow {gap:F3} m");
+                    Vector3 Point(int i) => bones.Single(b => b.name == $"BeltB{i}.{side}").position;
+                    var start = Point(4);
+                    float arc = Vector3.ProjectOnPlane(Point(7) - start, Point(10) - start).magnitude;
+                    Require(arc > .033f && arc < .095f, $"Shinano idle strap {side} midpoint offset {arc:F3} m");
+                }
             }
             Capture(model.Id + "-idle");
+            // Measure local bends below each root. A rigid strand still travels with the actor.
+            string[] probes = model.Id switch
+            {
+                "ShinanoClothNTR" => new[] { "Hair_backA3", "BeltB6.L", "BeltB6.R", "Skirt_BackB3.L",
+                    "Skirt_BackB4.L", "Skirt_BackB4.R", "Costume_support2.R", "Costume_support3.R" },
+                "ShinanoServantNTR" => new[] { "Hair_backA3", "SS_LS_BackRibbon2.L.006", "SS_LS_BackRibbon2.R.006", "SS_LS_Apron1.002" },
+                _ => Array.Empty<string>()
+            };
+            var links = animator.GetComponentsInChildren<Transform>().Where(b => probes.Contains(b.name)).ToArray();
+            var rest = links.Select(b => b.localRotation).ToArray();
+            var bend = new float[links.Length];
+            var hem = links.Where(b => b.name.StartsWith("Skirt_BackB4.", StringComparison.Ordinal)).ToArray();
+            var waist = animator.GetBoneTransform(HumanBodyBones.Hips);
+            var travel = new Bounds[hem.Length];
             foreach (var gait in new[] { ("walk", 1.25f), ("jog", 3.05f), ("sprint", 5f) })
             {
                 direction = Vector3.forward; speed = gait.Item2;
@@ -192,10 +219,23 @@ namespace Sora.AfterTheRain.Demo.Editor
                         float z = focus.transform.InverseTransformPoint(foot.position).z;
                         min = Mathf.Min(min, z);
                         max = Mathf.Max(max, z);
+                        for (int j = 0; j < links.Length; j++)
+                            bend[j] = Mathf.Max(bend[j], Quaternion.Angle(rest[j], links[j].localRotation));
+                        // Subtract the animated hips so a rigid garment cannot pass by following the stride.
+                        for (int j = 0; j < hem.Length; j++)
+                        {
+                            var p = Quaternion.Inverse(waist.rotation) * (hem[j].position - waist.position);
+                            if (i == 0) travel[j] = new Bounds(p, Vector3.zero);
+                            else travel[j].Encapsulate(p);
+                        }
                     }
                     Require(max - min > .08f, $"{model.Id} {gait.Item1} foot travel {max - min:F3} m");
                     var clip = animator.GetCurrentAnimatorClipInfo(0).OrderByDescending(c => c.weight).First().clip;
                     bool walk = gait.Item1 == "walk";
+                    if (walk)
+                        for (int j = 0; j < hem.Length; j++)
+                            Require(travel[j].size.x > .02f && travel[j].size.x < .09f,
+                                $"{model.Id} {hem[j].name} lateral hem travel at walk {travel[j].size.x:F3} m");
                     string expected = model.TwinIndex == 0 ? (walk ? "Walking" : "Running") : (walk ? "KA_Walk04" : "KA_Run01");
                     Require(clip.name == expected, $"{model.Id} {gait.Item1} plays {clip.name}");
                 }
@@ -204,6 +244,12 @@ namespace Sora.AfterTheRain.Demo.Editor
                     model.Id + " " + gait.Item1 + " actual speed " + animator.GetFloat("Speed") + " dt " + Time.deltaTime);
                 Require(motion.FootstepCount > before, model.Id + " " + gait.Item1 + " foot contact events");
                 Capture(model.Id + "-" + gait.Item1);
+            }
+            if (NtrOnly && probes.Length > 0)
+            {
+                Require(probes.All(name => links.Any(b => b.name == name)), model.Id + " accessory bones present");
+                for (int j = 0; j < links.Length; j++)
+                    Require(bend[j] > 1 && bend[j] < 45, $"{model.Id} {links[j].name} local bend {bend[j]:F2} degrees");
             }
             direction = Vector3.zero; speed = 0;
             yield return .4f;
@@ -250,6 +296,26 @@ namespace Sora.AfterTheRain.Demo.Editor
             direction = Vector3.zero; speed = 0;
             Place(focus, Stage);
             yield return .25f;
+            if (model.Id == "ShinanoClothNTR")
+            {
+                var tip = animator.GetComponentsInChildren<Transform>().Single(b => b.name == "BeltB10.R");
+                // Isolate wall response from the landing transition and the idle arm swing.
+                float animationSpeed = animator.speed;
+                animator.speed = 0;
+                yield return 1f;
+                float free = tip.position.x;
+                var wall = Box("Side wall", new Vector3(free + .045f, Stage.y + .8f, Stage.z), new Vector3(.1f, 1.6f, 1));
+                Physics.IgnoreCollision(focus.GetComponent<CharacterController>(), wall.GetComponent<Collider>());
+                Physics.SyncTransforms();
+                yield return null;
+                float pushed = free - tip.position.x;
+                wall.SetActive(false);
+                Require(pushed > .005f && pushed < .09f, $"Shinano ribbon deflects at side wall {pushed:F3} m");
+                yield return null;
+                float residual = Mathf.Abs(tip.position.x - free);
+                animator.speed = animationSpeed;
+                Require(residual < pushed * .5f, $"Shinano ribbon releases after wall contact {residual:F3} m");
+            }
             yield return UmbrellaMotion(model.Id, animator, motion);
         }
 
