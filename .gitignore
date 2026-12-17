@@ -46,6 +46,8 @@ __pycache__/
 
 # Original third-party street reference models and Blender audit outputs (local only)
 /LocalReferenceAssets/
+/Assets/SORA/Environment/LocalImported/City/
+/Assets/SORA/Environment/LocalImported/City.meta
 
 # Local/private AFX-derived models and staging scenes (do not distribute through public Git)
 /Assets/SORA/Environment/StreetExterior/PrivateGenerated/

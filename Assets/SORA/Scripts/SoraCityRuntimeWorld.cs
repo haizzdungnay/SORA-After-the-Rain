@@ -158,6 +158,8 @@ namespace Sora.AfterTheRain.Demo
                                                         importedRenderers + "). Check glTFast import.");
 
                 bool districtApplied = SoraNtrRuntimeDistrict.TryApply(world, city, out int placed);
+                if (districtApplied && SoraCityFrontages.Available)
+                    SoraCityFrontages.Mount(city);
 
                 // Both existing character controllers remain owned by SoraDemoCore;
                 // the guard is a defensive fallback, not a replacement state system.

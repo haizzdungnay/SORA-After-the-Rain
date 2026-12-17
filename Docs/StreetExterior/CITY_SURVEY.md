@@ -82,4 +82,18 @@ if ($p.ExitCode -ne 0) { throw "Xem $dir.log" }
 python Tools/StreetExterior/city_survey.py $dir
 ```
 
-Công cụ dùng lưới V04 và hệ thống 75 lô hiện có. Khi thay lưới, số lô, tên collider hoặc cách bố trí, cập nhật quy tắc nhận diện cùng kiểm tra tương ứng. Đo lại sau mỗi đợt, so ảnh và đối chiếu chênh lệch bằng mã mặt phố. Giữ các lần đo cũ để so sánh.
+Công cụ dùng lưới V04, 75 lô gốc và sàn MART. Với mỗi hộp va chạm `House` thực sự có trong lần đo, công cụ đối chiếu tâm và kích thước XZ với `CityFrontages.json` để lấy mã nhà và hướng mặt tiền. Xuất bản đồ trước khi chỉnh bố trí. Nhà mới tô màu đỏ mận, để trống kích thước mesh chưa đo. Diện tích chỉ tính hộp thân nhà, không gồm mái, cổng hay sân. Dải ngoài vẫn đánh dấu RIM kể cả khi đã có hậu cảnh sau rào. Giữ các lần đo cũ để so sánh.
+
+## Ngoại cảnh cục bộ ngày 17/12
+
+Trong Unity, chọn **SORA / Alley / Prepare local city surfaces** trước lần Play đầu. Mục này tạo bản sao 10 bộ PBR, 4 decal và 2 hình in. Tệp đã có được giữ nguyên. Thư mục `Assets/SORA/Environment/LocalImported/City/` nằm ngoài Git. Unity có thể đóng gói tài nguyên trong Resources vào bản build, vì vậy chỉ dùng bản có gói riêng để đánh giá tại máy. MAT-01, MAT-10, DEC-01 và hai hình in được dùng trực tiếp. Các bản khác để đối chiếu trước khi thay bề mặt nhúng.
+
+[CityFrontages.json](../../Assets/SORA/Resources/Alley/CityFrontages.json) ghi vị trí thế giới Unity theo mét, góc Y theo độ và hộp va chạm riêng. Mỗi lần chơi, glTFast đọc `LocalReferenceAssets/CityInbox/Files/<ID>/<ID>.glb` từ gốc dự án hoặc cạnh tệp thực thi. Mỗi mã tạo một mẫu dùng lại trong bộ nhớ. Chỉ dùng GLB tĩnh tự chứa từ nguồn tin cậy. Khi thay GLB, giữ gốc và hướng, kiểm lại kích thước, vật liệu, hộp va chạm và mái che trước khi duyệt. Thiếu model thì bỏ qua cụm liên quan. Thiếu vật liệu cục bộ thì dùng bề mặt nhúng.
+
+Mười nhà mới bổ sung vào các ô thưa. Quán góc B02 dùng V3-2-E, chừa đường từ H2. Dải nam V2-2-E dành 1,5 m đi xuyên sân. B09 đổi thứ tự nhà. Ba mẫu xe dùng chỗ đỗ cũ. Bốn hướng hậu cảnh nằm sau các dải đỗ. Khi đủ gói, bản đồ đếm 86 công trình kể cả MART. Giữ bản đồ `survey03` với 76 công trình để đối chiếu.
+
+Chạy như lệnh khảo sát với tên mới. Thay `-citySurvey` bằng `-cityFull -alleyProfile -alleyFilm` để so 35 cặp ảnh Play Mode 1080p, thử lối vào từ H2, sân B05, mái hiên và cửa MART, đo hai tuyến rồi ghi 360 khung JPEG ở 30 khung/giây. Vị trí và hướng của các mẫu được ghi vào `frontages.tsv`. Ảnh `night-test` dùng ánh sáng thử trong Editor. Game chưa có đồng hồ ngày đêm. Ảnh tắt lớp GLB vẫn giữ nhịp nhà B09, nhà cuối đường và chỉnh sửa tán cây. Đối chiếu 121 góc `-citySurvey` với `survey03` để xem cả ba thay đổi này. Dùng `-cityB05` thay `-cityFull` để chỉ bật tắt riêng V2-2-E. Dùng `-alleyPortable` độc lập để tắt gói ngoại cảnh riêng. Không chạy công cụ tạo atlas trên thư mục ảnh đối chiếu.
+
+Để kiểm tra Windows riêng, dùng `-batchmode -quit -executeMethod Sora.AfterTheRain.Demo.Editor.SoraDevAutomation.BuildCityReview` cùng `-projectPath` và `-logFile`. Lệnh giữ scene hiện tại, xuất vào thư mục có dấu thời gian dưới `Builds/`. Chỉ sao chép 40 GLB đã kiểm tra vào `LocalReferenceAssets/CityInbox/Files/<ID>/<ID>.glb` cạnh EXE để chạy cục bộ. Mở EXE bình thường để chơi.
+
+Khi đo, đặt thư mục làm việc là thư mục EXE và chạy với `-batchmode -force-gfx-mt -force-d3d11 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -cityProfile -logFile <đường-dẫn-mới>`. Kiểm tra log có `kGfxThreadingModeThreaded`. Nếu thiếu `-force-gfx-mt`, chế độ batch có thể dùng một luồng. Bản kiểm tra dùng camera vẽ vào RenderTexture 1080p, bỏ qua 75 khung đầu rồi chụp ảnh trước khi đo mỗi tuyến trong 14 giây. Bộ đo tạm ngưng đầu vào và điều khiển tự động của nhân vật. Số đo không bao gồm bước hiển thị cửa sổ. So cả FPS trung bình và thời gian khung hình P95 với mốc 41,67 ms cho 24 FPS.

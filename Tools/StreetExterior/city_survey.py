@@ -60,12 +60,14 @@ for i, x in enumerate(xs, 1):
     for j, z in enumerate(zs, 1):
         nodes.append(dict(id=f"V{i}-H{j}", **rect(x, z, 9, 9)))
 
-boxes = {}
+boxes, houses = {}, []
 for name, center, size in rows("colliders"):
     box = bounds(center, size)
     group, _, key = name.partition(" - ")
     if name == "Store tiled floor":
         boxes["NE-01"] = box
+    elif name == "House":
+        houses.append(box)
     elif re.fullmatch("[NS][EW]-0[1-4]", name) or group == "BUILDING":
         boxes[key or name] = box
     elif group in ("VEHICLE", "ROAD_BLOCK", "HARD_BOUNDARY") or name == "Car":
@@ -83,6 +85,19 @@ for i, (name, pos) in enumerate(rows("interactions"), 1):
     x, _, z = vec(pos)
     objects.append(dict(id=f"I{i:02}", kind=name, **rect(x, z, 0, 0)))
 assert set(models) == set(boxes) and len(boxes) == 76
+if houses:
+    # Match only mounted solids. Missing GLBs must not fill empty plots in the atlas.
+    sites = json.loads(Path("Assets/SORA/Resources/Alley/CityFrontages.json").read_text(encoding="utf8"))["sites"]
+    for box in houses:
+        site, = [s for s in sites for b in s["boxes"] if b["name"] == "House" and
+                 rect(b["x"], b["z"], b["width"], b["depth"]) == box]
+        house, = [m for m in site["models"] if m["id"].startswith("NHA-")]
+        key = house["id"]
+        assert key not in boxes
+        boxes[key] = box
+        # These captures record the house collider only. Leave unmeasured mesh bounds blank.
+        face = {0: "N", 90: "E", 180: "S", 270: "W"}[house["yaw"] % 360]
+        models[key] = key, face, dict.fromkeys(("x", "z", "dx", "dz")), None
 for key, box in sorted(boxes.items()):
     model, face, mesh, h = models[key]
     block, = [b["id"] for b in blocks if overlaps(box, b)]
@@ -207,4 +222,5 @@ for name, items in data.items():
 payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 (out / "city.json").write_text(payload, encoding="utf8")
 template = Path(__file__).with_suffix(".html").read_text(encoding="utf8")
+template = template.replace("__LOTS__", str(len(lots)))
 (out / "index.html").write_text(template.replace("__CITY__", payload.replace("<", r"\u003c")), encoding="utf8")

@@ -273,6 +273,12 @@ namespace Sora.AfterTheRain.Demo
                 name.IndexOf("sidewalk", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        public void RefreshGround()
+        {
+            anchor = new Vector3(float.MaxValue, 0, 0);
+            cursor = Side * Side;
+        }
+
         private void LateUpdate()
         {
             if (core == null || core.ActiveCharacter == null) return;
@@ -355,11 +361,13 @@ namespace Sora.AfterTheRain.Demo
             vertices.Add(b.point + Vector3.up * .004f);
             vertices.Add(c.point + Vector3.up * .004f);
             vertices.Add(d.point + Vector3.up * .004f);
+            bool courtyard = !paved && hit.collider.name == "BLOCK_LAND/Courtyard";
             for (int i = 0; i < 4; i++)
             {
                 normals.Add(Vector3.up);
                 // The secondary UV marks the apron and its distance out from the canopy.
-                exposure.Add(paved ? new Vector2(canopyEdge - vertices[start + i].z, 1) : Vector2.zero);
+                exposure.Add(paved ? new Vector2(canopyEdge - vertices[start + i].z, 1) :
+                    courtyard ? new Vector2(.37f, .65f) : Vector2.zero);
             }
             triangles.Add(start); triangles.Add(start + 1); triangles.Add(start + 2);
             triangles.Add(start); triangles.Add(start + 2); triangles.Add(start + 3);

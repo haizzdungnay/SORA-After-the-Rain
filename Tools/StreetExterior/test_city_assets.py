@@ -1,5 +1,6 @@
 """Run python Tools/StreetExterior/test_city_assets.py from the project root."""
 import csv
+import json
 import tempfile
 from pathlib import Path
 
@@ -12,6 +13,36 @@ def read(path):
 
 
 if __name__ == "__main__":
+    layout = city.ROOT / "Assets/SORA/Resources/Alley/CityFrontages.json"
+    sites = json.loads(layout.read_text(encoding="utf-8"))["sites"]
+    specs = read(city.DOCS / "CITY_ASSETS.csv")
+    work = read(city.DOCS / "CITY_WORK.csv")
+    assert len({site["id"] for site in sites}) == len(sites)
+    ids = [model["id"] for site in sites for model in site["models"]]
+    assert set(ids) == {code for code, row in specs.items() if row["kind"] == "model"}
+    assert all(ids.count(code) == 1 for code in specs if code.startswith("NHA-"))
+    corner = next(site for site in sites if site["id"] == "V3-2-E")
+    assert any(m["id"] == "NHA-10" and m["yaw"] == -90 for m in corner["models"])
+    for site in sites:
+        assert site["id"] in work or site["id"].endswith(("-horizon", "-yard"))
+        for model in site["models"]:
+            if model["id"].startswith("NEN-"):
+                assert site["id"].endswith("-horizon")
+                assert abs(model["x"] + 5.5) > 85.5 or abs(model["z"] - 10.5) > 85.5
+        houses = [m for m in site["models"] if m["id"].startswith("NHA-")]
+        assert len(houses) == sum(b["name"] == "House" for b in site["boxes"]) <= 1
+        if houses:
+            assert houses[0]["yaw"] % 360 == {"E": 270, "W": 90, "N": 180, "S": 0}[site["id"][-1]]
+        for box in site["boxes"]:
+            assert min(box["width"], box["height"], box["depth"]) > 0
+            assert abs(box["x"]) - box["width"]/2 > 7.2 or abs(box["z"] + 6.5) - box["depth"]/2 > 1.5
+    sample = next(site for site in sites if site["id"] == "V2-2-E")
+    assert {"NHA-01", "SAN-01", "CAY-01", "XE-04", "DO-01"} <= {m["id"] for m in sample["models"]}
+    for box in sample["boxes"]:
+        assert abs(box["x"] + 17.5) + box["width"] / 2 <= 4.000001
+        assert box["z"] - box["depth"] / 2 >= 5.3  # 1.5 m route on the south side
+        assert box["z"] + box["depth"] / 2 <= 16.8
+
     with tempfile.TemporaryDirectory() as tmp:
         city.OUT = Path(tmp)
         city.build()
@@ -46,4 +77,4 @@ if __name__ == "__main__":
         city.build("P13")
         assert read(ledger)["MAT-01"]["tinh_trang_tep"] == "1/6 kênh"
         assert read(ledger)["NHA-01"] == after["NHA-01"]
-        print("PASS grouped prompts and scoped file receipts")
+        print("PASS city layout, grouped prompts and scoped file receipts")

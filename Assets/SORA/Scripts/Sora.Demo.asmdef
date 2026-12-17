@@ -2,6 +2,7 @@
   "name": "Sora.Demo",
   "rootNamespace": "Sora.AfterTheRain.Demo",
   "references": [
+    "glTFast",
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.RenderPipelines.Universal.Runtime"
   ]

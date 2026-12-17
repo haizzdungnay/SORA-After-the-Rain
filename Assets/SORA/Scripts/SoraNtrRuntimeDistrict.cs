@@ -220,7 +220,9 @@ namespace Sora.AfterTheRain.Demo
                     }
                     else
                     {
-                        kitName = HouseKitPool[streetIndex % HouseKitPool.Length];
+                        int phase = id.StartsWith("B09-", StringComparison.Ordinal) && SoraCityFrontages.Available
+                            ? (id.Contains("-W-") ? 5 : 3) : 0;
+                        kitName = HouseKitPool[(streetIndex + phase) % HouseKitPool.Length];
                         if (id.Contains("-S-"))
                         {
                             faceDir = Vector3.back;

@@ -23,7 +23,7 @@ footer{margin:12px 0}#links button{margin:2px 4px 2px 0}#coord{margin-left:auto;
 @media(max-width:900px){main{grid-template-columns:1fr}body{padding:10px}article,aside{padding:10px}}
 </style>
 <header><div><small>SORA　 /　 AFTER THE RAIN　　 •　　 UNITY PLAY MODE</small>
-<h1>Bản đồ khảo sát khu phố</h1>9 ô phố　·　8 tuyến　·　16 giao lộ　·　76 công trình　·　121 góc chụp</div>
+<h1>Bản đồ khảo sát khu phố</h1>9 ô phố　·　8 tuyến　·　16 giao lộ　·　__LOTS__ công trình　·　121 góc chụp</div>
 <div class="row"><a href="city.json">JSON</a>　<a href="lots.csv">Công trình</a>　<a href="sides.csv">Mặt phố</a>　<a href="gaps.csv">Vùng khảo sát</a>　<a href="work.csv">Tiến độ CSV</a></div></header>
 <main><article>
 <nav><label><input type="checkbox" id="zones" checked> Vùng khảo sát</label>
@@ -43,7 +43,7 @@ footer{margin:12px 0}#links button{margin:2px 4px 2px 0}#coord{margin-left:auto;
 <footer>Khảo sát hình học sơ bộ. Hình chữ nhật nét đứt chưa được duyệt xây dựng. Kiểm tra cây, dây điện, xe, lối đi, tầm nhìn và va chạm tại chỗ. Ảnh chụp phối cảnh, sơ đồ theo hộp va chạm. Giữ nguyên lối vào SORA MART.</footer>
 <script>
 const city=__CITY__, q=s=>document.querySelector(s), svg=q('svg')
-const colors={P1:'#d54835',P2:'#e89c24',P3:'#418c80',RIM:'#8851af',lot:'#37536c',mart:'#087b5c'}
+const colors={P1:'#d54835',P2:'#e89c24',P3:'#418c80',RIM:'#8851af',lot:'#37536c',mart:'#087b5c',house:'#a54161'}
 const groups={blocks:'Ô phố',sides:'Mặt phố',gaps:'Vùng khảo sát',lots:'Công trình',streets:'Đoạn đường',nodes:'Giao lộ'}
 const items=new Map(), pick=q('#pick')
 for(const [key,name] of Object.entries(groups)){
@@ -56,7 +56,8 @@ for(const [key,name] of Object.entries(groups)){
  }
  pick.append(group)
 }
-for(const [color,text] of Object.entries({P1:'Không có mặt chính',P2:'Dưới 15 m',P3:'Từ 15 m',RIM:'Rìa map',lot:'Lô nhà',mart:'SORA MART'})){
+for(const [color,text] of Object.entries({P1:'Không có mặt chính',P2:'Dưới 15 m',P3:'Từ 15 m',RIM:'Rìa map',lot:'Lô nhà',mart:'SORA MART',house:'Nhà mới'})){
+ if(color=='house'&&!city.lots.some(l=>l.id.startsWith('NHA-')))continue
  const el=document.createElement('span')
  el.innerHTML='<i class="key" style="background:'+colors[color]+'"></i>'+text
  q('#legend').append(el)
@@ -96,7 +97,7 @@ function draw(){
   box(line,colors[t.priority])
  }
  for(const t of city.lots){
-  box(t,t.id=='NE-01'?colors.mart:colors.lot,{rx:.48})
+  box(t,t.id=='NE-01'?colors.mart:t.id.startsWith('NHA-')?colors.house:colors.lot,{rx:.48})
   const edge={...t}
   if('NS'.includes(t.face)){edge.z+=(t.face=='N'?1:-1)*(t.dz/2-.72);edge.dz=.43;edge.dx*=.55}
   else {edge.x+=(t.face=='E'?1:-1)*(t.dx/2-.72);edge.dx=.43;edge.dz*=.55}

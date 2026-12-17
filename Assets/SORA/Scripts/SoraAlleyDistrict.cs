@@ -72,6 +72,7 @@ namespace Sora.AfterTheRain.Demo
         public void House(Transform root, string label, Vector3 center, Vector3 face, float width, float depth)
         {
             int i = lots++ % widths.Length;
+            if (label.StartsWith("Lot_B09-") && SoraCityFrontages.Available) i = (i + 2) % widths.Length;
             var house = Place(root, "House" + (char)('A' + i), center, face);
             house.name += "_" + label;
             house.localScale = new Vector3(width / widths[i], 1, depth / 10);
@@ -200,6 +201,7 @@ namespace Sora.AfterTheRain.Demo
                 else if (r.name.StartsWith("V05/KENNEY_CAR/"))
                     r.transform.position += Vector3.up * (Surface(r.bounds.center) - .02f);
             }
+            bool frontages = SoraCityFrontages.Available;
             foreach (var box in city.GetComponentsInChildren<BoxCollider>())
             {
                 Vector3 p = box.bounds.center;
@@ -218,7 +220,16 @@ namespace Sora.AfterTheRain.Demo
                 p.y = 0;
                 Place(root, "Fence", p, face).localScale = new Vector3(1.1f,.91f,1);
                 Place(root, "Gate", p + side * 2.13f, face);
-                Place(root, p.x + p.z > 0 ? "HouseB" : "HouseD", p - face * 7.8f, face, 1.12f);
+                char endHouse = p.x + p.z > 0 ? 'B' : 'D';
+                if (frontages)
+                {
+                    // RoadCenters uses author coordinates, mirrored along X in Unity.
+                    string row = face.x > 0 ? "CADB" : face.x < 0 ? "BDCA" : face.z > 0 ? "CBAD" : "DBCA";
+                    float road = face.x != 0 ? p.z - city.position.z : city.position.x - p.x;
+                    int index = System.Array.IndexOf(SoraCityStreetProps.RoadCenters, Mathf.Round(road));
+                    if (index >= 0 && index < row.Length) endHouse = row[index];
+                }
+                Place(root, "House" + endHouse, p - face * 7.8f, face, 1.12f);
                 Place(root, "Pine", p - side * 6 - face * 2, face, 1.33f);
                 Place(root, "Broadleaf", p + side * 5 - face * 2, face, 1.21f);
             }
