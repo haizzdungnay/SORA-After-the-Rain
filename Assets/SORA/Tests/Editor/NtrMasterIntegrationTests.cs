@@ -194,7 +194,7 @@ namespace Sora.AfterTheRain.Demo.Tests
         }
 
         [Test]
-        public void LocalNtrGameplayControllerHasNoBrokenClipsAndSyncsToSoraCharacters()
+        public void LocalNtrGameplayControllersHaveNoBrokenClips()
         {
             var femaleController = SoraCharacterModels.LoadLocalNtrController(1) as UnityEditor.Animations.AnimatorController;
             var maleController = SoraCharacterModels.LoadLocalNtrController(0) as UnityEditor.Animations.AnimatorController;
@@ -214,8 +214,18 @@ namespace Sora.AfterTheRain.Demo.Tests
                 Has.Some.EndsWith("mixamo.com_1.anim"));
             Assert.That(maleClips, Does.Contain("left turn 90"));
 
-            AssertSyncsController("Zhongli", 0, "SoraNtrMaleGameplay");
-            AssertSyncsController("Chisa", 1, "SoraNtrGameplay");
+            foreach (var clip in femaleController.animationClips.Concat(maleController.animationClips))
+            {
+                string path = UnityEditor.AssetDatabase.GetAssetPath(clip);
+                if (clip.name == "UmbrellaGrip")
+                {
+                    Assert.That(path, Is.EqualTo(UnityEditor.AssetDatabase.GetAssetPath(femaleController))
+                        .Or.EqualTo(UnityEditor.AssetDatabase.GetAssetPath(maleController)));
+                    continue;
+                }
+                Assert.That(path, Does.StartWith("Assets/SORA/Characters/LocalImported/NTRMaster/Animations/Neutral/")
+                    .Or.EqualTo("Assets/SORA/Characters/SweaterGirl/sweater_girl.fbx"), clip.name);
+            }
         }
 
         [TestCase("ShinanoClothNTR", 1)]
@@ -277,31 +287,27 @@ namespace Sora.AfterTheRain.Demo.Tests
             }
         }
 
-        private static void AssertSyncsController(string modelId, int twinIndex, string expectedControllerName)
+        [Test]
+        public void OnlyNtrCharactersCanBeSelectedOrLoadedAtRuntime()
         {
-            var prefab = Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + modelId);
-            if (prefab == null) Assert.Ignore("Local prefab not installed: " + modelId);
-
-            var root = new GameObject("NTR sync test " + modelId);
-            try
+            string[] ids = { "RenNTR", "KevinNTR", "ShinanoClothNTR", "ShinanoServantNTR" };
+            Assert.That(SoraCharacterModels.All.Select(m => m.Id), Is.EqualTo(ids));
+            foreach (string id in new[] { "MaleRover", "Zhongli", "Chisa", "Citlali", "Lynae", "Denia" })
             {
-                root.AddComponent<CharacterController>();
-                var character = root.AddComponent<SoraDemoCharacter>();
-                character.InitializeAppearance(twinIndex);
-                Assert.That(character.TrySetModel(modelId), Is.True);
-                Assert.That(character.UsesNtrAnimation, Is.False);
-
-                Assert.That(character.SetUseLocalNtrAnimations(true), Is.True);
-                Assert.That(character.UsesNtrAnimation, Is.True);
-                Assert.That(root.GetComponentInChildren<Animator>().runtimeAnimatorController.name, Is.EqualTo(expectedControllerName));
-
-                character.SetUseLocalNtrAnimations(false);
-                Assert.That(character.UsesNtrAnimation, Is.False);
-                Assert.That(root.GetComponentInChildren<Animator>().runtimeAnimatorController.name, Is.EqualTo("PlayableLocomotion"));
+                Assert.That(SoraCharacterModels.Find(id), Is.Null);
+                Assert.That(Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + id), Is.Null);
             }
-            finally
+            Assert.That(Resources.Load<GameObject>("TeiAkiko"), Is.Null);
+            var installed = Resources.LoadAll<GameObject>(SoraCharacterModels.ResourceFolder);
+            Assert.That(installed.Select(p => p.name), Is.SubsetOf(ids));
+            foreach (var prefab in installed)
             {
-                Object.DestroyImmediate(root);
+                var model = SoraCharacterModels.Find(prefab.name);
+                var animator = prefab.GetComponentInChildren<Animator>();
+                Assert.That(animator.runtimeAnimatorController, Is.Not.Null);
+                Assert.That(animator.runtimeAnimatorController, Is.SameAs(SoraCharacterModels.LoadLocalNtrController(model.TwinIndex)));
+                Assert.That(UnityEditor.AssetDatabase.GetAssetPath(prefab),
+                    Does.StartWith("Assets/SORA/Characters/LocalImported/NTRMaster/"));
             }
         }
     }

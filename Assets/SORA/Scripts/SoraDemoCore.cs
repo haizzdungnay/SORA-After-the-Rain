@@ -56,7 +56,6 @@ namespace Sora.AfterTheRain.Demo
         public bool ShiftSummary { get; private set; }
         public bool HasPendingSale { get; private set; }
         public bool IsChoosingModels { get; private set; }
-        public bool UseLocalNtrAnimations { get; private set; }
         public string Notice { get; private set; } = "Chao mung den SORA: After the Rain - prototype 0.1";
         private float noticeUntil;
         private SoraThirdPersonCamera followCam;
@@ -67,7 +66,8 @@ namespace Sora.AfterTheRain.Demo
         private Vector2 modelMenuScroll;
 
         public SoraDemoCharacter ActiveCharacter { get { return Characters.Count == 2 ? Characters[State.activeIndex] : null; } }
-        public string SavePath { get { return Path.Combine(Application.persistentDataPath, "sora_demo_v01.json"); } }
+        public string SavePath => Path.Combine(Application.isEditor && Application.isBatchMode
+            ? Application.temporaryCachePath : Application.persistentDataPath, "sora_demo_v01.json");
 
         private void Awake()
         {
@@ -84,15 +84,13 @@ namespace Sora.AfterTheRain.Demo
                 return;
             }
             State.activeIndex = 0;
-            for (int twin = 0; twin < 2; twin++)
+            State.toshiharuModel = EquipModel(0, null);
+            State.akikoModel = EquipModel(1, null);
+            if (State.toshiharuModel == null || State.akikoModel == null)
             {
-                foreach (var model in SoraCharacterModels.LocalOnly)
-                    if (model.TwinIndex == twin && SelectCharacterModel(twin, model.Id)) break;
-                if (Characters[twin].ModelId == null)
-                    SelectCharacterModel(twin, twin == 0 ? "Zhongli" : "Chisa");
+                Debug.LogWarning("SORA: missing NTR Master character or gameplay controller.");
+                return;
             }
-            if (Application.isPlaying && SoraCharacterModels.HasLocalControllers)
-                SetLocalNtrAnimations(true);
             Debug.Log($"SORA characters: {State.toshiharuModel}, {State.akikoModel}. NTR animation: {Characters[0].UsesNtrAnimation}, {Characters[1].UsesNtrAnimation}.");
             ConfigureActive();
             followCam = FindFirstObjectByType<SoraThirdPersonCamera>();
@@ -123,10 +121,10 @@ namespace Sora.AfterTheRain.Demo
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) SetModelSelectionOpen(false);
                 int key = 0;
                 for (int twin = 0; twin < 2; twin++)
-                    foreach (var model in SoraCharacterModels.ForSelection())
+                    foreach (var model in SoraCharacterModels.All)
                     {
                         if (model.TwinIndex != twin) continue;
-                        if (++key <= 10 && Input.GetKeyDown(KeyCode.Alpha0 + key % 10)) SelectCharacterModel(twin, model.Id);
+                        if (Input.GetKeyDown(KeyCode.Alpha0 + ++key)) SelectCharacterModel(twin, model.Id);
                     }
                 return;
             }
@@ -189,19 +187,13 @@ namespace Sora.AfterTheRain.Demo
             return true;
         }
 
-        public bool SetLocalNtrAnimations(bool enabled)
+        private string EquipModel(int twin, string preferred)
         {
-            if (enabled && !SoraCharacterModels.HasLocalControllers)
-            {
-                UseLocalNtrAnimations = false;
-                return false;
-            }
-            UseLocalNtrAnimations = enabled;
-            bool applied = false;
-            foreach (var character in Characters)
-                if (character != null)
-                    applied |= character.SetUseLocalNtrAnimations(enabled);
-            return !enabled || applied;
+            var character = Characters[twin];
+            if (preferred != null && character.TrySetModel(preferred)) return preferred;
+            foreach (var model in SoraCharacterModels.All)
+                if (model.TwinIndex == twin && model.Id != preferred && character.TrySetModel(model.Id)) return model.Id;
+            return character.ModelId;
         }
 
         public void SetModelSelectionOpen(bool open)
@@ -374,23 +366,21 @@ namespace Sora.AfterTheRain.Demo
             if (loaded == null || loaded.schema != 1 || Characters.Count != 2 ||
                 loaded.characterPositions == null || loaded.characterPositions.Length != 6 ||
                 loaded.familiarity == null || loaded.familiarity.Length != 6 || loaded.trust == null || loaded.trust.Length != 6 ||
-                (!string.IsNullOrEmpty(loaded.toshiharuModel) && !SoraCharacterModels.IsAllowed(0, loaded.toshiharuModel)) ||
-                (!string.IsNullOrEmpty(loaded.akikoModel) && !SoraCharacterModels.IsAllowed(1, loaded.akikoModel))) return false;
+                !SoraCharacterModels.ValidSavedModel(0, loaded.toshiharuModel) ||
+                !SoraCharacterModels.ValidSavedModel(1, loaded.akikoModel)) return false;
             foreach (float coordinate in loaded.characterPositions) if (float.IsNaN(coordinate) || float.IsInfinity(coordinate)) return false;
             // JsonUtility creates inline objects for absent fields; presence needs an explicit flag.
             if (loaded.hasWeatherSnapshot && (loaded.weather == null || !loaded.weather.IsValid())) return false;
             State = loaded;
             if (loaded.hasWeatherSnapshot) FindFirstObjectByType<SoraWeather>()?.Restore(loaded.weather);
             State.activeIndex = Mathf.Clamp(State.activeIndex, 0, 1);
-            bool missingModel = false;
+            string male = EquipModel(0, State.toshiharuModel);
+            string female = EquipModel(1, State.akikoModel);
+            bool changed = male != State.toshiharuModel || female != State.akikoModel;
+            State.toshiharuModel = male;
+            State.akikoModel = female;
             for (int i = 0; i < 2; i++)
             {
-                string id = i == 0 ? State.toshiharuModel : State.akikoModel;
-                if (string.IsNullOrEmpty(id) || !Characters[i].TrySetModel(id))
-                {
-                    Characters[i].RestoreDefaultAppearance();
-                    missingModel |= !string.IsNullOrEmpty(id);
-                }
                 CharacterController cc = Characters[i].GetComponent<CharacterController>();
                 bool wasEnabled = cc != null && cc.enabled;
                 if (cc != null) cc.enabled = false;
@@ -402,7 +392,7 @@ namespace Sora.AfterTheRain.Demo
             IsDialogue = false; ShiftSummary = false; HasPendingSale = false; IsChoosingModels = false;
             ConfigureActive();
             if (followCam != null) followCam.SetTarget(ActiveCharacter.transform);
-            ShowNotice(missingModel ? "Da load; thieu model local, dang dung ngoai hinh prototype." : "Da load progress va ngoai hinh tu JSON.");
+            ShowNotice(changed ? "Đã tải tiến độ và chuyển ngoại hình cũ sang NTR Master." : "Da load progress va ngoai hinh tu JSON.");
             return true;
         }
 
@@ -421,7 +411,12 @@ namespace Sora.AfterTheRain.Demo
 
         private void OnGUI()
         {
-            if (!initialized || ActiveCharacter == null) return;
+            if (!initialized || ActiveCharacter == null)
+            {
+                if (Characters.Count == 2)
+                    GUI.Box(new Rect(12, 12, Screen.width - 24, 48), "Thiếu nhân vật hoặc bộ chuyển động NTR Master. Kiểm tra gói nhân vật cục bộ.");
+                return;
+            }
             InitializeStyles();
             if (IsChoosingModels) { DrawModelSelection(); return; }
             GUI.Box(new Rect(12, 12, 440, 177), GUIContent.none);
@@ -456,26 +451,26 @@ namespace Sora.AfterTheRain.Demo
 
         private void DrawModelSelection()
         {
-            float width = Mathf.Min(680, Screen.width - 24), height = Mathf.Min(580, Screen.height - 24);
+            float width = Mathf.Min(680, Screen.width - 24), height = Mathf.Min(310, Screen.height - 24);
             GUILayout.BeginArea(new Rect((Screen.width - width) / 2, (Screen.height - height) / 2, width, height), GUI.skin.box);
             modelMenuScroll = GUILayout.BeginScrollView(modelMenuScroll);
-            GUILayout.Label("CHON NGOAI HINH HAI NHAN VAT", titleStyle);
-            GUILayout.Label("Phim 1-9, 0 hoac chuot. F5 luu ngoai hinh va tien do.", infoStyle);
+            GUILayout.Label("NTR MASTER  |  CHỌN NHÂN VẬT", titleStyle);
+            GUILayout.Label("Dùng phím 1–4 hoặc chuột. F5 lưu ngoại hình và tiến độ.", infoStyle);
             GUILayout.Space(12);
             GUILayout.BeginHorizontal();
             int key = 0;
             for (int twin = 0; twin < 2; twin++)
             {
                 GUILayout.BeginVertical(GUILayout.Width((width - 40) / 2));
-                GUILayout.Label(twin == 0 ? "Tei Toshiharu - Nam" : "Tei Akiko - Nu", hudStyle);
-                foreach (var model in SoraCharacterModels.ForSelection())
+                GUILayout.Label(twin == 0 ? "Tei Toshiharu" : "Tei Akiko", hudStyle);
+                foreach (var model in SoraCharacterModels.All)
                 {
                     if (model.TwinIndex != twin) continue;
                     bool available = model.Prefab != null;
                     GUI.enabled = available;
                     string selected = Characters[twin].ModelId == model.Id ? "[x] " : "[ ] ";
-                    string shortcut = ++key <= 10 ? $"[{key % 10}] " : "";
-                    if (GUILayout.Button(shortcut + selected + model.Label + (available ? "" : " (chua nap)"), GUILayout.Height(44)))
+                    string shortcut = $"[{++key}] ";
+                    if (GUILayout.Button(shortcut + selected + model.Label + (available ? "" : " (chưa nạp)"), GUILayout.Height(44)))
                         SelectCharacterModel(twin, model.Id);
                     GUI.enabled = true;
                 }
@@ -483,19 +478,8 @@ namespace Sora.AfterTheRain.Demo
             }
             GUILayout.EndHorizontal();
             GUILayout.Space(12);
-            if (SoraCharacterModels.HasLocalControllers)
-            {
-                GUILayout.Label("Ren, Kevin va Shinano luon dung bo chuyen dong NTR tuong ung.", infoStyle);
-                if (GUILayout.Button("Animation cho model test: " + (UseLocalNtrAnimations ? "NTR Master" : "SORA"), GUILayout.Height(34)))
-                {
-                    SetLocalNtrAnimations(!UseLocalNtrAnimations);
-                    ShowNotice(UseLocalNtrAnimations ? "Model test dung animation NTR Master." : "Model test dung animation SORA.");
-                }
-                GUILayout.Space(6);
-            }
-            else GUILayout.Label("Thieu bo animation NTR Master trong ban nay.", infoStyle);
-            GUILayout.Label("M: mo lai | Enter / Esc: tiep tuc | Tab trong game: doi nguoi dieu khien", infoStyle);
-            if (GUILayout.Button("Tiep tuc [Enter]", GUILayout.Height(38))) SetModelSelectionOpen(false);
+            GUILayout.Label("M  Mở lại bảng chọn     •     Enter / Esc  Tiếp tục     •     Tab  Đổi nhân vật", infoStyle);
+            if (GUILayout.Button("Tiếp tục [Enter]", GUILayout.Height(38))) SetModelSelectionOpen(false);
             GUILayout.Label(Notice, infoStyle);
             GUILayout.EndScrollView();
             GUILayout.EndArea();

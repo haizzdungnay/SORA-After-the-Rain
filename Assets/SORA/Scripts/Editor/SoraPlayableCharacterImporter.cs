@@ -12,9 +12,9 @@ namespace Sora.AfterTheRain.Demo.Editor
     public static class SoraPlayableCharacterImporter
     {
         const string Root = SoraLocalCharacterImporter.Root;
-        const string Output = Root + "/Resources/" + SoraCharacterModels.ResourceFolder;
+        internal const string Output = Root + "/ArchivedPrefabs/SoraCharacters/";
 
-        [MenuItem("SORA/Characters/4. Build Playable Model Library")]
+        [MenuItem("SORA/Characters/Archive/4. Build Archived Prefabs")]
         public static void Import()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play Mode before rebuilding character assets.");
@@ -27,7 +27,7 @@ namespace Sora.AfterTheRain.Demo.Editor
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play Mode before rebuilding character assets.");
             var controller = SoraAnimationControllerBuilder.Build();
             Directory.CreateDirectory(Output);
-            foreach (var model in SoraCharacterModels.All)
+            foreach (var model in SoraLocalCharacterImporter.Models)
             {
                 var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/" + model.Id + "/" + model.Id + ".prefab"));
                 try

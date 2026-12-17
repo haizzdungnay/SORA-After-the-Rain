@@ -101,11 +101,11 @@ namespace Sora.AfterTheRain.Demo.Editor
                     weather = UnityEngine.Object.FindFirstObjectByType<SoraWeather>();
                     if (core == null || core.Characters.Count != 2 || weather == null || Camera.main == null)
                         throw new InvalidOperationException("Store, weather, camera and both twins required.");
-                    core.SelectCharacterModel(0, "Zhongli");
-                    core.SelectCharacterModel(1, "Chisa");
+                    core.SelectCharacterModel(0, "RenNTR");
+                    core.SelectCharacterModel(1, "ShinanoClothNTR");
                     core.SetModelSelectionOpen(false);
-                    if (core.Characters[0].ModelId != "Zhongli" || core.Characters[1].ModelId != "Chisa")
-                        throw new InvalidOperationException("Chisa/Zhongli baseline models required.");
+                    if (core.Characters[0].ModelId != "RenNTR" || core.Characters[1].ModelId != "ShinanoClothNTR")
+                        throw new InvalidOperationException("Ren and Shinano Cloth required for store review.");
                     core.enabled = false;
                     foreach (var twin in core.Characters)
                     {

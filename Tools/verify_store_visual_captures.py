@@ -16,7 +16,7 @@ def verify(before, after):
             assert struct.unpack_from(">II", data, 16) == (1920, 1080), f"Wrong image size: {folder / name}"
             record = json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
             assert record["graphicsApi"] != "Null", "Real graphics device required"
-            assert record["models"] == ["Zhongli", "Chisa"], "Wrong baseline models"
+            assert record["models"] in (["RenNTR", "ShinanoClothNTR"], ["Zhongli", "Chisa"]), "Wrong baseline models"
             assert record["umbrellas"] == [False, index == 4], "Optional umbrella baseline changed"
             assert record["width"] == 1920 and record["height"] == 1080
             assert record["weather"]["automaticCycle"] is False

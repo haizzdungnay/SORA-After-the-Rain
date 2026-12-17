@@ -49,15 +49,15 @@ namespace Sora.AfterTheRain.Demo.Editor
             ("GestureId", AnimatorControllerParameterType.Int),
         };
 
-        [MenuItem("SORA/Characters/5. Upgrade Motion Library")]
+        [MenuItem("SORA/Characters/Archive/5. Upgrade Motion Library")]
         public static void Upgrade()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play Mode before upgrading motion.");
             SoraUmbrellaBuilder.Build();
             SoraSweaterGirlImporter.Import();
             var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
-            var paths = SoraCharacterModels.All.Select(m => SoraLocalCharacterImporter.Root + "/Resources/" + SoraCharacterModels.ResourceFolder + m.Id + ".prefab")
-                .Append("Assets/SORA/Characters/Resources/" + SoraDemoWorld.AkikoModelResource + ".prefab");
+            var paths = SoraLocalCharacterImporter.Models.Select(m => SoraPlayableCharacterImporter.Output + m.Id + ".prefab")
+                .Append(SoraSweaterGirlImporter.Prefab);
             foreach (string path in paths)
             {
                 if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) continue;
@@ -118,9 +118,9 @@ namespace Sora.AfterTheRain.Demo.Editor
         {
             Directory.CreateDirectory("Artifacts/UmbrellaMotion");
             var facts = new List<RigFact>();
-            foreach (var model in SoraCharacterModels.All)
+            foreach (var model in SoraLocalCharacterImporter.Models)
             {
-                var instance = UnityEngine.Object.Instantiate(model.Prefab);
+                var instance = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(SoraPlayableCharacterImporter.Output + model.Id + ".prefab"));
                 try
                 {
                     var animator = instance.GetComponent<Animator>();

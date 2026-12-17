@@ -17,8 +17,6 @@ namespace Sora.AfterTheRain.Demo
             Action = Animator.StringToHash("Action"), ActionId = Animator.StringToHash("ActionId"), Sitting = Animator.StringToHash("Sitting"),
             Gesture = Animator.StringToHash("Gesture"), GestureId = Animator.StringToHash("GestureId");
         private static readonly RaycastHit[] hits = new RaycastHit[16];
-        // Anonymous Chisa roots verified against weighted hair vertices in Blender, not inferred from screenshots.
-        private static readonly string[] ChisaHairRoots = { "n214", "n220", "n241", "n298", "n321", "n329", "n356" };
         private Animator animator;
         private SoraDemoCharacter owner;
         private SoraWetSurfaces wetSurfaces;
@@ -54,7 +52,7 @@ namespace Sora.AfterTheRain.Demo
             ready = animator.isHuman && animator.runtimeAnimatorController != null;
             if (!ready) return;
             // SORA already locks planted feet. Unity's stabilizer retains the old pose across teleports.
-            if (SoraCharacterModels.IsLocalNtr(owner.ModelId)) animator.stabilizeFeet = false;
+            if (owner.UsesNtrAnimation) animator.stabilizeFeet = false;
             // Older local imports have no gait events. Let SoraWetSurfaces handle their footsteps.
             HasGaitContacts = !owner.UsesNtrAnimation || Array.Exists(animator.runtimeAnimatorController.animationClips,
                 clip => clip && (clip.name == "Walking" || clip.name == "KA_Walk04") &&
@@ -62,9 +60,8 @@ namespace Sora.AfterTheRain.Demo
             foreach (var parameter in animator.parameters)
                 if (parameter.nameHash == GaitRate)
                 {
-                    var source = Resources.Load<GameObject>(SoraDemoWorld.AkikoModelResource);
-                    var reference = source != null ? source.GetComponent<Animator>() : null;
-                    animator.SetFloat(GaitRate, reference != null ? reference.humanScale / animator.humanScale : 1);
+                    // Preserve the original humanoid stride calibration without loading the retired reference rig.
+                    animator.SetFloat(GaitRate, .849232733f / animator.humanScale);
                     gestureLayer = animator.GetLayerIndex("ActionGesture");
                     umbrella = GetComponent<SoraCharacterUmbrella>() ?? gameObject.AddComponent<SoraCharacterUmbrella>();
                     umbrella.Initialize(owner, animator);
@@ -73,7 +70,7 @@ namespace Sora.AfterTheRain.Demo
                     return;
                 }
             ready = false;
-            Debug.LogWarning("SORA: rebuild character motion with SORA/Characters/5. Upgrade Motion Library.", this);
+            Debug.LogWarning("SORA: check the local NTR Master gameplay controller.", this);
         }
 
         private static bool IsSitState(AnimatorStateInfo s) => s.IsName("SitDown") || s.IsName("SitIdle") || s.IsName("StandUp");
@@ -390,8 +387,7 @@ namespace Sora.AfterTheRain.Demo
             var human = new HashSet<Transform>();
             for (int i = 0; i < (int)HumanBodyBones.LastBone; i++) human.Add(animator.GetBoneTransform((HumanBodyBones)i));
             bool Garment(Transform bone) => bone != null && (bone.name.IndexOf("hair", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                bone.name.IndexOf("skirt", StringComparison.OrdinalIgnoreCase) >= 0 || bone.name.IndexOf("coat", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                owner.ModelId == "Chisa" && Array.IndexOf(ChisaHairRoots, bone.name) >= 0);
+                bone.name.IndexOf("skirt", StringComparison.OrdinalIgnoreCase) >= 0 || bone.name.IndexOf("coat", StringComparison.OrdinalIgnoreCase) >= 0);
             var bones = new List<Transform>();
             foreach (var bone in skinnedBones)
                 if (Garment(bone) && !Garment(bone.parent) && !human.Contains(bone) && bone.childCount > 0 &&

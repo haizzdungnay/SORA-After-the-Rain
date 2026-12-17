@@ -266,7 +266,7 @@ namespace Sora.AfterTheRain.Demo
         {
             var controller = SoraCharacterModels.LoadLocalNtrController();
             Debug.Log("SORA NTR: SoraNtrGameplay loaded=" + (controller != null));
-            foreach (var model in SoraCharacterModels.LocalOnly)
+            foreach (var model in SoraCharacterModels.All)
             {
                 var prefab = model.Prefab;
                 if (prefab == null)

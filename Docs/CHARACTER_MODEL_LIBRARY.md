@@ -1,71 +1,26 @@
 # Thư viện model nhân vật
 
-Ngày nhập: **09/11/2026**. Unity **6000.3.7f1**, URP **17.3.0**.
+## Nhân vật đang dùng từ 18/12/2026
 
-Sáu gói do chủ dự án cung cấp trong `3d model charater/` và toàn bộ thư viện Unity tại
-`Assets/SORA/Characters/LocalImported/` được đưa lên GitHub theo yêu cầu trực tiếp
-của chủ dự án ngày 09/11/2026. ZIP, FBX và texture dùng **Git LFS**; prefab, Avatar,
-material, mesh rig Rover, controller và `.meta` cũng đi kèm. Không cần chạy Blender
-hoặc giải nén ZIP để sử dụng prefab đã chuẩn bị.
+Bản chơi chỉ nạp nhân vật NTR Master trong `Assets/SORA/Characters/LocalImported/NTRMaster/Resources/SoraCharacters/`.
+Gói riêng nằm ngoài Git. Cần ít nhất một ngoại hình hợp lệ cho mỗi người và cả hai controller để chơi.
+Nếu thiếu, game báo ngay khi mở cảnh. Không dùng prefab lưu trữ để thay thế.
 
-## Nạp thư viện từ GitHub
+| Phím trong menu M | Nhân vật | Ngoại hình | Chiều cao |
+|---|---|---|---:|
+| 1 | Tei Toshiharu | Ren (mặc định) | 178 cm |
+| 2 | Tei Toshiharu | Kevin | 182 cm |
+| 3 | Tei Akiko | Shinano Cloth (mặc định) | 165 cm |
+| 4 | Tei Akiko | Shinano Servant | 165 cm |
 
-Trước khi asset được tích hợp vào `main`, chọn nhánh có đủ model:
+Nhấn **Enter** hoặc **Esc** để chơi, **Tab** để đổi nhân vật. **F9** nạp save schema 1.
+Nếu save dùng ngoại hình cũ đúng vai hoặc chưa có mã, game chọn ngoại hình NTR mặc định còn khả dụng.
+Mã NTR hợp lệ vẫn được giữ. Mã lạ hoặc sai vai bị từ chối. Nạp save chỉ đổi dữ liệu trong bộ nhớ.
+Nhấn **F5** để lưu ngoại hình cùng tiền, tồn kho, quan hệ, vị trí, thời tiết và trạng thái ô.
 
-```powershell
-git lfs install
-git clone --branch feature/protagonist-model-selection https://github.com/haizzdungnay/SORA-After-the-Rain.git
-cd SORA-After-the-Rain
-git lfs pull
-```
-
-Nếu đã có checkout trên nhánh này, chạy `git pull` rồi `git lfs pull`. Kiểm tra
-`git lfs fsck` trước khi mở Unity. ZIP gốc khoảng 185 MB, thư viện Unity khoảng
-258 MB trước khi Git LFS loại nội dung trùng. Download ZIP của GitHub có thể chỉ
-chứa pointer LFS; dùng Git và `git lfs pull` để chắc chắn nhận đủ binary.
-
-Mở project bằng Unity **6000.3.7f1**, đợi import rồi Play scene prototype.
-Nguồn đã giải nén, cache, log và bản phục hồi Unity vẫn là dữ liệu local.
-
-## Chọn model cho hai nhân vật chính
-
-1. Mở scene `Assets/SORA/Scenes/SORA_Prototype.unity`, nhấn **Play**.
-2. Menu chọn ngoại hình mở đầu phiên chơi. Toshiharu chọn **Male Rover/Zhongli**;
-   Akiko chọn **Chisa/Citlali/Denia/Lynae**. Tên, tuổi và vai trò hai nhân vật giữ nguyên.
-3. Bấm model hoặc dùng **1–2** cho nam, **3–6** cho nữ theo thứ tự trên menu.
-   **Enter/Esc** tiếp tục chơi; **M** mở lại lựa chọn; **Tab** đổi người điều khiển.
-   Khi chơi: **WASD** chạy nhẹ, **Ctrl** đổi đi bộ, giữ **Shift** chạy nhanh,
-   **Space** nhảy, **Q/R** quay trái/phải khi đứng yên.
-4. **F5** lưu cả hai ngoại hình cùng tiến trình; **F9** khôi phục. Đổi ngoại hình
-   không tự ghi đè save. Save schema 1 cũ không có model vẫn đọc được, dùng ngoại
-   hình prototype. Máy thiếu model local dùng fallback và báo rõ khi load.
-
-Mặc định khi có thư viện playable: **Zhongli + Chisa**. Menu tạm dừng di chuyển
-của cả hai; mở menu hủy POS draft an toàn. Chọn model không respawn controller,
-không reset tiền, hàng, vị trí hoặc quan hệ. Camera và CharacterController đổi
-chiều cao theo model.
-
-| Model | Nhân vật sử dụng | Chiều cao |
-|---|---|---:|
-| Chisa | Tei Akiko | 165 cm |
-| Citlali | Tei Akiko | 152 cm |
-| Denia | Tei Akiko | 158 cm |
-| Lynae | Tei Akiko | 165 cm |
-| Male Rover | Tei Toshiharu | 180 cm |
-| Zhongli | Tei Toshiharu | 180 cm |
-
-Chiều cao đo trên geometry ở tư thế chuẩn, gồm tóc/phụ kiện, chân tại Y = 0;
-không kéo giãn riêng từng bộ phận. Root prefab giữ Scale = 1.
-
-## Dùng prefab có chuyển động
-
-Prefab sẵn cho gameplay nằm tại:
-`Assets/SORA/Characters/LocalImported/Resources/SoraCharacters/<ID>.prefab`.
-Mỗi prefab có Humanoid Avatar và controller `PlayableLocomotion.controller` với 11
-clip: **Idle/Walk/Jog/Run** trong blend tree theo tốc độ, **Jump/Fall/Land**,
-**TurnLeft/TurnRight**, **IdleLookAround/IdleStretch**. Hai idle dài tự phát sau
-khoảng đứng chờ và ngắt khi di chuyển, nhảy hoặc mở menu. Controller dùng clip do dự án tạo trong
-`Tools/Blender/sweater_girl_rig.py`, không tải animation từ game nguồn.
+`SoraNtrMaleGameplay` và `SoraNtrGameplay` điều khiển chuyển động theo từng vai.
+Hai controller dùng clip trung tính của NTR Master cùng các động tác do SORA tạo cho nhảy, dừng, cầm ô, thao tác tại quầy và cử chỉ.
+`sweater_girl.fbx` vẫn là nguồn clip dùng chung. Prefab thử nghiệm TeiAkiko và `PlayableLocomotion` đã ngừng dùng trong game.
 
 `SoraDemoCharacter` giữ vật lý; `SoraCharacterMotion` điều khiển Animator và chân:
 
@@ -80,27 +35,14 @@ khoảng đứng chờ và ngắt khi di chuyển, nhảy hoặc mở menu. Cont
 | `IdleAction` | Trigger | Bắt đầu idle dài khi đủ thời gian rảnh |
 | `IdleVariant` | Int | 0 hủy; 1 nhìn quanh; 2 duỗi vai |
 
-Quay tại chỗ dùng Q/R; RMB vẫn chỉ quay camera. Khởi động/dừng dùng tăng/giảm tốc
-vật lý và blend tree, damping Animator 0.05 s. Chưa có clip stop riêng.
+Quay tại chỗ bằng **Q/R**. Đi bộ và chạy dùng các sự kiện `Footstep` tại thời điểm tiếp đất riêng của từng clip.
 
-Humanoid IK dò collider sát chân, chỉnh hướng theo mặt nền và giữ chân ở pha
-đứng trong giới hạn 30 cm theo tỷ lệ model. Không thay collider hoặc hệ điều khiển.
-Walk/Jog/Run mang hai Animation Events tại 1/4 và 3/4 chu kỳ để phát tiếng chân
-và splash theo mặt đất/vũng nước; blockout không Animator giữ fallback quãng đường.
+## Kho lưu trữ trong Editor
 
-Kéo prefab này vào scene để dùng làm visual; nếu tự tạo NPC, điều khiển tham số
-`Animator.SetFloat("Speed", speed)`. **Apply Root Motion = false**; controller
-gameplay chịu trách nhiệm di chuyển. Prefab model không có collider hoặc AI.
-
-Nếu các nút ghi **chưa nạp**, dừng Play, chạy `git lfs pull` rồi đợi Unity import.
-Các prefab playable đã nằm trong Git. Khi cần tạo lại từ FBX đã chuẩn bị, chạy
-**SORA > Characters > 4. Build Playable Model Library**; menu cập nhật thư viện gốc
-đúng chiều cao, rồi tạo Avatar/prefab playable. Chỉ cần pipeline Blender cuối tài
-liệu khi muốn chuẩn bị lại FBX từ ZIP gốc.
-
-Để nâng clip/controller mà giữ rig và GUID: **SORA > Characters > 5. Upgrade Motion
-Library**. Nguồn hiện có 21 clip; 10 clip tương tác vẫn là tài nguyên chưa nối
-gameplay. Kế hoạch và giới hạn: `Docs/CHARACTER_MOTION_PLAN_2026-11-12.md`.
+Sáu prefab cũ cùng file `.meta` nằm trong `Assets/SORA/Characters/LocalImported/ArchivedPrefabs/SoraCharacters/`.
+Prefab TeiAkiko nằm trong `Assets/SORA/Characters/ArchivedPrefabs/`.
+Những công cụ ở **SORA / Characters / Archive** chỉ thao tác trên thư viện cũ.
+Các mục dưới đây ghi lại nguồn, quy trình và giới hạn của bộ model lưu trữ.
 
 ## Thư viện nguồn để nghiên cứu trong Unity
 
@@ -108,7 +50,7 @@ gameplay. Kế hoạch và giới hạn: `Docs/CHARACTER_MOTION_PLAN_2026-11-12.
 2. Trong cửa sổ **Project**, mở `Assets/SORA/Characters/LocalImported`.
 3. Mở thư mục nhân vật, kéo **file `.prefab`** vào Scene/Hierarchy.
 4. Đặt Position/Rotation theo scene; giữ Scale của prefab root là **1, 1, 1**.
-5. Dùng **SORA > Characters > 2. Validate Local Model Library** để kiểm tra mesh,
+5. Dùng **SORA > Characters > Archive > 2. Validate Local Model Library** để kiểm tra mesh,
    material URP, texture, vị trí chân và chiều cao.
 
 | Nhân vật | Prefab | Định dạng nguồn |
@@ -120,9 +62,8 @@ gameplay. Kế hoạch và giới hạn: `Docs/CHARACTER_MOTION_PLAN_2026-11-12.
 | Male Rover | `Assets/SORA/Characters/LocalImported/MaleRover/MaleRover.prefab` | FBX ASCII trong RAR lồng |
 | Zhongli | `Assets/SORA/Characters/LocalImported/Zhongli/Zhongli.prefab` | glTF trong ZIP lồng, chuyển FBX |
 
-Các prefab trong bảng là bản nghiên cứu nguồn, chiều cao theo bảng lựa chọn,
-chân tại Y = 0, chưa có controller. Dùng prefab trong thư mục **Resources** phía
-trên để có chuyển động. Không đổi canonical GDD hoặc thay logic cửa hàng.
+Các prefab trong bảng là bản nghiên cứu nguồn, chân tại Y = 0 và chưa có controller.
+Bản có chuyển động nằm trong kho lưu trữ của Editor.
 
 ## Rig, chuyển động và biểu cảm
 
@@ -174,7 +115,7 @@ các model nhiều bone/tam giác cần đánh giá trước khi dùng nhiều N
   trong material riêng nếu muốn nghiên cứu biểu cảm.
 - Pipeline hiện tại phục vụ nhập/thử model bằng base color; chưa tái tạo shader
   toon, outline, vật lý tóc/váy, cloth hoặc biểu cảm tự động của game nguồn.
-- Dùng **SORA > Characters > 3. Capture Local Model Preview** để tạo ảnh render
+- Dùng **SORA > Characters > Archive > 3. Capture Local Model Preview** để tạo ảnh render
   từ Unity Editor tại `Artifacts/CharacterIntake/unity-character-library.png`.
   Thứ tự trái sang phải: Chisa, Citlali, Denia, Lynae, Male Rover, Zhongli.
   Đây là ảnh preview Editor, không phải bằng chứng Play Mode.
@@ -224,7 +165,7 @@ Sổ nguồn chung: [ASSET_REGISTER.csv](ASSET_REGISTER.csv).
    & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python Tools/Blender/prepare_character_models.py -- --sources LocalReferenceAssets/Characters
    ```
 
-4. Mở Unity, chọn **SORA > Characters > 4. Build Playable Model Library**. Unity tự
+4. Mở Unity, chọn **SORA > Characters > Archive > 4. Build Archived Prefabs**. Unity tự
    tạo metadata, material, Avatar và prefab. Không xóa `.meta` khi nhập lại hoặc chuyển
    máy; sao lưu/chuyển asset cùng `.meta` để giữ GUID.
 5. Chạy menu Validate; kiểm tra báo cáo tại

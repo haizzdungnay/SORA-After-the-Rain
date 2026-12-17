@@ -122,9 +122,9 @@ namespace Sora.AfterTheRain.Demo.Tests
             Assert.That(core.State.shelfStock, Is.EqualTo(8));
             Assert.That(core.State.sales, Is.Zero);
             Assert.That(core.State.familiarity[3], Is.EqualTo(4));
-            Assert.That(core.SelectCharacterModel(0, "Chisa"), Is.False);
-            Assert.That(core.SelectCharacterModel(1, "Zhongli"), Is.False);
-            Assert.That(core.SelectCharacterModel(-1, "MaleRover"), Is.False);
+            Assert.That(core.SelectCharacterModel(0, "ShinanoClothNTR"), Is.False);
+            Assert.That(core.SelectCharacterModel(1, "RenNTR"), Is.False);
+            Assert.That(core.SelectCharacterModel(-1, "KevinNTR"), Is.False);
             Assert.That(core.SelectCharacterModel(1, "../../unexpected"), Is.False);
         }
 
@@ -147,19 +147,30 @@ namespace Sora.AfterTheRain.Demo.Tests
             core.State.activeIndex = 1;
             core.State.characterPositions = new[] { 1f, 0f, 2f, 3f, 0f, 4f };
             var saved = JsonUtility.FromJson<SoraSaveData>(JsonUtility.ToJson(core.State));
-            Assert.That(core.SelectCharacterModel(0, "MaleRover"), Is.True);
-            Assert.That(core.SelectCharacterModel(1, "Chisa"), Is.True);
+            Assert.That(core.SelectCharacterModel(0, "RenNTR"), Is.True);
+            Assert.That(core.SelectCharacterModel(1, "ShinanoClothNTR"), Is.True);
             Call("RestoreSave", saved);
-            Assert.That(core.Characters[0].ModelId, Is.EqualTo("Zhongli"));
-            Assert.That(core.Characters[1].ModelId, Is.EqualTo("Lynae"));
+            Assert.That(core.Characters[0].ModelId, Is.EqualTo("KevinNTR"));
+            Assert.That(core.Characters[1].ModelId, Is.EqualTo("ShinanoServantNTR"));
             Assert.That(core.State.storeCash, Is.EqualTo(380));
             Assert.That(core.State.sales, Is.EqualTo(1));
             Assert.That(core.State.shelfStock, Is.EqualTo(7));
             Assert.That(core.State.familiarity[3], Is.EqualTo(2));
             Assert.That(core.Characters[1].transform.position, Is.EqualTo(new Vector3(3, 0, 4)));
-            saved.toshiharuModel = saved.akikoModel = null;
-            Call("RestoreSave", saved);
-            Assert.That(core.Characters.All(c => c.ModelId == null), Is.True);
+            foreach (var old in new[] { ("Zhongli", "Lynae"), ("MaleRover", "Denia"), ("Zhongli", "Citlali"), ("MaleRover", "Chisa"), (null, null) })
+            {
+                saved.toshiharuModel = old.Item1;
+                saved.akikoModel = old.Item2;
+                var snapshot = JsonUtility.FromJson<SoraSaveData>(JsonUtility.ToJson(saved));
+                Call("RestoreSave", snapshot);
+                Assert.That(core.State, Is.SameAs(snapshot));
+                Assert.That(core.State.toshiharuModel, Is.EqualTo("RenNTR"));
+                Assert.That(core.State.akikoModel, Is.EqualTo("ShinanoClothNTR"));
+                Assert.That(core.Characters[0].ModelId, Is.EqualTo(core.State.toshiharuModel));
+                Assert.That(core.Characters[1].ModelId, Is.EqualTo(core.State.akikoModel));
+                Assert.That(core.Characters.All(c => c.UsesNtrAnimation), Is.True);
+                Assert.That(core.State.familiarity[3], Is.EqualTo(2));
+            }
             Assert.That(core.State.storeCash, Is.EqualTo(380));
         }
 

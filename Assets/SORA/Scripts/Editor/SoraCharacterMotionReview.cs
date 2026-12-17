@@ -14,7 +14,7 @@ namespace Sora.AfterTheRain.Demo.Editor
     public sealed class SoraCharacterMotionReview
     {
         static readonly bool NtrOnly = Environment.GetCommandLineArgs().Contains("-soraNtrReview");
-        static readonly string Folder = NtrOnly ? "Artifacts/NtrStreet/PlayMode" : "Artifacts/UmbrellaMotion/PlayMode";
+        static readonly string Folder = (NtrOnly ? "Artifacts/NtrStreet/" : "Artifacts/UmbrellaMotion/") + "PlayMode-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
         static readonly Vector3 Stage = new Vector3(500, 20, 500);
         private static SoraCharacterMotionReview instance;
         private readonly Stack<IEnumerator> tasks = new Stack<IEnumerator>();
@@ -66,7 +66,7 @@ namespace Sora.AfterTheRain.Demo.Editor
             try
             {
                 instance.Update();
-                if (instance.captureVideo && instance.running && instance.focus != null && (NtrOnly || instance.focus.ModelId == "Chisa") && Time.frameCount % 2 == 0)
+                if (instance.captureVideo && instance.running && instance.focus != null && Time.frameCount % 2 == 0)
                     instance.Capture("Frames/" + (instance.videoFrames++).ToString("D4"));
                 if (Time.time < instance.resumeAt) return;
                 while (instance.tasks.Count > 0)
@@ -94,13 +94,13 @@ namespace Sora.AfterTheRain.Demo.Editor
             if (captureVideo) Directory.CreateDirectory(Folder + "/Frames");
             Application.logMessageReceived += Log;
             startedAt = Time.realtimeSinceStartup;
-            if (File.Exists(Folder + "/failure.txt")) File.Delete(Folder + "/failure.txt");
+            Debug.Log("SORA motion review folder " + Folder);
             core = SoraDemoCore.Instance;
             if (NtrOnly)
             {
-                Require(core.Characters.All(c => SoraCharacterModels.IsLocalNtr(c.ModelId) && c.UsesNtrAnimation),
+                Require(core.Characters.All(c => SoraCharacterModels.Find(c.ModelId) != null && c.UsesNtrAnimation),
                     "Both twins start with NTR models and controllers");
-                Require(SoraCharacterModels.LocalOnly.All(m => m.Prefab != null), "All local NTR prefabs installed");
+                Require(SoraCharacterModels.All.All(m => m.Prefab != null), "All local NTR prefabs installed");
                 var rig = Camera.main.GetComponent<SoraThirdPersonCamera>();
                 rig.SetFirstPerson(true);
                 rig.SetTarget(core.Characters[1].transform);
@@ -140,7 +140,7 @@ namespace Sora.AfterTheRain.Demo.Editor
             RenderSettings.ambientLight = new Color(.55f, .6f, .65f);
             running = true;
             yield return null;
-            foreach (var model in NtrOnly ? SoraCharacterModels.LocalOnly : SoraCharacterModels.ForSelection())
+            foreach (var model in SoraCharacterModels.All)
             {
                 if (model.Prefab == null) continue;
                 yield return ReviewModel(model);
@@ -368,7 +368,7 @@ namespace Sora.AfterTheRain.Demo.Editor
                 core.SetModelSelectionOpen(true);
                 Require(focus.HasUmbrella, "Opening model menu preserves umbrella choice");
                 core.SetModelSelectionOpen(false);
-                Require(core.SelectCharacterModel(0, NtrOnly ? "KevinNTR" : "MaleRover"), "Rack choice survives real model replacement");
+                Require(core.SelectCharacterModel(0, "KevinNTR"), "Rack choice survives real model replacement");
                 yield return null;
                 Require(focus.HasUmbrella && focus.GetComponentInChildren<SoraCharacterUmbrella>().Prop.gameObject.activeSelf,
                     "Replacement model retains umbrella prop");
@@ -422,7 +422,6 @@ namespace Sora.AfterTheRain.Demo.Editor
             focus.SetUmbrellaCarried(true);
             yield return 1.1f;
             Require(umbrella.WantsOpen && umbrella.OpenAmount > .99f, model + " opens in rain");
-            if (model == "Chisa") Require(motion.SecondaryBoneCount == 7, "Chisa weighted hair roots bound");
             SampleUmbrella(model, "open", animator, umbrella, motion);
             Capture(model + "-umbrella-open");
             var roof = Box("Umbrella shelter review", focus.transform.position + Vector3.up * 2.7f, new Vector3(4, .1f, 4));
@@ -492,11 +491,10 @@ namespace Sora.AfterTheRain.Demo.Editor
 
         private IEnumerator ActivityReview()
         {
-            var activityModels = NtrOnly ? new List<string>() : new List<string> { "Chisa", "Zhongli" };
-            activityModels.AddRange(SoraCharacterModels.LocalOnly.Where(model => model.Prefab != null).Select(model => model.Id));
-            foreach (string modelId in activityModels)
+            foreach (var model in SoraCharacterModels.All)
             {
-                var model = SoraCharacterModels.Find(modelId);
+                if (!model.Prefab) continue;
+                string modelId = model.Id;
                 Require(core.SelectCharacterModel(model.TwinIndex, model.Id), modelId + " activity model choice");
                 focus = core.Characters[model.TwinIndex];
                 focus.SetUmbrellaCarried(false);
@@ -509,7 +507,7 @@ namespace Sora.AfterTheRain.Demo.Editor
                 yield return .3f;
                 var animator = focus.GetComponentInChildren<Animator>();
                 var motion = focus.GetComponentInChildren<SoraCharacterMotion>();
-                string capturePrefix = NtrOnly ? modelId + "-activity-" : "activity-";
+                string capturePrefix = modelId + "-activity-";
                 foreach (var pair in new[] {
                     (CharacterActivity.PosScan, "PosScan"),
                     (CharacterActivity.HandOver, "HandOver"),
@@ -519,7 +517,7 @@ namespace Sora.AfterTheRain.Demo.Editor
                     focus.PerformActivity(pair.Item1);
                     yield return .28f;
                     Require(State(animator, pair.Item2), modelId + " activity " + pair.Item2);
-                    if (NtrOnly || modelId == "Chisa") Capture(capturePrefix + pair.Item2.ToLowerInvariant());
+                    Capture(capturePrefix + pair.Item2.ToLowerInvariant());
                     yield return .95f;
                     Require(State(animator, "Locomotion"), modelId + " " + pair.Item2 + " returns to locomotion");
                 }
@@ -531,14 +529,14 @@ namespace Sora.AfterTheRain.Demo.Editor
                     focus.PerformGesture(pair.Item1);
                     yield return .22f;
                     Require(LayerState(animator, 3, pair.Item2) && animator.GetLayerWeight(3) > .9f, modelId + " gesture " + pair.Item2);
-                    if (NtrOnly || modelId == "Chisa") Capture(capturePrefix + pair.Item2.ToLowerInvariant());
+                    Capture(capturePrefix + pair.Item2.ToLowerInvariant());
                     yield return 1.15f;
                     Require(LayerState(animator, 3, "GestureIdle") && animator.GetLayerWeight(3) < .05f, modelId + " " + pair.Item2 + " settles");
                 }
                 focus.SitAt(Stage, Vector3.forward);
                 yield return .9f;
                 Require(focus.IsSitting && State(animator, "SitIdle"), modelId + " seated idle");
-                if (NtrOnly || modelId == "Chisa") Capture(capturePrefix + "sit");
+                Capture(capturePrefix + "sit");
                 focus.StandUp();
                 yield return .5f;
                 if (NtrOnly)

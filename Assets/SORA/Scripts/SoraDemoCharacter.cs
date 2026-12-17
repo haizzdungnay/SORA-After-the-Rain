@@ -23,12 +23,8 @@ namespace Sora.AfterTheRain.Demo
         private float aiTimer, aiTravelDeadline;
         private int aiStationIndex;
         private bool jumpConsumed, walking, sitting, aiWorking;
-        private int twinIndex;
-        private GameObject[] defaultVisuals;
+        private int twinIndex = -1;
         private GameObject selectedVisual;
-        private RuntimeAnimatorController baseController;
-        private bool preferLocalNtrAnimations;
-        private float defaultHeight;
         public string ModelId { get; private set; }
         public bool HasUmbrella { get; private set; }
         public SoraCharacterExpression Expression => expression;
@@ -66,7 +62,6 @@ namespace Sora.AfterTheRain.Demo
         {
             controller = GetComponent<CharacterController>();
             animator = GetComponentInChildren<Animator>(); // rigged models only; blockouts have none
-            baseController = animator != null ? animator.runtimeAnimatorController : null;
             BindMotion();
         }
         public void SetPlayerControlled(bool enabled)
@@ -185,80 +180,39 @@ namespace Sora.AfterTheRain.Demo
         {
             controller = GetComponent<CharacterController>();
             twinIndex = index;
-            defaultHeight = controller.height;
-            defaultVisuals = new GameObject[transform.childCount];
-            for (int i = 0; i < defaultVisuals.Length; i++) defaultVisuals[i] = transform.GetChild(i).gameObject;
-        }
-
-        public bool SetUseLocalNtrAnimations(bool enabled)
-        {
-            preferLocalNtrAnimations = enabled;
-            if (animator == null || animator.avatar == null || !animator.avatar.isHuman) return false;
-            if (baseController == null && animator.runtimeAnimatorController != null &&
-                animator.runtimeAnimatorController.name != "SoraNtrGameplay" &&
-                animator.runtimeAnimatorController.name != "SoraNtrMaleGameplay")
-                baseController = animator.runtimeAnimatorController;
-
-            bool isLocalNtrModel = SoraCharacterModels.IsLocalNtr(ModelId);
-            if (enabled || isLocalNtrModel)
-            {
-                var ntrController = SoraCharacterModels.LoadLocalNtrController(twinIndex);
-                if (ntrController == null) return false;
-                if (animator.runtimeAnimatorController != ntrController)
-                {
-                    animator.runtimeAnimatorController = ntrController;
-                    animator.Rebind();
-                    BindMotion();
-                    ResetMotion();
-                }
-                return true;
-            }
-
-            if (baseController != null && animator.runtimeAnimatorController != baseController)
-            {
-                animator.runtimeAnimatorController = baseController;
-                animator.Rebind();
-                BindMotion();
-                ResetMotion();
-            }
-            return false;
         }
 
         public bool TrySetModel(string id)
         {
-            if (defaultVisuals == null || !SoraCharacterModels.IsAllowed(twinIndex, id)) return false;
+            if (!SoraCharacterModels.IsAllowed(twinIndex, id)) return false;
             if (ModelId == id) return true;
             var definition = SoraCharacterModels.Find(id);
             var prefab = definition.Prefab;
             if (prefab == null) return false;
             var visual = Instantiate(prefab, transform, false);
-            NormalizeLocalVisual(id, visual, definition.Height);
+            NormalizeLocalVisual(visual, definition.Height);
             var nextAnimator = visual.GetComponentInChildren<Animator>();
             if (nextAnimator == null || !nextAnimator.enabled || nextAnimator.avatar == null || !nextAnimator.avatar.isValid ||
                 !nextAnimator.avatar.isHuman || nextAnimator.runtimeAnimatorController == null ||
-                (SoraCharacterModels.IsLocalNtr(id) && nextAnimator.runtimeAnimatorController != SoraCharacterModels.LoadLocalNtrController(twinIndex)))
+                nextAnimator.runtimeAnimatorController != SoraCharacterModels.LoadLocalNtrController(twinIndex))
             {
                 Debug.LogWarning("SORA: invalid avatar or controller for " + id);
                 ReleaseVisual(visual);
                 return false;
             }
             ReleaseVisual(selectedVisual);
-            foreach (var child in defaultVisuals) child.SetActive(false);
             selectedVisual = visual;
             animator = nextAnimator;
             animator.applyRootMotion = false;
-            baseController = animator.runtimeAnimatorController;
             controller.height = definition.Height;
             controller.center = Vector3.up * (definition.Height * 0.5f);
             ModelId = id;
             BindMotion();
-            if (preferLocalNtrAnimations) SetUseLocalNtrAnimations(true);
             return true;
         }
 
-        private static void NormalizeLocalVisual(string id, GameObject visual, float targetHeight)
+        private static void NormalizeLocalVisual(GameObject visual, float targetHeight)
         {
-            if (!SoraCharacterModels.IsLocalNtr(id)) return;
             visual.transform.localPosition = Vector3.zero;
             visual.transform.localRotation = Quaternion.identity;
             visual.transform.localScale = Vector3.one;
@@ -291,21 +245,6 @@ namespace Sora.AfterTheRain.Demo
             float scale = targetHeight / bounds.size.y;
             visual.transform.localScale = Vector3.one * scale;
             visual.transform.localPosition = new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z) * scale;
-        }
-
-        public void RestoreDefaultAppearance()
-        {
-            if (defaultVisuals == null) return;
-            ReleaseVisual(selectedVisual);
-            selectedVisual = null;
-            foreach (var child in defaultVisuals) child.SetActive(true);
-            animator = GetComponentInChildren<Animator>();
-            baseController = animator != null ? animator.runtimeAnimatorController : null;
-            controller.height = defaultHeight;
-            controller.center = Vector3.up * (defaultHeight * 0.5f);
-            ModelId = null;
-            BindMotion();
-            if (preferLocalNtrAnimations) SetUseLocalNtrAnimations(true);
         }
 
         private static void ReleaseVisual(GameObject visual)
