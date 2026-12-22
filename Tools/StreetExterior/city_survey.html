@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SORA · Bản đồ khảo sát khu phố</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:22px;max-width:1370px;font:15px/1.5 system-ui,sans-serif;color:#182f39;background:#f2f4ef}
+header,nav,.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}header{justify-content:space-between;margin-bottom:16px}
+h1,h2,p{margin:0 0 8px}h1{font-size:26px;letter-spacing:-.8px}h2{font-size:23px}
+b,small{color:#126357}small{font-weight:bold;letter-spacing:1.2px}a{color:#065d59;text-underline-offset:3px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 362px;gap:16px;align-items:start}
+article,aside{border:1px solid #d3dcd7;border-radius:14px;padding:16px;background:white}
+button,input,select{font:inherit;color:inherit;border:1px solid #b2c1c3;border-radius:7px;background:white;padding:6px 10px;max-width:100%}
+button,select,label{cursor:pointer}button:hover,button:focus-visible{background:#e8f1ee}button{font-weight:600;font-size:14px}
+select{width:100%;margin:4px 0 12px}#query{width:130px}form button{padding:6px 8px}nav{font-size:14px;gap:12px}input{accent-color:#196958}
+svg{display:block;width:100%;background:#f4f5ef;margin:12px auto;border-radius:8px;max-height:85vh}
+svg text{font:600 2.3px system-ui;pointer-events:none;text-anchor:middle;dominant-baseline:central}
+svg [data-id]{cursor:pointer}svg [data-id]:hover{stroke:#101c38;stroke-width:.45}
+.key{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px}
+#legend{font-size:13px;justify-content:space-between}#detail{overflow-wrap:anywhere}
+figure{margin:14px 0 0}img{width:100%;display:block;border-radius:8px}figcaption,footer{font-size:13px;color:#425763}
+footer{margin:12px 0}#links button{margin:2px 4px 2px 0}#coord{margin-left:auto;font:13px monospace}
+@media(max-width:900px){main{grid-template-columns:1fr}body{padding:10px}article,aside{padding:10px}}
+</style>
+<header><div><small>SORA　 /　 AFTER THE RAIN　　 •　　 UNITY PLAY MODE</small>
+<h1>Bản đồ khảo sát khu phố</h1>9 ô phố　·　8 tuyến　·　16 giao lộ　·　76 công trình　·　121 góc chụp</div>
+<div class="row"><a href="city.json">JSON</a>　<a href="lots.csv">Công trình</a>　<a href="sides.csv">Mặt phố</a>　<a href="gaps.csv">Vùng khảo sát</a>　<a href="work.csv">Tiến độ CSV</a></div></header>
+<main><article>
+<nav><label><input type="checkbox" id="zones" checked> Vùng khảo sát</label>
+<label><input type="checkbox" id="cars" checked> Xe</label>
+<label><input type="checkbox" id="trees"> Cây &amp; cột</label>
+<label><input type="checkbox" id="names"> Mã lô</label>
+<button id="zoom">Phóng tới điểm chọn</button><button id="reset">Toàn cảnh</button>
+<span id="coord">X · Z / m</span></nav>
+<svg viewBox="-100 -105 189 189" aria-label="Sơ đồ theo tọa độ Unity, bắc ở trên. Có thể chọn các mục bằng danh sách bên cạnh."></svg>
+<div class="row" id="legend"></div>
+<footer>+Z hướng lên, +X sang phải. Vạch trắng trên lô chỉ mặt chính theo mã bố trí. Chọn ô, đường, lô hoặc vùng nét đứt để xem ảnh và tọa độ. Màu dải sát đường biểu thị chiều dài mặt chính trên 36 m.</footer>
+</article>
+<aside><form class="row"><input id="query" aria-label="Tìm mã" placeholder="B05, NE-02, V2…" list="ids"><datalist id="ids"></datalist>
+<button>Tìm mã</button><button type="button" id="mart">SORA MART</button></form>
+<label for="pick">Chọn địa điểm</label><select id="pick"></select>
+<div id="detail" aria-live="polite"></div><div id="links"></div><div id="photos"></div></aside></main>
+<footer>Khảo sát hình học sơ bộ. Hình chữ nhật nét đứt chưa được duyệt xây dựng. Kiểm tra cây, dây điện, xe, lối đi, tầm nhìn và va chạm tại chỗ. Ảnh chụp phối cảnh, sơ đồ theo hộp va chạm. Giữ nguyên lối vào SORA MART.</footer>
+<script>
+const city=__CITY__, q=s=>document.querySelector(s), svg=q('svg')
+const colors={P1:'#d54835',P2:'#e89c24',P3:'#418c80',RIM:'#8851af',lot:'#37536c',mart:'#087b5c'}
+const groups={blocks:'Ô phố',sides:'Mặt phố',gaps:'Vùng khảo sát',lots:'Công trình',streets:'Đoạn đường',nodes:'Giao lộ'}
+const items=new Map(), pick=q('#pick')
+for(const [key,name] of Object.entries(groups)){
+ const group=document.createElement('optgroup')
+ group.label=name
+ for(const t of city[key]){
+  items.set(t.id,{...t,key})
+  group.append(new Option(t.id+(t.priority?'  ·  '+t.priority:'')+(t.model?'  ·  '+t.model:''),t.id))
+  q('#ids').append(new Option(name,t.id))
+ }
+ pick.append(group)
+}
+for(const [color,text] of Object.entries({P1:'Không có mặt chính',P2:'Dưới 15 m',P3:'Từ 15 m',RIM:'Rìa map',lot:'Lô nhà',mart:'SORA MART'})){
+ const el=document.createElement('span')
+ el.innerHTML='<i class="key" style="background:'+colors[color]+'"></i>'+text
+ q('#legend').append(el)
+}
+let selected, focus=false
+function draw(){
+ svg.replaceChildren()
+ function add(tag,attrs,text){
+  const el=document.createElementNS(svg.namespaceURI,tag)
+  for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v)
+  if(text)el.textContent=text
+  svg.append(el)
+  return el
+ }
+ function box(t,fill,attrs={},click=true){
+  const el=add('rect',{x:t.x-t.dx/2,y:-t.z-t.dz/2,width:t.dx,height:t.dz,fill,...attrs})
+  if(click)el.dataset.id=t.id
+  else el.setAttribute('pointer-events','none')
+ }
+ function label(t,text,fill='#203f50',angle=0,size=2.3){
+  add('text',{transform:'translate('+t.x+' '+(-t.z)+') rotate('+angle+')',fill,style:'font-size:'+size+'px'},text)
+ }
+ box({x:-5.5,z:10.5,dx:171,dz:171},'#e2e7df',{stroke:'#96a99d','stroke-width':.3},false)
+ for(const t of city.blocks)box(t,'#faf9ef')
+ for(const t of city.streets){
+  box(t,'#bfced3')
+  if(t.id.endsWith('-2')){
+   if(t.id[0]=='H')label({x:-95,z:t.z},t.id.slice(0,2))
+   else label({x:t.x,z:100},t.id.slice(0,2))
+  }
+ }
+ for(const t of city.nodes)box(t,'#adbec5')
+ for(const t of city.sides){
+  const dir=t.id.at(-1), line={...t}
+  if(t.dx>t.dz){line.dz=1.35;line.z+=dir=='N'?-4.4:4.4}
+  else {line.dx=1.35;line.x+=dir=='E'?-4.4:4.4}
+  box(line,colors[t.priority])
+ }
+ for(const t of city.lots){
+  box(t,t.id=='NE-01'?colors.mart:colors.lot,{rx:.48})
+  const edge={...t}
+  if('NS'.includes(t.face)){edge.z+=(t.face=='N'?1:-1)*(t.dz/2-.72);edge.dz=.43;edge.dx*=.55}
+  else {edge.x+=(t.face=='E'?1:-1)*(t.dx/2-.72);edge.dx=.43;edge.dz*=.55}
+  box(edge,'white',{},false)
+ }
+ if(q('#zones').checked)for(const t of city.gaps){
+  const color=colors[items.get(t.side).priority]
+  box(t,color,{'fill-opacity':.16,stroke:color,'stroke-width':.4,'stroke-dasharray':'1.2 .65'})
+ }
+ for(const t of city.objects){
+  if(q('#cars').checked&&['VEHICLE','Car'].includes(t.kind))box(t,'#69717b',{rx:.5},false)
+  if(t.kind=='ROAD_BLOCK')box(t,'#664957',{},false)
+  if(q('#trees').checked&&['Pine','Broadleaf','Pole'].includes(t.kind))
+   add('circle',{cx:t.x,cy:-t.z,r:t.kind=='Pole'?.43:1.25,fill:t.kind=='Pole'?'#253540':'#6eb856','pointer-events':'none'})
+ }
+ for(const t of city.streets)if(t.photos.includes(' '))label(t,t.id,'#24465b',t.id[0]=='V'?-90:0,1.95)
+ for(const t of city.lots){
+  if(t.id=='NE-01')label(t,'MART','white')
+  else if(q('#names').checked)label(t,t.id,'white',0,t.id.length>7?1.13:1.68)
+ }
+ for(const t of city.blocks){
+  box({...t,dx:8,dz:4.4},'#f9f8eb',{rx:1,stroke:'#8a9e98','stroke-width':.24})
+  label(t,t.id)
+ }
+ label({x:-94,z:100},'N ↑')
+ label({x:84,z:-79},'+X')
+ label({x:-81,z:-81},'20 m')
+ box({x:-81,z:-78,dx:20,dz:.55},'#183b46',{},false)
+ box(selected,'none',{stroke:'#111928','stroke-width':.83,rx:.55},false)
+ box(selected,'none',{stroke:'#fff','stroke-width':.31,rx:.55},false)
+ const size=Math.max(54,selected.dx+20,selected.dz+20)
+ svg.setAttribute('viewBox',focus?[selected.x-size/2,-selected.z-size/2,size,size].join(' '):'-100 -105 189 189')
+}
+function choose(id){
+ const t=items.get(id)
+ if(!t)return
+ selected=t;pick.value=id
+ const detail=q('#detail'), links=q('#links'),photos=q('#photos')
+ detail.replaceChildren();links.replaceChildren();photos.replaceChildren()
+ function line(text,tag='p'){
+  const el=document.createElement(tag)
+  el.textContent=text
+  detail.append(el)
+ }
+ function link(code){
+  if(!items.has(code)||code==id)return
+  const button=document.createElement('button')
+  button.textContent=code;button.onclick=()=>choose(code);links.append(button)
+ }
+ line(groups[t.key].toUpperCase()+'　/　'+(t.priority||t.block||'SORA'),'small')
+ line(id,'h2')
+ line('Tâm X '+t.x+' · Z '+t.z+'　/　'+t.dx+' × '+t.dz+' m')
+ let shots=t.photos||''
+ if(t.key=='blocks'){
+  line(t.count+' công trình, '+t.models+' mẫu. Diện tích chiếm '+t.area_pct+'% diện tích theo hộp va chạm và sàn cửa hàng.')
+  city.sides.filter(s=>s.block==id).forEach(s=>link(s.id))
+  shots=id
+ }else if(t.key=='lots'){
+  line(t.model+' · mặt '+t.face+' · '+(t.side||'lõi ô phố'))
+  if(t.mesh_dy)line('Khối hiển thị X × Z × Y (m)　'+[t.mesh_dx,t.mesh_dz,t.mesh_dy].join(' × '))
+  link(t.block);link(t.side)
+  shots=t.block+' '+(items.get(t.side)?.photos||'')
+ }else if(t.key=='streets'){
+  line('Trục '+(id[0]=='H'?'X':'Z')+' từ '+t.start+' đến '+t.end+' m. '+(shots.includes(' ')?'Giữa hai giao lộ.':'Đến rào chắn. Giữ lối quay đầu.'))
+  city.sides.filter(s=>s.segment==id).forEach(s=>link(s.id))
+ }else if(t.key=='nodes'){
+  shots=city.views.filter(v=>v.x==t.x&&v.z==t.z).map(v=>v.id).join(' ')
+  shots.split(' ').forEach(p=>link(p.slice(0,-2)))
+ }else if(t.key=='sides'){
+  line('Mặt chính chiếm '+t.front_m+' / 36 m. Phần không gặp lô trong dải sâu 10 m dài tổng cộng '+t.free_m+' m.')
+  line('Quay ra đường　'+(t.fronts||'Không có')+'　/　Hông hoặc lưng　'+(t.flank||'Không có'))
+  line({P1:'Ưu tiên kiểm tra thêm mặt nhà giữa hai hông. Giữ lối vào sân.',P2:'Rà soát góc nhìn, khoảng ngắt và lối đi trước khi thêm nhà.',P3:'Rà độ lặp, mặt bên, cổng và chiều cao.',RIM:'Kiểm tra hậu cảnh phía sau bãi xe. Giữ xe và hành lang biên.'}[t.priority])
+  city.gaps.filter(g=>g.side==id).forEach(g=>link(g.id))
+  link(t.block);link(t.segment)
+  for(const code of (t.fronts+' '+t.flank).split(' '))link(code)
+ }else{
+  line('Vùng thử rộng '+t.width+' m, sâu 8 m. Chưa duyệt đặt nhà.')
+  line('Vật thể có hộp bao giao vùng　'+(t.objects?t.objects.split(' ').map(o=>o+' '+city.objects.find(p=>p.id==o).kind).join(', '):'Chưa thấy trong lớp đã quét.'))
+  if(t.conflicts)line('Chồng với '+t.conflicts+'. Chỉ chọn một phương án hoặc chia lại.')
+  link(t.side);link(t.block);t.conflicts.split(' ').forEach(link)
+ }
+ for(const code of shots.trim().split(' ')){
+  const view=city.views.find(v=>v.id==code)
+  if(!view)continue
+  const fig=document.createElement('figure'),a=document.createElement('a'),img=new Image(),cap=document.createElement('figcaption')
+  a.href=img.src='../'+code+'.png';a.target='_blank';a.rel='noopener'
+  cap.textContent=img.alt=code+'　·　X '+view.x+'　Z '+view.z+'　·　'+(view.pitch==90?'Từ trên cao':view.y==4?'Mặt phố':'Góc '+view.yaw+'°')
+  a.append(img);fig.append(a,cap);photos.append(fig)
+ }
+ draw()
+}
+q('form').onsubmit=e=>{
+ e.preventDefault()
+ const input=q('#query'),key=input.value.trim().toUpperCase()
+ const id=items.has(key)?key:[...items.keys()].find(v=>v.toUpperCase().startsWith(key))
+ if(id)choose(id)
+ else{input.setCustomValidity('Không tìm thấy mã');input.reportValidity()}
+}
+q('#query').oninput=e=>e.target.setCustomValidity('')
+q('#mart').onclick=()=>choose('NE-01')
+pick.onchange=()=>choose(pick.value)
+q('#zoom').onclick=()=>{focus=true;draw()}
+q('#reset').onclick=()=>{focus=false;draw()}
+document.querySelectorAll('nav input').forEach(input=>input.onchange=draw)
+svg.onclick=e=>choose(e.target.dataset.id)
+svg.onpointermove=e=>{
+ const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse())
+ q('#coord').textContent='X '+p.x.toFixed(1)+'  Z '+(-p.y).toFixed(1)
+}
+choose('V2-2-E')
+</script></html>

@@ -30,7 +30,7 @@ namespace Sora.AfterTheRain.Demo
         private Vector2 lean, secondarySway;
         private Transform[] secondary = Array.Empty<Transform>();
         private Quaternion[] secondaryRest = Array.Empty<Quaternion>();
-        private readonly List<(Transform root, Transform tip, Quaternion rest)> straps = new();
+        private ShinanoSecondaryMotion shinano;
         private readonly Vector3[] lockedFeet = new Vector3[2];
         private readonly bool[] planted = new bool[2];
         private readonly Vector3[] footTargets = new Vector3[2], groundNormals = new Vector3[2];
@@ -45,7 +45,7 @@ namespace Sora.AfterTheRain.Demo
         public bool GroundedNow => grounded;
         public bool IsReady => ready;
         public bool HasGaitContacts { get; private set; }
-        public int SecondaryBoneCount => secondary.Length;
+        public int SecondaryBoneCount => shinano?.Count ?? secondary.Length;
 
         public void Initialize(SoraDemoCharacter character)
         {
@@ -174,6 +174,7 @@ namespace Sora.AfterTheRain.Demo
             speed = turn = 0;
             lean = secondarySway = Vector2.zero;
             RestoreSecondary();
+            shinano?.Reset();
             umbrella?.ResetMotion();
             if (!ready) return;
             animator.ResetTrigger(Jump);
@@ -379,34 +380,30 @@ namespace Sora.AfterTheRain.Demo
         private void CacheSecondaryBones()
         {
             RestoreSecondary();
+            var skinnedBones = new HashSet<Transform>();
+            foreach (var skin in GetComponentsInChildren<SkinnedMeshRenderer>()) foreach (var bone in skin.bones) if (bone != null) skinnedBones.Add(bone);
+            if (owner.ModelId is "ShinanoClothNTR" or "ShinanoServantNTR")
+            {
+                shinano = new ShinanoSecondaryMotion(animator, skinnedBones, owner.ModelId == "ShinanoClothNTR");
+                return;
+            }
             var human = new HashSet<Transform>();
             for (int i = 0; i < (int)HumanBodyBones.LastBone; i++) human.Add(animator.GetBoneTransform((HumanBodyBones)i));
             bool Garment(Transform bone) => bone != null && (bone.name.IndexOf("hair", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 bone.name.IndexOf("skirt", StringComparison.OrdinalIgnoreCase) >= 0 || bone.name.IndexOf("coat", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 owner.ModelId == "Chisa" && Array.IndexOf(ChisaHairRoots, bone.name) >= 0);
             var bones = new List<Transform>();
-            var skinnedBones = new HashSet<Transform>();
-            foreach (var skin in GetComponentsInChildren<SkinnedMeshRenderer>()) foreach (var bone in skin.bones) if (bone != null) skinnedBones.Add(bone);
             foreach (var bone in skinnedBones)
                 if (Garment(bone) && !Garment(bone.parent) && !human.Contains(bone) && bone.childCount > 0 &&
                     bone.GetComponent<Renderer>() == null && bones.Count < 32) bones.Add(bone);
             secondary = bones.ToArray();
             secondaryRest = Array.ConvertAll(secondary, bone => bone.localRotation);
-            straps.Clear();
-            if (owner.ModelId == "ShinanoClothNTR")
-                foreach (var root in skinnedBones)
-                    if (root.name == "BeltB1.L" || root.name == "BeltB1.R")
-                    {
-                        var tip = root;
-                        while (tip.childCount == 1) tip = tip.GetChild(0);
-                        if (tip != root) straps.Add((root, tip, root.localRotation));
-                    }
         }
 
         private void RestoreSecondary()
         {
             for (int i = 0; i < secondary.Length; i++) if (secondary[i] != null) secondary[i].localRotation = secondaryRest[i];
-            foreach (var strap in straps) if (strap.root != null) strap.root.localRotation = strap.rest;
+            shinano?.Restore();
         }
 
         private void Update() => RestoreSecondary();
@@ -419,15 +416,14 @@ namespace Sora.AfterTheRain.Demo
                 ClearSleeve(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftHand, -1);
                 if (!owner.HasUmbrella) ClearSleeve(HumanBodyBones.RightUpperArm, HumanBodyBones.RightHand, 1);
             }
+            if (shinano != null)
+            {
+                shinano.Step(owner.transform, Time.deltaTime);
+                return;
+            }
             // ponytail: existing dedicated garment roots only; authored per-rig constraints replace this bounded sway after art QA.
             var offset = Quaternion.AngleAxis(secondarySway.x, owner.transform.right) * Quaternion.AngleAxis(secondarySway.y, owner.transform.forward);
             foreach (var bone in secondary) if (bone != null) bone.rotation = offset * bone.rotation;
-            // ponytail: hang the two sweater straps from their shoulders until cloth constraints are authored.
-            foreach (var (root, tip, _) in straps)
-            {
-                Vector3 trail = Vector3.down - owner.transform.forward * (.32f + .075f * speed);
-                root.rotation = Quaternion.FromToRotation(tip.position - root.position, trail) * root.rotation;
-            }
         }
 
         // ponytail: approximate the flared sweater hem until the rig has cloth collision.
@@ -445,7 +441,7 @@ namespace Sora.AfterTheRain.Demo
                 arm.rotation = Quaternion.FromToRotation(reach, reach + owner.transform.right * (side * clearance)) * arm.rotation;
         }
 
-        private void OnDisable() { RestoreSecondary(); if (umbrella != null) umbrella.enabled = false; }
+        private void OnDisable() { RestoreSecondary(); shinano?.Reset(); if (umbrella != null) umbrella.enabled = false; }
         private void OnEnable() { if (umbrella != null) umbrella.enabled = true; }
     }
 }
