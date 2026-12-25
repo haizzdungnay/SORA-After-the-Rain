@@ -16,9 +16,9 @@ namespace Sora.AfterTheRain.Demo
     public sealed class SoraCityFrontages : MonoBehaviour
     {
         [Serializable] class Layout { public Site[] sites; }
-        [Serializable] class Site { public string id; public Model[] models; public Box[] boxes; public Vector3 service, lamp; }
-        [Serializable] class Model { public string id, replace; public float x, y, z, yaw; }
-        [Serializable] class Box { public string name, finish; public float x, y, z, width, height, depth; public bool cover; }
+        [Serializable] internal class Site { public string id; public Model[] models; public Box[] boxes; public Vector3 service, lamp; }
+        [Serializable] internal class Model { public string id, replace; public float x, y, z, yaw; }
+        [Serializable] internal class Box { public string name, finish; public float x, y, z, width, height, depth; public bool cover; }
 
         readonly List<GltfImport> imports = new();
         readonly List<Material> copies = new();
@@ -50,18 +50,33 @@ namespace Sora.AfterTheRain.Demo
             var token = destroyCancellationToken;
             try
             {
+                var zoning = transform.parent != null ? transform.parent.GetComponent<SoraZoningAppliedMarker>() : null;
                 var layout = JsonUtility.FromJson<Layout>(Resources.Load<TextAsset>("Alley/CityFrontages").text);
-                foreach (var site in layout.sites)
+                var sites = layout.sites.AsEnumerable();
+            if (zoning != null && zoning.Sites.Count > 0)
+                sites = sites.Where(s => !zoning.Sites.ContainsKey(s.id)).Concat(zoning.Sites.Values);
+            foreach (var site in sites)
                 {
                     token.ThrowIfCancellationRequested();
+                    if (zoning != null && zoning.ShouldSkipFrontageSite(site.id))
+                        continue;
                     var group = new GameObject(site.id);
                     group.SetActive(false);
                     group.transform.SetParent(transform, false);
                     try
                     {
                         foreach (var model in site.models)
+                        {
+                            if (zoning != null && zoning.ShouldSkipFrontageModel(site.id, new Vector3(model.x, model.y, model.z)))
+                                continue;
                             await Place(group.transform, model, token);
-                        foreach (var box in site.boxes) AddBox(group.transform, box);
+                        }
+                        foreach (var box in site.boxes)
+                        {
+                            if (zoning != null && zoning.ShouldSkipFrontageBox(site.id, box.name, new Vector3(box.x, box.y, box.z)))
+                                continue;
+                            AddBox(group.transform, box);
+                        }
                         if (site.service != Vector3.zero) Connect(group.transform, site.service);
                         if (site.lamp != Vector3.zero)
                         {
@@ -73,7 +88,7 @@ namespace Sora.AfterTheRain.Demo
                             lamp.range = 4.1f;
                         }
                         // Never activate a new solid around a player who entered the empty plot during loading.
-                        if (SoraDemoCore.Instance.Characters.Exists(actor => actor && Array.Exists(site.boxes,
+                        if (SoraDemoCore.Instance != null && SoraDemoCore.Instance.Characters.Exists(actor => actor && Array.Exists(site.boxes,
                             b => !b.cover && string.IsNullOrEmpty(b.finish) &&
                             Mathf.Abs(actor.transform.position.x - b.x) < b.width / 2 + .31f &&
                             Mathf.Abs(actor.transform.position.z - b.z) < b.depth / 2 + .31f)))
@@ -86,8 +101,14 @@ namespace Sora.AfterTheRain.Demo
                             if (tree) tree.localScale *= .70f;
                         }
                         foreach (var item in site.models)
-                            if (!string.IsNullOrEmpty(item.replace)) ReplaceVehicle(item);
-                        group.SetActive(true);
+                            if (!string.IsNullOrEmpty(item.replace))
+                                ReplaceVehicle(item);
+                        if (site.id.StartsWith("XE-B", StringComparison.Ordinal))
+                    {
+                        var car = site.boxes.Single();
+                        SoraAlleyDistrict.ParkingShadow(group.transform, new Vector3(car.x, car.y - car.height * .5f + .009f, car.z), car.width, car.depth);
+                    }
+                    group.SetActive(true);
                         Physics.SyncTransforms();
                         if (site.boxes.Length > 0) transform.root.GetComponentInChildren<SoraWetSurfaces>()?.RefreshGround();
                         Debug.Log($"SORA frontage {site.id}: {site.models.Length} models, {site.boxes.Length} boxes");
@@ -96,6 +117,28 @@ namespace Sora.AfterTheRain.Demo
                     {
                         Destroy(group);
                         Debug.LogWarning($"SORA frontage {site.id} skipped: {ex.Message}");
+                    }
+                }
+                // Optional local GLB visual upgrade for zoning new lots / parked vehicles.
+                if (zoning != null && zoning.PendingGlbUpgrades.Count > 0)
+                {
+                    var upgradeGroup = new GameObject("ZoningGlbUpgrades");
+                    upgradeGroup.transform.SetParent(transform, false);
+                    foreach (var up in zoning.PendingGlbUpgrades)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        try
+                        {
+                            await Place(upgradeGroup.transform, new Model
+                            {
+                                id = up.ModelId, x = up.Position.x, y = up.Position.y, z = up.Position.z, yaw = up.Yaw
+                            }, token);
+                            if (up.FallbackObject != null) up.FallbackObject.SetActive(false);
+                        }
+                        catch (Exception ex) when (!token.IsCancellationRequested)
+                        {
+                            Debug.LogWarning($"SORA zoning GLB upgrade '{up.ModelId}' kept fallback: {ex.Message}");
+                        }
                     }
                 }
 #if SORA_CITY_REVIEW
@@ -132,19 +175,33 @@ namespace Sora.AfterTheRain.Demo
 
         void SetParked(bool visible)
         {
-            foreach (var part in parked) if (part) part.enabled = visible;
-            foreach (var lamp in headlights) if (lamp) lamp.enabled = visible;
+            var zoning = transform.parent != null ? transform.parent.GetComponent<SoraZoningAppliedMarker>() : null;
+            foreach (var part in parked)
+            {
+                if (!part) continue;
+                if (visible && zoning != null && zoning.IsObjectOwnedByWithdrawnVehicle(part.gameObject)) continue;
+                part.enabled = visible;
+            }
+            foreach (var lamp in headlights)
+            {
+                if (!lamp) continue;
+                if (visible && zoning != null && zoning.IsObjectOwnedByWithdrawnVehicle(lamp.gameObject)) continue;
+                lamp.enabled = visible;
+            }
         }
 
         async Task Place(Transform group, Model model, CancellationToken token)
         {
             string id = model.id;
-            if (!Regex.IsMatch(id, @"\A(?:NHA|SAN|CAY|DO|XE|HT|NEN)-[0-9]{2}\z") ||
+            string local = null;
+            var zoning = transform.parent.GetComponent<SoraZoningAppliedMarker>();
+            if (zoning != null) zoning.GlbFiles.TryGetValue(id, out local);
+            if ((local == null && !Regex.IsMatch(id, @"\A(?:NHA|SAN|CAY|DO|XE|HT|NEN)-[0-9]{2}\z")) ||
                 !float.IsFinite(model.x) || !float.IsFinite(model.y) || !float.IsFinite(model.z) || !float.IsFinite(model.yaw))
                 throw new InvalidDataException("Invalid frontage model");
             if (!templates.TryGetValue(id, out var template) || !template)
             {
-                string file = Path.Combine(Files, id, id + ".glb");
+                string file = local ?? Path.Combine(Files, id, id + ".glb");
                 if (new FileInfo(file).Length > 64 * 1024 * 1024) throw new InvalidDataException(id);
                 var bytes = await File.ReadAllBytesAsync(file, token);
                 token.ThrowIfCancellationRequested();
@@ -178,9 +235,9 @@ namespace Sora.AfterTheRain.Demo
             item.transform.SetPositionAndRotation(new Vector3(model.x, model.y, model.z), Quaternion.Euler(0, model.yaw, 0));
             item.SetActive(true);
             // No gameplay colliders live on visual instances. Retain parked vehicles and all nearby detail.
-            if (string.IsNullOrEmpty(model.replace))
+            if (string.IsNullOrEmpty(model.replace) && !group.name.StartsWith("XE-B", StringComparison.Ordinal))
             {
-                float range = id.StartsWith("NEN-") ? 73 : id.StartsWith("NHA-") ? 84 :
+                float range = id.StartsWith("NEN-") ? 73 : local != null || id.StartsWith("NHA-") ? 84 :
                     id is "CAY-02" or "CAY-06" ? 71 : id is "CAY-01" or "CAY-03" or "SAN-01" ? 54 : 39;
                 visuals.Add((item, range));
                 lastEye = Vector3.positiveInfinity;

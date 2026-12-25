@@ -5,6 +5,7 @@ Shader "SORA/Alley Paving"
         _BaseMap("Asphalt", 2D) = "white" {}
         _Roughness("Roughness", 2D) = "white" {}
         [Normal] _BumpMap("Normal", 2D) = "bump" {}
+        _PavingTint("Paving tint", Vector) = (1,1,1,1)
         _Axis("North, East, Pavers, Plaster, Cedar, Block", Float) = 0
     }
     SubShader
@@ -28,6 +29,7 @@ Shader "SORA/Alley Paving"
             TEXTURE2D(_Roughness); SAMPLER(sampler_Roughness);
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
             CBUFFER_START(UnityPerMaterial)
+                float4 _PavingTint;
                 float _Axis;
             CBUFFER_END
             float _SoraWetness;
@@ -71,7 +73,7 @@ Shader "SORA/Alley Paving"
                     cell.x += .5 * floor(cell.y);
                     float2 joint = abs(frac(cell)-.5);
                     float2 edge = smoothstep(.49-aa,.50+aa,joint) * saturate(.026/max(.001,aa));
-                    color *= half3(.38,.39,.42) * (1-.4 * max(edge.x,edge.y));
+                    color *= _PavingTint.rgb * half3(.38,.39,.42) * (1-.4 * max(edge.x,edge.y));
                 }
                 if (facade)
                 {

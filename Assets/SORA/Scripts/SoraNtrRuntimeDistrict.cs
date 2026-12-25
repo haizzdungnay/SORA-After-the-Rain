@@ -313,8 +313,26 @@ namespace Sora.AfterTheRain.Demo
             go.transform.position = new Vector3(worldCenter.x, 0f, worldCenter.z);
             go.transform.rotation = Quaternion.LookRotation(faceDir, Vector3.up);
             go.transform.localScale = new Vector3(finalX, finalY, finalZ);
+            if (instanceLabel.StartsWith("Lot_", StringComparison.Ordinal))
+                SoraZoningTag.AttachLot(go, instanceLabel.Substring(4));
             StripColliders(go);
-            alley?.Dress(go.transform, kitName == "House_08" ? -faceDir : faceDir, lotW, lotD);
+            // Fit the original kit before deriving wall trim, service drops and roof heights.
+            var pkg = SoraZoningRuntime.ActivePackage;
+            if (pkg != null && instanceLabel.StartsWith("Lot_", StringComparison.Ordinal))
+            {
+                string id = instanceLabel.Substring(4);
+                string block = SoraZoningMath.InferBlockForLotId(id);
+                if (block != null && SoraZoningRuntime.ActiveOptions.AllowsBlock(block) && pkg.Layouts.TryGetValue(block, out var layout))
+                {
+                    var lot = layout.Lots.Find(l => l.Id == id && l.Model == kitName && l.ScaleY > 0);
+                    if (lot != null)
+                    {
+                        pkg.Anchors.TryGetValue(id, out var anchor);
+                        SoraZoningRuntime.FitLot(go.transform, lot, anchor);
+                    }
+                }
+            }
+            alley?.Dress(go.transform, kitName == "House_08" ? -faceDir : faceDir, lotW, lotD, worldCenter);
             return true;
         }
 
@@ -449,6 +467,7 @@ namespace Sora.AfterTheRain.Demo
             box.isTrigger = false;
             box.center = new Vector3(0f, 0.925f, 0f);
             box.size = new Vector3(3.6f, 1.85f, 1.95f);
+            SoraZoningTag.AttachVehicle(go, SoraZoningMath.ResolveMinivanId(worldPos.x, worldPos.z));
             return 1;
         }
 
@@ -483,6 +502,8 @@ namespace Sora.AfterTheRain.Demo
             light.range = range;
             light.shadows = LightShadows.None;
         }
+
+        internal static GameObject TryLoadKitPrefab(string kitName) => LoadKitPrefab(kitName);
 
         private static GameObject LoadKitPrefab(string kitName)
         {

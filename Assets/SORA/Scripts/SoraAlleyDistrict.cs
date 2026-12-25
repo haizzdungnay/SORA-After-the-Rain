@@ -22,6 +22,16 @@ namespace Sora.AfterTheRain.Demo
         readonly Material beamHalo = Resources.Load<Material>("Alley/HeadlightHalo");
         readonly Material shade = Resources.Load<Material>("Alley/CarShadow");
         int lots;
+        string currentLotId;
+
+        static string ExtractLotId(string label)
+        {
+            if (string.IsNullOrEmpty(label)) return null;
+            int idx = label.IndexOf("_Lot_", System.StringComparison.Ordinal);
+            if (idx >= 0) return label.Substring(idx + 5);
+            if (label.StartsWith("Lot_", System.StringComparison.Ordinal)) return label.Substring(4);
+            return null;
+        }
 
         public static SoraAlleyDistrict Load(bool local)
         {
@@ -40,7 +50,15 @@ namespace Sora.AfterTheRain.Demo
             var t = Object.Instantiate(parts[id], at, Quaternion.LookRotation(forward), root).transform;
             t.name = id;
             t.localScale = Vector3.one * scale;
+            if (!string.IsNullOrEmpty(currentLotId)) SoraZoningTag.AttachLot(t.gameObject, currentLotId);
             return t;
+        }
+
+        internal static void ParkingShadow(Transform group, Vector3 at, float dx, float dz)
+        {
+            var shadow = Card(group, Resources.Load<Material>("Alley/CarShadow"), at);
+            shadow.localRotation = Quaternion.Euler(90, 0, 0);
+            shadow.localScale = new Vector3(dx * 1.5f, dz * 1.52f, 1);
         }
 
         static Transform Card(Transform parent, Material material, Vector3 local)
@@ -73,18 +91,21 @@ namespace Sora.AfterTheRain.Demo
         {
             int i = lots++ % widths.Length;
             if (label.StartsWith("Lot_B09-") && SoraCityFrontages.Available) i = (i + 2) % widths.Length;
+            currentLotId = ExtractLotId(label);
             var house = Place(root, "House" + (char)('A' + i), center, face);
             house.name += "_" + label;
             house.localScale = new Vector3(width / widths[i], 1, depth / 10);
             var door = house.TransformPoint(new Vector3(gates[i], 1.88f, 4.2f));
             Spill(house, door, amber, 3.6f, 4.9f);
             Garden(root, center, face, width, depth, gates[i] > 0 ? -1 : 1);
+            currentLotId = null;
         }
 
         // Preserve every local shop, door and floor. Fit trim to wall bounds, not the wider collision lot.
-        public void Dress(Transform house, Vector3 face, float width, float depth)
+        public void Dress(Transform house, Vector3 face, float width, float depth, Vector3 garden)
         {
             lots++;
+            currentLotId = ExtractLotId(house.name);
             Transform root = house.parent;
             Bounds walls = default;
             var renderers = house.GetComponentsInChildren<MeshRenderer>();
@@ -95,7 +116,7 @@ namespace Sora.AfterTheRain.Demo
                 else walls.Encapsulate(r.bounds);
                 if (r.sharedMaterials.Length == 1) r.sharedMaterial = lots % 3 == 0 ? cedar : plaster;
             }
-            if (walls.size.y < 3) return;
+            if (walls.size.y < 3) { currentLotId = null; return; }
             Vector3 side = Vector3.Cross(Vector3.up, face);
             float front = Mathf.Abs(Vector3.Dot(walls.extents, face));
             float span = Mathf.Abs(Vector3.Dot(walls.extents, side));
@@ -108,6 +129,7 @@ namespace Sora.AfterTheRain.Demo
             baseWall.transform.position = center + Vector3.up * (height * .5f - .01f);
             baseWall.transform.localScale = new Vector3(walls.size.x + .1f, height, walls.size.z + .1f);
             baseWall.GetComponent<MeshRenderer>().sharedMaterial = block;
+            if (!string.IsNullOrEmpty(currentLotId)) SoraZoningTag.AttachLot(baseWall, currentLotId);
             var collider = baseWall.GetComponent<Collider>();
             collider.enabled = false;
             if (Application.isPlaying) Object.Destroy(collider); else Object.DestroyImmediate(collider);
@@ -147,7 +169,8 @@ namespace Sora.AfterTheRain.Demo
                 Spill(root, wall + face * 1.25f + Vector3.up * (height + 1.42f), amber, 6.2f, 7);
                 Place(root, "NoticeBoard", wall + face * .38f - side * (span - .74f), face);
             }
-            Garden(root, house.position, face, width, depth, sign);
+            Garden(root, garden, face, width, depth, sign);
+            currentLotId = null;
         }
 
         void Garden(Transform root, Vector3 center, Vector3 face, float width, float depth, float sign)
@@ -211,6 +234,7 @@ namespace Sora.AfterTheRain.Demo
                     var shadow = Card(roads, shade, p);
                     shadow.localRotation = Quaternion.Euler(90,0,0);
                     shadow.localScale = new Vector3(box.size.x * 1.5f, box.size.z * 1.52f, 1);
+                    SoraZoningTag.AttachVehicle(shadow.gameObject, box.name.Substring("VEHICLE - ".Length));
                 }
                 if (!box.name.StartsWith("ROAD_BLOCK - ")) continue;
                 // Finish the sight line behind each of the 16 existing end barriers.
@@ -285,6 +309,7 @@ namespace Sora.AfterTheRain.Demo
         void Car(Transform root, Vector3 at, Vector3 direction)
         {
             var car = Place(root, "Car", at, direction);
+            SoraZoningTag.AttachVehicle(car.gameObject, SoraZoningMath.ResolveMinivanId(at.x, at.z));
             var shadow = Card(car, shade, Vector3.up * .006f);
             shadow.localRotation = Quaternion.Euler(90, 0, 0);
             shadow.localScale = new Vector3(2.56f, 5.12f, 1);
@@ -304,6 +329,8 @@ namespace Sora.AfterTheRain.Demo
 
         void Corridor(Transform root, Transform roads, Vector3 origin, Vector3 axis, System.Func<Vector3, float> surface)
         {
+            var street = SoraZoningRuntime.ActivePackage?.Streets?.Segments.Find(s => s.Id == "H2-2");
+            bool h2 = street != null && street.Items.Exists(i => i.Type == "pole" && i.Origin != null) && origin.z == -12 && axis == Vector3.left;
             Vector3 side = Vector3.Cross(Vector3.up, axis);
             foreach (int sign in new[] { -1, 1 })
             {
@@ -317,13 +344,25 @@ namespace Sora.AfterTheRain.Demo
                     at.y = surface(at) + .009f;
                     Vector3 forward = axis * sign;
                     float height = sign > 0 ? 1 : .814f;
-                    var pole = Place(root, "Pole", at, forward);
-                    pole.localScale = new Vector3(1,height,1);
+                    var post = h2 ? street.Items.Find(s => s.Type == "pole" && s.Origin != null &&
+                        Mathf.Abs(s.Origin.X - at.x) < .01f && Mathf.Abs(s.Origin.Z - at.z) < .01f) : null;
+                    if (post != null)
+                    {
+                        at = new Vector3(post.X, post.Y, post.Z);
+                        height = 7.2f / 6.841f;
+                    }
+                    else
+                    {
+                        var pole = Place(root, "Pole", at, forward);
+                        pole.localScale = new Vector3(1,height,1);
+                    }
                     poles.Add(at + Vector3.up * (6.841f * height));
                     if (i != 0)
                     {
                         Vector3 mid = (previous + at) * .5f + forward * .093f;
-                        Place(root, "WireSpan", mid, forward).localScale = new Vector3(1, height, Vector3.Distance(previous, at) / 18);
+                        var span = (at - previous) * sign;
+                        span.y = 0;
+                        Place(root, "WireSpan", mid, h2 ? span : forward).localScale = new Vector3(1, height, Vector3.Distance(previous, at) / 18);
                     }
                     previous = at;
                     if ((i + sign + 1) % 3 != 0)
@@ -337,6 +376,7 @@ namespace Sora.AfterTheRain.Demo
                 for (int block = -1; block <= 1; block++)
                 {
                     Vector3 middle = origin + axis * (45 * block + 22.5f);
+                    if (h2 && block == 0) continue;
                     float y = surface(middle);
                     for (int n = 0; n < 6; n++)
                     {

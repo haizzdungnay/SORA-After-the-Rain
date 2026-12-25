@@ -157,7 +157,10 @@ namespace Sora.AfterTheRain.Demo
                     throw new InvalidOperationException("glTF files did not instantiate usable MeshRenderers (" +
                                                         importedRenderers + "). Check glTFast import.");
 
+                SoraZoningRuntime.ReadCommandLine();
                 bool districtApplied = SoraNtrRuntimeDistrict.TryApply(world, city, out int placed);
+                bool zoningApplied = districtApplied && SoraZoningRuntime.ActivePackage != null &&
+                    SoraZoningRuntime.TryApply(world, city, owner, SoraZoningRuntime.ActivePackage, SoraZoningRuntime.ActiveOptions, out _);
                 if (districtApplied && SoraCityFrontages.Available)
                     SoraCityFrontages.Mount(city);
 
@@ -173,6 +176,7 @@ namespace Sora.AfterTheRain.Demo
                     ", street props=" + streetProps + ", collision proxies=" + proxyData.items.Length +
                     ", private AFX=" + (privateV03 != null) +
                     ", district=" + (districtApplied ? placed + " objects" : "fallback") +
+                    ", zoning=" + (zoningApplied ? "applied" : "legacy") +
                     ". POS / twins / save remain owned by SoraDemoCore.");
                 return true;
             }

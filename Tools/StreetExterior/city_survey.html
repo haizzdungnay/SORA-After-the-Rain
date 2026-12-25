@@ -7,6 +7,8 @@
 *{box-sizing:border-box}body{margin:auto;padding:22px;max-width:1370px;font:15px/1.5 system-ui,sans-serif;color:#182f39;background:#f2f4ef}
 header,nav,.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}header{justify-content:space-between;margin-bottom:16px}
 h1,h2,p{margin:0 0 8px}h1{font-size:26px;letter-spacing:-.8px}h2{font-size:23px}
+#summary{margin-bottom:16px;padding:10px 14px;border-left:4px solid #126357;background:#fff}
+#summary div{color:#425763;font-size:14px}#summary strong{display:block;color:#8d3b23}
 b,small{color:#126357}small{font-weight:bold;letter-spacing:1.2px}a{color:#065d59;text-underline-offset:3px}
 main{display:grid;grid-template-columns:minmax(0,1fr) 362px;gap:16px;align-items:start}
 article,aside{border:1px solid #d3dcd7;border-radius:14px;padding:16px;background:white}
@@ -22,9 +24,10 @@ figure{margin:14px 0 0}img{width:100%;display:block;border-radius:8px}figcaption
 footer{margin:12px 0}#links button{margin:2px 4px 2px 0}#coord{margin-left:auto;font:13px monospace}
 @media(max-width:900px){main{grid-template-columns:1fr}body{padding:10px}article,aside{padding:10px}}
 </style>
-<header><div><small>SORA　 /　 AFTER THE RAIN　　 •　　 UNITY PLAY MODE</small>
-<h1>Bản đồ khảo sát khu phố</h1>9 ô phố　·　8 tuyến　·　16 giao lộ　·　__LOTS__ công trình　·　121 góc chụp</div>
-<div class="row"><a href="city.json">JSON</a>　<a href="lots.csv">Công trình</a>　<a href="sides.csv">Mặt phố</a>　<a href="gaps.csv">Vùng khảo sát</a>　<a href="work.csv">Tiến độ CSV</a></div></header>
+<header><div><small>SORA　 /　 AFTER THE RAIN　　 •　　 SƠ ĐỒ TỪ DỮ LIỆU KHẢO SÁT</small>
+<h1>Bản đồ khảo sát khu phố</h1>9 ô phố　·　8 tuyến　·　16 giao lộ　·　__LOTS__ công trình　·　__VIEWS__ góc chụp</div>
+<div class="row"><a href="city.json">JSON</a><a href="lots.csv">Công trình</a><a href="vehicles.csv">Xe</a><a href="sides.csv">Mặt phố</a><a href="gaps.csv">Vùng khảo sát</a><a href="work.csv">Tiến độ CSV</a></div></header>
+<section id="summary" aria-label="Phạm vi đo"></section>
 <main><article>
 <nav><label><input type="checkbox" id="zones" checked> Vùng khảo sát</label>
 <label><input type="checkbox" id="cars" checked> Xe</label>
@@ -34,7 +37,7 @@ footer{margin:12px 0}#links button{margin:2px 4px 2px 0}#coord{margin-left:auto;
 <span id="coord">X · Z / m</span></nav>
 <svg viewBox="-100 -105 189 189" aria-label="Sơ đồ theo tọa độ Unity, bắc ở trên. Có thể chọn các mục bằng danh sách bên cạnh."></svg>
 <div class="row" id="legend"></div>
-<footer>+Z hướng lên, +X sang phải. Vạch trắng trên lô chỉ mặt chính theo mã bố trí. Chọn ô, đường, lô hoặc vùng nét đứt để xem ảnh và tọa độ. Màu dải sát đường biểu thị chiều dài mặt chính trên 36 m.</footer>
+<footer>+Z hướng lên, +X sang phải. Vạch trắng chỉ hướng mặt chính. Chọn lô hoặc xe để xem số đo. Xe viền đỏ cần đối chiếu hình, bóng hoặc hộp va chạm. Màu dải sát đường biểu thị chiều dài mặt chính trên 36 m.</footer>
 </article>
 <aside><form class="row"><input id="query" aria-label="Tìm mã" placeholder="B05, NE-02, V2…" list="ids"><datalist id="ids"></datalist>
 <button>Tìm mã</button><button type="button" id="mart">SORA MART</button></form>
@@ -43,8 +46,22 @@ footer{margin:12px 0}#links button{margin:2px 4px 2px 0}#coord{margin-left:auto;
 <footer>Khảo sát hình học sơ bộ. Hình chữ nhật nét đứt chưa được duyệt xây dựng. Kiểm tra cây, dây điện, xe, lối đi, tầm nhìn và va chạm tại chỗ. Ảnh chụp phối cảnh, sơ đồ theo hộp va chạm. Giữ nguyên lối vào SORA MART.</footer>
 <script>
 const city=__CITY__, q=s=>document.querySelector(s), svg=q('svg')
+const s=city.survey
+function summary(tag,text){
+ const el=document.createElement(tag)
+ el.textContent=text
+ q('#summary').append(el)
+}
+summary('b',s.district+' lô trong khu + MART + '+s.glb+(s.measured?' nhà GLB đã nạp':' hộp House đối chiếu mã GLB')+' = '+city.lots.length+' công trình. Quy hoạch 99 lô là phương án riêng.')
+summary('div',s.measured?'Đo từ scene.tsv · '+s.walls+' cụm tường hoặc móng · '+s.car_meshes+' ô tô đang hiện · '+s.car_shadows+' bóng CarShadow · '+s.car_colliders+' hộp xe.':
+ 'TSV cũ · '+s.plinths+' bệ xây · '+s.car_colliders+' hộp xe. Chưa đo riêng chân tường, xe đang hiện và bóng. Hình xe biểu thị hộp va chạm.')
+if(s.missing_baseline.length)summary('div','Thiếu so với 10 mẫu nhà cục bộ ban đầu · '+s.missing_baseline.join(', '))
+if(s.no_collider.length)summary('strong','Thiếu hộp va chạm, dùng khối hiển thị · '+s.no_collider.join(', '))
+if(s.unpaired_colliders.length)summary('strong','Hộp chưa ghép với nhà · '+s.unpaired_colliders.join(', '))
+if(s.unpaired_plinths)summary('strong','Bệ chưa ghép được · '+s.unpaired_plinths)
+for(const key of ['vehicles','gaps'])if(!city[key].length)q('a[href="'+key+'.csv"]').hidden=true
 const colors={P1:'#d54835',P2:'#e89c24',P3:'#418c80',RIM:'#8851af',lot:'#37536c',mart:'#087b5c',house:'#a54161'}
-const groups={blocks:'Ô phố',sides:'Mặt phố',gaps:'Vùng khảo sát',lots:'Công trình',streets:'Đoạn đường',nodes:'Giao lộ'}
+const groups={blocks:'Ô phố',sides:'Mặt phố',gaps:'Vùng khảo sát',lots:'Công trình',vehicles:'Ô tô, bóng và va chạm',streets:'Đoạn đường',nodes:'Giao lộ'}
 const items=new Map(), pick=q('#pick')
 for(const [key,name] of Object.entries(groups)){
  const group=document.createElement('optgroup')
@@ -56,8 +73,8 @@ for(const [key,name] of Object.entries(groups)){
  }
  pick.append(group)
 }
-for(const [color,text] of Object.entries({P1:'Không có mặt chính',P2:'Dưới 15 m',P3:'Từ 15 m',RIM:'Rìa map',lot:'Lô nhà',mart:'SORA MART',house:'Nhà mới'})){
- if(color=='house'&&!city.lots.some(l=>l.id.startsWith('NHA-')))continue
+for(const [color,text] of Object.entries({P1:'Không có mặt chính',P2:'Dưới 15 m',P3:'Từ 15 m',RIM:'Rìa map',lot:'Lô nhà',mart:'SORA MART',house:'Nhà GLB'})){
+ if(color=='house'&&!s.glb)continue
  const el=document.createElement('span')
  el.innerHTML='<i class="key" style="background:'+colors[color]+'"></i>'+text
  q('#legend').append(el)
@@ -97,7 +114,7 @@ function draw(){
   box(line,colors[t.priority])
  }
  for(const t of city.lots){
-  box(t,t.id=='NE-01'?colors.mart:t.id.startsWith('NHA-')?colors.house:colors.lot,{rx:.48})
+  box(t,t.id=='NE-01'?colors.mart:t.origin=='lot'?colors.lot:colors.house,{rx:.48})
   const edge={...t}
   if('NS'.includes(t.face)){edge.z+=(t.face=='N'?1:-1)*(t.dz/2-.72);edge.dz=.43;edge.dx*=.55}
   else {edge.x+=(t.face=='E'?1:-1)*(t.dx/2-.72);edge.dx=.43;edge.dz*=.55}
@@ -107,8 +124,11 @@ function draw(){
   const color=colors[items.get(t.side).priority]
   box(t,color,{'fill-opacity':.16,stroke:color,'stroke-width':.4,'stroke-dasharray':'1.2 .65'})
  }
+ if(q('#cars').checked)for(const t of city.vehicles){
+  const warning=t.visible===false||t.shadow===false||!t.collider
+  box(t,t.visible===false?'transparent':'#69717b',{rx:.5,stroke:warning?'#bd3824':'none','stroke-width':.36})
+ }
  for(const t of city.objects){
-  if(q('#cars').checked&&['VEHICLE','Car'].includes(t.kind))box(t,'#69717b',{rx:.5},false)
   if(t.kind=='ROAD_BLOCK')box(t,'#664957',{},false)
   if(q('#trees').checked&&['Pine','Broadleaf','Pole'].includes(t.kind))
    add('circle',{cx:t.x,cy:-t.z,r:t.kind=='Pole'?.43:1.25,fill:t.kind=='Pole'?'#253540':'#6eb856','pointer-events':'none'})
@@ -152,14 +172,23 @@ function choose(id){
  line('Tâm X '+t.x+' · Z '+t.z+'　/　'+t.dx+' × '+t.dz+' m')
  let shots=t.photos||''
  if(t.key=='blocks'){
-  line(t.count+' công trình, '+t.models+' mẫu. Diện tích chiếm '+t.area_pct+'% diện tích theo hộp va chạm và sàn cửa hàng.')
+  line(t.count+' công trình, '+t.models+' mẫu. Tổng diện tích các hình chữ nhật chiếm '+t.area_pct+'% diện tích ô.')
   city.sides.filter(s=>s.block==id).forEach(s=>link(s.id))
   shots=id
  }else if(t.key=='lots'){
-  line(t.model+' · mặt '+t.face+' · '+(t.side||'lõi ô phố'))
+  line(t.model+' · mặt '+t.face+' · '+(t.side||'phía trong ô phố'))
+  line(t.collider?'Ranh theo hộp va chạm.':'Thiếu hộp va chạm. Ranh tạm theo khối hiển thị.')
+  if(t.origin=='legacyHouse')line('Mã và hướng đối chiếu từ hộp House của lần đo cũ. Chưa đo lưới GLB.')
+  if(t.origin=='glbCulled')line('Đã nạp trong cụm, tạm ẩn khi đo.')
   if(t.mesh_dy)line('Khối hiển thị X × Z × Y (m)　'+[t.mesh_dx,t.mesh_dz,t.mesh_dy].join(' × '))
+  line('Chân tường hoặc móng Y · '+(t.wall_base_y==null?'chưa đo':t.wall_base_y+' m'))
+  if(t.plinth_top_y!=null)line('Đỉnh bệ Y · '+t.plinth_top_y+' m')
   link(t.block);link(t.side)
-  shots=t.block+' '+(items.get(t.side)?.photos||'')
+  shots=[t.closeup,t.block,items.get(t.side)?.photos].filter(Boolean).join(' ')
+ }else if(t.key=='vehicles'){
+  const state=value=>value==null?'chưa đo':value?'có':'không'
+  line('Xe đang hiện · '+(t.model||state(t.visible))+'　/　Bóng · '+state(t.shadow)+'　/　Va chạm · '+state(t.collider))
+  if(t.collider)line('Hộp X × Z × Y (m)　'+[t.box_dx,t.box_dz,t.box_dy].join(' × '))
  }else if(t.key=='streets'){
   line('Trục '+(id[0]=='H'?'X':'Z')+' từ '+t.start+' đến '+t.end+' m. '+(shots.includes(' ')?'Giữa hai giao lộ.':'Đến rào chắn. Giữ lối quay đầu.'))
   city.sides.filter(s=>s.segment==id).forEach(s=>link(s.id))
@@ -184,7 +213,7 @@ function choose(id){
   if(!view)continue
   const fig=document.createElement('figure'),a=document.createElement('a'),img=new Image(),cap=document.createElement('figcaption')
   a.href=img.src='../'+code+'.png';a.target='_blank';a.rel='noopener'
-  cap.textContent=img.alt=code+'　·　X '+view.x+'　Z '+view.z+'　·　'+(view.pitch==90?'Từ trên cao':view.y==4?'Mặt phố':'Góc '+view.yaw+'°')
+  cap.textContent=img.alt=code+'　·　X '+view.x+'　Z '+view.z+'　·　'+(code.startsWith('T-')?'Chân thang':view.pitch==90?'Từ trên cao':view.y==4?'Mặt phố':'Góc '+view.yaw+'°')
   a.append(img);fig.append(a,cap);photos.append(fig)
  }
  draw()
