@@ -464,6 +464,15 @@ namespace Sora.AfterTheRain.Demo.Editor
             var physical = district.GetComponentsInChildren<Collider>().Where(c => c.enabled && !c.isTrigger).ToArray();
             Require(report.FallbackModelsUsed == 0 && report.SkippedOccupiedIds.Count == 0, "fallback/occupancy");
             Require(report.LanesCreated == 6 && report.LotsCreated == 7 && report.AnchorsApplied == 6, "scope");
+            var cables = district.GetComponentsInChildren<LineRenderer>().Where(c => c.name.StartsWith("H2-2_wire")).ToArray();
+            Require(cables.Length == 5 && !district.GetComponentsInChildren<Transform>().Any(t => t.name == "WireSpan" &&
+                Mathf.Abs(t.position.x) < 8 && Mathf.Abs(t.position.z + 7.6f) < .5f), "wiring");
+            foreach (var c in cables)
+            {
+                var mid = c.GetPosition(c.positionCount / 2);
+                Require(mid.z < -8 || Mathf.Abs(mid.x) > 7.2f, "cable over MART");
+                Debug.Log($"SORA H2 {c.name} from={c.GetPosition(0):F3} mid={mid:F3} to={c.GetPosition(c.positionCount - 1):F3}");
+            }
             Debug.Log($"SORA H2 PlayMode={EditorApplication.isPlaying} Unity={Application.unityVersion} model={twin.ModelId} NTR={twin.UsesNtrAnimation} actor={twin.DisplayName} height={body.height:F3} radius={body.radius:F3} step={body.stepOffset:F3}");
             foreach (var kv in package.Anchors)
             {

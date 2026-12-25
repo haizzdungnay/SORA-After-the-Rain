@@ -336,6 +336,7 @@ namespace Sora.AfterTheRain.Demo
             {
                 Vector3 inward = -side * sign;
                 Vector3 previous = default;
+                bool wasPost = false;
                 for (int i = 0; i < 8; i++)
                 {
                     float t = -56.25f + 22.5f * i;
@@ -349,7 +350,7 @@ namespace Sora.AfterTheRain.Demo
                     if (post != null)
                     {
                         at = new Vector3(post.X, post.Y, post.Z);
-                        height = 7.2f / 6.841f;
+                        height = (7.2f - at.y) / 6.841f;
                     }
                     else
                     {
@@ -357,13 +358,34 @@ namespace Sora.AfterTheRain.Demo
                         pole.localScale = new Vector3(1,height,1);
                     }
                     poles.Add(at + Vector3.up * (6.841f * height));
-                    if (i != 0)
+                    if (i != 0 && (post != null || wasPost))
+                    {
+                        // The north run ends on either side of MART. Only span the five PHO segments.
+                        var wire = street.Items.Find(w => w.Type == "wire" && w.X > at.x && w.X < previous.x &&
+                            Mathf.Abs(w.Z - at.z) < .25f);
+                        if (wire != null)
+                        {
+                            var start = poles[poles.Count - 1];
+                            var end = poles[poles.Count - 2];
+                            var cable = new GameObject(wire.Id).AddComponent<LineRenderer>();
+                            cable.transform.SetParent(root, false);
+                            cable.sharedMaterial = block;
+                            cable.generateLightingData = true;
+                            cable.widthMultiplier = wire.Dz;
+                            cable.positionCount = 25;
+                            for (int j = 0; j < cable.positionCount; j++)
+                            {
+                                float fraction = j / 24f;
+                                cable.SetPosition(j, Vector3.Lerp(start, end, fraction) - Vector3.up * (4 * .42f * fraction * (1 - fraction)));
+                            }
+                        }
+                    }
+                    else if (i != 0)
                     {
                         Vector3 mid = (previous + at) * .5f + forward * .093f;
-                        var span = (at - previous) * sign;
-                        span.y = 0;
-                        Place(root, "WireSpan", mid, h2 ? span : forward).localScale = new Vector3(1, height, Vector3.Distance(previous, at) / 18);
+                        Place(root, "WireSpan", mid, forward).localScale = new Vector3(1, height, Vector3.Distance(previous, at) / 18);
                     }
+                    wasPost = post != null;
                     previous = at;
                     if ((i + sign + 1) % 3 != 0)
                     {
