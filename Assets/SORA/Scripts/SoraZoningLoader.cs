@@ -374,7 +374,7 @@ namespace Sora.AfterTheRain.Demo
                     {
                         Id = id, X = x, Z = z, Dx = dx, Dz = dz,
                         Face = face, DoorX = doorX, DoorZ = doorZ,
-                        Model = model, BlockId = blockId, Front = front, ScaleX = sx, ScaleY = sy, ScaleZ = sz
+                        Origin = ReadOrigin(lo, pl, validation), Model = model, BlockId = blockId, Front = front, ScaleX = sx, ScaleY = sy, ScaleZ = sz
                     });
                 }
             }
@@ -1078,6 +1078,7 @@ namespace Sora.AfterTheRain.Demo
                 }
                 var group = new SoraZoningRimGroup { Id = id };
                 ParsePlacedItems(go["items"] as JArray, group.Items, seenItems, pl, validation, options);
+                ParsePlacedItems(go["marks"] as JArray, group.Marks, seenItems, pl, validation, options);
                 dest.Add(group);
             }
         }
@@ -1138,9 +1139,17 @@ namespace Sora.AfterTheRain.Demo
                     validation.AddError(pl + " (" + id + "): solid item encroaches SORA MART protected strip.");
                     continue;
                 }
+                float scale = 1, sag = 0;
+                float ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0;
+                if (io["scale"] != null && !TryReadPositiveFinite(io, "scale", out scale))
+                    validation.AddError(pl + ": invalid scale.");
+                if (io["sag"] != null && (!TryReadPositiveFinite(io, "sag", out sag) ||
+                    !TryReadVec3(io, "a", out ax, out ay, out az) || !TryReadVec3(io, "b", out bx, out by, out bz)))
+                    validation.AddError(pl + ": invalid cable.");
                 dest.Add(new SoraZoningPlacedItem
                 {
                     Id = id,
+                    Side = ReadString(io, "side"), Scale = scale, Sag = sag, A = new(ax, ay, az), B = new(bx, by, bz),
                     Type = ReadString(io, "type") ?? "prop", Rise = rise, Origin = ReadOrigin(io, pl, validation),
                     X = x, Y = y, Z = z, Yaw = yaw, Dx = dx, Dy = dy, Dz = dz,
                     Source = source,

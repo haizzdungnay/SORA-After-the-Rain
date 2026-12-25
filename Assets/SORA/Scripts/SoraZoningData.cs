@@ -28,6 +28,7 @@ namespace Sora.AfterTheRain.Demo
         public float Dz;
         public string Face;
         public string Front;
+        public SoraZoningPoint2 Origin;
         public float ScaleX, ScaleY, ScaleZ;
         public float DoorX;
         public float DoorZ;
@@ -189,7 +190,9 @@ namespace Sora.AfterTheRain.Demo
     public sealed class SoraZoningPlacedItem
     {
         public SoraZoningPoint2 Origin;
-        public float Rise;
+        public float Rise, Sag, Scale;
+        public string Side;
+        public UnityEngine.Vector3 A, B;
         public string Id;
         public string Type;
         public float X;
@@ -229,6 +232,7 @@ namespace Sora.AfterTheRain.Demo
 
     public sealed class SoraZoningRimGroup
     {
+        public readonly List<SoraZoningPlacedItem> Marks = new();
         public string Id;
         public readonly List<SoraZoningPlacedItem> Items = new List<SoraZoningPlacedItem>();
     }

@@ -220,7 +220,7 @@ namespace Sora.AfterTheRain.Demo
                     }
                     else
                     {
-                        int phase = id.StartsWith("B09-", StringComparison.Ordinal) && SoraCityFrontages.Available
+                        int phase = id.StartsWith("B09-", StringComparison.Ordinal) && (SoraCityFrontages.Available || SoraZoningRuntime.Placement(id) != null)
                             ? (id.Contains("-W-") ? 5 : 3) : 0;
                         kitName = HouseKitPool[(streetIndex + phase) % HouseKitPool.Length];
                         if (id.Contains("-S-"))
@@ -329,6 +329,8 @@ namespace Sora.AfterTheRain.Demo
                     {
                         pkg.Anchors.TryGetValue(id, out var anchor);
                         SoraZoningRuntime.FitLot(go.transform, lot, anchor);
+                        faceDir = Quaternion.Euler(0, SoraZoningMath.FaceToYaw(lot.Face), 0) * Vector3.forward;
+                        if (kitName == "House_08") faceDir = -faceDir;
                     }
                 }
             }

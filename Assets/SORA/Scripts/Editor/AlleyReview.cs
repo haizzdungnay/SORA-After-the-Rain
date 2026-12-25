@@ -305,9 +305,15 @@ namespace Sora.AfterTheRain.Demo.Editor
                 var parts = t.GetComponentsInChildren<MeshRenderer>(kind == "glbCulled").Where(Drawn).ToArray();
                 var face = model == "House_08" ? -t.forward : t.forward;
                 var pkg = SoraZoningRuntime.ActivePackage;
-                if (pkg != null && pkg.Anchors.TryGetValue(id, out var anchor))
+                if (pkg != null && model.StartsWith("House_") && pkg.Anchors.TryGetValue(id, out var anchor))
                     face = t.rotation * Quaternion.Euler(0, SoraZoningMath.LocalFrontToYaw(anchor.Front), 0) * Vector3.forward;
-                else if (id == "NE-02" && pkg != null && pkg.Layouts.ContainsKey("B05")) face = -t.forward;
+                else if (model.StartsWith("House_") && pkg != null)
+                {
+                    var block = SoraZoningMath.InferBlockForLotId(id);
+                    if (block != null && pkg.Layouts.TryGetValue(block, out var plan) &&
+                        plan.Lots.Find(l => l.Id == id)?.Front is string frontAxis)
+                        face = t.rotation * Quaternion.Euler(0, SoraZoningMath.LocalFrontToYaw(frontAxis), 0) * Vector3.forward;
+                }
                 Write(kind, id, model, site, t, face, MeshBounds(parts));
                 var walls = parts.Where(r => r.name.Contains("House_Wall") || r.name.StartsWith("LowerWall")).ToArray();
                 if (walls.Length == 0)
@@ -339,6 +345,12 @@ namespace Sora.AfterTheRain.Demo.Editor
             {
                 int split = t.name.IndexOf("_Lot_", StringComparison.Ordinal);
                 if (split > 0) Building(t, "lot", t.name.Substring(split + 5), t.name.Substring(0, split), t.parent.name);
+                if (t.name.StartsWith("Parking_XE-"))
+                {
+                    var car = t.GetChild(0);
+                    Write("vehicle", t.name.Substring(8), "Car", "Alley", t, t.forward,
+                        MeshBounds(car.GetComponentsInChildren<MeshRenderer>().Where(Drawn)));
+                }
                 if (t.name != "Car") continue;
                 var body = t.GetComponentsInChildren<MeshRenderer>()
                     .Where(r => Drawn(r) && r.name != "CarShadow" && r.name != "HeadlightHalo").ToArray();
@@ -438,7 +450,7 @@ namespace Sora.AfterTheRain.Demo.Editor
             tick = 0;
             if (++shot == views.Count)
             {
-                if (args.Contains("-h2Walk")) h2Walk = WalkH2();
+                if (args.Contains("-h2Walk") || args.Contains("-districtWalk")) h2Walk = WalkH2();
                 else EditorApplication.Exit(0);
             }
         }
@@ -447,6 +459,8 @@ namespace Sora.AfterTheRain.Demo.Editor
 
         static IEnumerator<int> WalkH2()
         {
+            bool full = args.Contains("-districtWalk");
+            bool portable = args.Contains("-alleyPortable");
             var package = SoraZoningRuntime.ActivePackage;
             var report = SoraZoningRuntime.LastReport;
             var body = twin.GetComponent<CharacterController>();
@@ -456,14 +470,77 @@ namespace Sora.AfterTheRain.Demo.Editor
                 if (!ok) failures.Add(label);
             }
             if (!EditorApplication.isPlaying || !body.enabled || !twin.UsesNtrAnimation ||
-                package == null || report == null || !report.Applied || !additions)
-                throw new InvalidOperationException("H2 requires Play Mode, local actor, GLBs and zoning");
-            var district = additions.transform.parent;
+                package == null || report == null || !report.Applied || (!portable && !additions))
+                throw new InvalidOperationException("Walk requires Play Mode, local actor and applied zoning");
+            var district = weather.transform.parent.Cast<Transform>().Single(t => t.name.StartsWith("SORA_CITY_"));
             var houses = district.GetComponentsInChildren<Transform>().Where(t => t.name.Contains("_Lot_"))
                 .ToDictionary(t => t.name.Split("_Lot_")[1]);
             var physical = district.GetComponentsInChildren<Collider>().Where(c => c.enabled && !c.isTrigger).ToArray();
-            Require(report.FallbackModelsUsed == 0 && report.SkippedOccupiedIds.Count == 0, "fallback/occupancy");
-            Require(report.LanesCreated == 6 && report.LotsCreated == 7 && report.AnchorsApplied == 6, "scope");
+            Require((portable ? !additions && report.FallbackModelsUsed > 0 : report.FallbackModelsUsed == 0)
+                && report.SkippedOccupiedIds.Count == 0, "fallback/occupancy");
+            if (full)
+            {
+                int Count(string prefix) => physical.Count(c => c.name.StartsWith(prefix, StringComparison.Ordinal));
+                var renderers = district.GetComponentsInChildren<MeshRenderer>().Where(Drawn).ToArray();
+                int kenney = renderers.Count(r => r.name.StartsWith("V05/KENNEY_CAR/"));
+                int shadows = renderers.Count(r => r.name == "CarShadow");
+                int halos = renderers.Count(r => r.name == "HeadlightHalo");
+                int lights = district.GetComponentsInChildren<Light>().Count(l => l.enabled && l.GetComponentInParent<SoraZoningTag>()?.VehicleId != null);
+                int poles = physical.Count(c => c.name.Contains("_post"));
+                int spans = district.GetComponentsInChildren<LineRenderer>().Count(t => t.name.Contains("_wire"));
+                int posts = district.Cast<Transform>().SelectMany(root => root.Cast<Transform>()).Count(t => t.name == "Pole");
+                int ends = Count("ROAD_BLOCK - ");
+                Require(report.ActiveBlockCount == 9 && report.LanesCreated == 19 && report.AnchorsApplied == 51 &&
+                    report.PropsMoved + report.PropsRemoved + report.PropsKept == 50, "district");
+                Require(package.Streets.Segments.Count == 40 && package.Streets.Nodes.Count == 16 && report.StreetItemsCreated == 1281 &&
+                    ends == 16 && posts == 128 && poles == 128 && spans == 239, "corridors");
+                Require(kenney == 0 && halos == 0 && lights == 0 && shadows == 6 && Count("VEHICLE - ") == 6 &&
+                    report.VehiclesWithdrawn == 43 && report.OptionalVansDisabled == 2, "parked fleet");
+                Debug.Log($"SORA GHEP portable={portable} blocks={report.ActiveBlockCount} lanes={report.LanesCreated} props={report.PropsMoved} anchors={report.AnchorsApplied} segments={package.Streets.Segments.Count} nodes={package.Streets.Nodes.Count} items={report.StreetItemsCreated} barriers={ends} poles={posts}/{poles} cables={spans} carBoxes={Count("VEHICLE - ")} shadows={shadows} Kenney={kenney} halos={halos} carLights={lights} fallback={report.FallbackModelsUsed}");
+                var flags = new List<string> { "name\tposition\tsize\train" };
+                foreach (var c in physical)
+                    flags.Add($"{c.name}\t{c.bounds.center:F5}\t{c.bounds.size:F5}\t{c.excludeLayers.value == ~0}");
+                File.WriteAllLines(output + "/physical.tsv",flags);
+                var inventory = new List<string> { "parent\tmodel\tposition\tforward\tscale" };
+                void Measure(Transform t) => inventory.Add($"{t.parent.name}\t{t.name}\t{t.position:F5}\t{t.forward:F5}\t{t.localScale:F5}");
+                if (additions)
+                    foreach (var site in additions.transform.Cast<Transform>().Where(t => t.gameObject.activeSelf))
+                        foreach (Transform t in site)
+                            if (t.GetComponentInChildren<MeshRenderer>(true)) Measure(t);
+                var overlay = district.Find(SoraZoningRuntime.OverlayRootName);
+                foreach (var root in district.Cast<Transform>().Where(r => r.Cast<Transform>().Any(t => t.name.Contains("_Lot_"))))
+                    foreach (Transform t in root) if (t.gameObject.activeSelf) Measure(t);
+                foreach (Transform t in overlay.Find(SoraZoningRuntime.VisualsName)) if (t.gameObject.activeSelf) Measure(t);
+                File.WriteAllLines(output + "/placed.tsv",inventory);
+                var walks = physical.Where(c => c.name.StartsWith("SIDEWALK/")).Select(c => c.name.Substring(9)).ToHashSet();
+                foreach (var item in package.Streets.Segments.SelectMany(s => s.Items).Concat(package.Streets.Nodes.SelectMany(n => n.Items)))
+                    if (item.Type is "sidewalk" or "ramp" or "landing") Require(walks.Contains(item.Id), item.Id);
+                if (additions)
+                {
+                    var covers = physical.Where(c => c.name.StartsWith("RIA-") && c.excludeLayers.value == ~0).ToArray();
+                    Require(covers.Length == 16 && covers.All(c => weather.IsSheltered(c.bounds.center + Vector3.down)), "rim roofs");
+                }
+                var oldFog = RenderSettings.fog;
+                var oldPosition = cam.transform.position;
+                var oldRotation = cam.transform.rotation;
+                var disabled = additions ? additions.transform.Cast<Transform>().Where(t => t.gameObject.activeSelf)
+                    .SelectMany(t => t.Cast<Transform>()).Where(t => !t.gameObject.activeSelf).ToArray() : Array.Empty<Transform>();
+                foreach (var t in disabled) t.gameObject.SetActive(true);
+                RenderSettings.fog = false;
+                cam.nearClipPlane = originalNearClip;
+                var levels = district.GetComponentsInChildren<LODGroup>();
+                foreach (var group in levels) group.ForceLOD(0);
+                cam.transform.SetPositionAndRotation(new Vector3(-5.5f,190,10.5f), Quaternion.Euler(90,0,0));
+                cam.fieldOfView = 64;
+                cam.aspect = 1;
+                SoraWeatherReview.Capture("tong-the",3200,3200,output);
+                cam.ResetAspect();
+                foreach (var group in levels) group.ForceLOD(-1);
+                cam.transform.SetPositionAndRotation(oldPosition,oldRotation);
+                RenderSettings.fog = oldFog;
+                foreach (var t in disabled) t.gameObject.SetActive(false);
+            }
+            else Require(report.LanesCreated == 6 && report.LotsCreated == 7 && report.AnchorsApplied == 6, "scope");
             var cables = district.GetComponentsInChildren<LineRenderer>().Where(c => c.name.StartsWith("H2-2_wire")).ToArray();
             Require(cables.Length == 5 && !district.GetComponentsInChildren<Transform>().Any(t => t.name == "WireSpan" &&
                 Mathf.Abs(t.position.x) < 8 && Mathf.Abs(t.position.z + 7.6f) < .5f), "wiring");
@@ -474,7 +551,7 @@ namespace Sora.AfterTheRain.Demo.Editor
                 Debug.Log($"SORA H2 {c.name} from={c.GetPosition(0):F3} mid={mid:F3} to={c.GetPosition(c.positionCount - 1):F3}");
             }
             Debug.Log($"SORA H2 PlayMode={EditorApplication.isPlaying} Unity={Application.unityVersion} model={twin.ModelId} NTR={twin.UsesNtrAnimation} actor={twin.DisplayName} height={body.height:F3} radius={body.radius:F3} step={body.stepOffset:F3}");
-            foreach (var kv in package.Anchors)
+            if (!portable) foreach (var kv in package.Anchors)
             {
                 var house = houses[kv.Key];
                 var a = kv.Value;
@@ -485,14 +562,14 @@ namespace Sora.AfterTheRain.Demo.Editor
                     c.name == kv.Key || c.transform.parent?.name == "CC0 storefront underlay " + kv.Key), "boxes " + kv.Key);
                 Debug.Log($"SORA H2 {kv.Key} baseY={baseY:F5} anchorDoor={door:F4} boxes={count} yaw={house.eulerAngles.y:F2} scale={house.localScale:F6}");
             }
-            foreach (var id in package.Models.Keys)
+            if (!portable) foreach (var id in package.Models.Keys)
             {
                 var site = additions.transform.Find(id);
                 Require(site && site.gameObject.activeInHierarchy && site.Find("House") &&
                     site.GetComponentsInChildren<MeshRenderer>(true).Any(Drawn), "GLB " + id);
             }
             Require(!physical.Any(c => c.name == "Car") && physical.Count(c => c.name.StartsWith("VEHICLE - XE-B")) == 2, "cars");
-            Require(weather.IsSheltered(new Vector3(-19.75f,1,13.4f)) && !weather.IsSheltered(new Vector3(-19,1,4.5f)) &&
+            Require((portable || weather.IsSheltered(new Vector3(-19.75f,1,13.4f))) && !weather.IsSheltered(new Vector3(-19,1,4.5f)) &&
                 weather.IsSheltered(new Vector3(0,1,-6.15f)) && !weather.IsSheltered(new Vector3(0,1,-10f)), "porch");
             Debug.Log($"SORA H2 porch={weather.IsSheltered(new Vector3(-19.75f,1,13.4f))} lane={weather.IsSheltered(new Vector3(-19,1,4.5f))} canopy={weather.IsSheltered(new Vector3(0,1,-6.15f))} road={weather.IsSheltered(new Vector3(0,1,-10))}");
             weather.Restore(new SoraWeatherState { kind = SoraWeatherKind.Rain, automaticCycle = false, rain = .65f, wetness = 1, puddles = .8f });
@@ -502,9 +579,11 @@ namespace Sora.AfterTheRain.Demo.Editor
             rig.SetTarget(twin.transform);
             Vector2 At() => new(twin.transform.position.x, twin.transform.position.z);
             var trace = new List<string> { "route\tstep\tposition\tgrounded\tcamera\tfirstPerson" };
+            int routes = 0;
             // Only reset between independent routes. Drive the real motor through every intermediate turn.
             IEnumerable<int> Route(string id, bool first, bool record, params (float x, float z)[] path)
             {
+                routes++;
                 var startAt = new Vector3(path[0].x, .14f, path[0].z);
                 Place(startAt);
                 var dir = new Vector3(path[1].x, 0, path[1].z) - new Vector3(startAt.x, 0, startAt.z);
@@ -528,7 +607,7 @@ namespace Sora.AfterTheRain.Demo.Editor
                         peak = Mathf.Max(peak, twin.transform.position.y);
                         steps++;
                         trace.Add(FormattableString.Invariant($"{id}\t{steps}\t{twin.transform.position:F4}\t{body.isGrounded}\t{cam.transform.position:F3}\t{rig.FirstPerson}"));
-                        if (record || steps % 12 == 0) yield return 0;
+                        if (record || steps % (full ? 60 : 12) == 0) yield return 0;
                         if (record && steps == 52)
                             SoraWeatherReview.Capture(id + "-walk", 1920, 1080, output);
                     }
@@ -541,7 +620,7 @@ namespace Sora.AfterTheRain.Demo.Editor
                     if (error > .06f) break;
                 }
                 for (int i = 0; i < 8; i++) twin.Move(Vector3.zero, 0, false, 0, 1f/30);
-                if (record) for (int i = 0; i < 8; i++) yield return 0;
+                if (record || full) for (int i = 0; i < (record ? 8 : 2); i++) yield return 0;
                 float eye = Vector3.Distance(cam.transform.position, twin.transform.position + Vector3.up * 1.61f);
                 bool reached = error <= .06f && body.isGrounded && twin.transform.position.y > -.15f;
                 if (id.StartsWith("SE-01")) reached &= peak > .08f;
@@ -552,13 +631,15 @@ namespace Sora.AfterTheRain.Demo.Editor
                     SoraWeatherReview.Capture(id, 1920, 1080, output);
                 }
                 Require(reached, id);
+                if (!reached) Debug.LogWarning($"Blocked {id} at {twin.transform.position:F3}: " +
+                    string.Join(", ", Physics.OverlapSphere(twin.transform.position + Vector3.up * .65f,.72f).Select(c => c.name)));
                 Debug.Log(FormattableString.Invariant($"SORA H2 route={id} ok={reached} from={startAt:F3} end={twin.transform.position:F4} steps={steps} peakY={peak:F4} errXZ={error:F4} grounded={body.isGrounded} first={rig.FirstPerson} eyeDelta={eye:F3} rain={weather.State.rain:F2} particles={weather.Rain.particleCount}"));
             }
             foreach (var first in new[] { false, true })
             {
                 string mode = first ? "-1P" : "-3P";
-                foreach (var step in Route("SE-01"+mode, first, true, (3.154f,-15.6f), (3.154f,-20.59f))) yield return step;
-                foreach (var step in Route("NE-03"+mode, first, true, (12.95f,15.06f), (10.32f,15.06f), (10.32f,15.42f), (9.90f,15.42f))) yield return step;
+                if (!portable) foreach (var step in Route("SE-01"+mode, first, true, (3.154f,-15.6f), (3.154f,-20.59f))) yield return step;
+                if (!portable) foreach (var step in Route("NE-03"+mode, first, true, (12.95f,15.06f), (10.32f,15.06f), (10.32f,15.42f), (9.90f,15.42f))) yield return step;
                 foreach (var step in Route("MART"+mode, first, true, (0,-10), (0,-3.7f))) yield return step;
             }
             foreach (float z in new[] { 4.2f, 5f })
@@ -575,7 +656,52 @@ namespace Sora.AfterTheRain.Demo.Editor
                 }
             foreach (float z in new[] { -8.35f, -15.65f })
                 foreach (var step in Route(z < -12 ? "South" : "North",false,false,(-23.4f,z),(12.4f,z))) yield return step;
-            for (int i = 0; i < 2; i++)
+            if (full)
+            {
+                // Traverse every segment and every intersection along both axes.
+                foreach (int i in Enumerable.Range(0,4))
+                {
+                    float x = -73 + 45*i, z = -57 + 45*i;
+                    foreach (var step in Route($"H{i+1}",true,false,(-87,z),(76,z))) yield return step;
+                    foreach (var step in Route($"V{i+1}",false,false,(x,-71),(x,92))) yield return step;
+                }
+                foreach (var x in new[] { -84f, 73f })
+                foreach (var z in new[] { -65f, 87f })
+                {
+                    float offset = z < 0 ? -3 : 2;
+                    foreach (var step in Route($"Corner-{x}-{z}",false,false,(x,z - offset),(x,z),(x,z+offset),
+                        (x+(x < 0 ? 3 : -3),z+offset))) yield return step;
+                }
+                int index = Array.IndexOf(args, "-districtRoutes");
+                if (index >= 0)
+                {
+                    foreach (var line in File.ReadLines(args[index+1]))
+                    {
+                        string[] fields = line.Split('\t');
+                        if (fields.Length < 5 || fields.Length % 2 == 0 || fields.Length > 31 || !Regex.IsMatch(fields[0], @"\A[A-Za-z0-9-]+\z"))
+                            throw new InvalidDataException("Invalid walk route");
+                        var path = new (float,float)[fields.Length / 2];
+                        float Read(int i)
+                        {
+                            float f = float.Parse(fields[i], System.Globalization.CultureInfo.InvariantCulture);
+                            if (!float.IsFinite(f) || Mathf.Abs(f) > 100) throw new InvalidDataException(fields[0]);
+                            return f;
+                        }
+                        for (int i = 0; i < path.Length; i++) path[i] = (Read(2*i+1),Read(2*i+2));
+                        foreach (var step in Route(fields[0],false,false,path)) yield return step;
+                    }
+                }
+                if (!portable) foreach (var kv in package.Anchors.Where(a => a.Value.Model == "House_04"))
+                {
+                    var t = houses[kv.Key];
+                    var landing = t.TransformPoint(3.969f,0,-1.85f);
+                    var start = t.TransformPoint(3.969f,0,0);
+                    if (Mathf.Abs(t.forward.x) > .5f) start.x = -73 + 45 * Mathf.Round((start.x+73)/45) - 3.6f*t.forward.x;
+                    else start.z = -57 + 45 * Mathf.Round((start.z+57)/45) - 3.6f*t.forward.z;
+                    foreach (var step in Route("Stairs-"+kv.Key,false,false,(start.x,start.z),(landing.x,landing.z),(start.x,start.z))) yield return step;
+                }
+            }
+            if (!portable) for (int i = 0; i < 2; i++)
             {
                 if (i == 1)
                 {
@@ -589,10 +715,10 @@ namespace Sora.AfterTheRain.Demo.Editor
                 }
                 foreach (var step in Route("Stairs"+i,false,false,(3.154f,-15.6f),(3.154f,-24.2f),(3.154f,-15.6f))) yield return step;
             }
-            foreach (var step in Route("Second-NE-03",false,true,(12.95f,15.06f),(10.32f,15.06f),(10.32f,15.42f),(9.9f,15.42f))) yield return step;
+            if (!portable) foreach (var step in Route("Second-NE-03",false,true,(12.95f,15.06f),(10.32f,15.06f),(10.32f,15.42f),(9.9f,15.42f))) yield return step;
             File.WriteAllLines(output + "/walk.tsv", trace);
-            if (failures.Count > 0) throw new InvalidOperationException("H2 failed: " + string.Join(", ", failures));
-            Debug.Log($"SORA H2 PASS 27 routes, tracked motor steps={trace.Count-1}, draws={UnityStats.drawCalls}, triangles={UnityStats.triangles}");
+            if (failures.Count > 0) throw new InvalidOperationException("Walk failed: " + string.Join(", ", failures));
+            Debug.Log($"SORA {(full ? "GHEP" : "H2")} PASS {routes} routes, tracked motor steps={trace.Count-1}, draws={UnityStats.drawCalls}, triangles={UnityStats.triangles}");
         }
 
         static void Place(Vector3 position)

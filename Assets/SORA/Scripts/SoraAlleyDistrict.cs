@@ -91,13 +91,23 @@ namespace Sora.AfterTheRain.Demo
         {
             int i = lots++ % widths.Length;
             if (label.StartsWith("Lot_B09-") && SoraCityFrontages.Available) i = (i + 2) % widths.Length;
+            var lot = SoraZoningRuntime.Placement(ExtractLotId(label));
+            if (lot != null && lot.Model.Length == 6 && lot.Model.StartsWith("House") && lot.Model[5] is >= 'A' and <= 'D')
+                i = lot.Model[5] - 'A';
             currentLotId = ExtractLotId(label);
             var house = Place(root, "House" + (char)('A' + i), center, face);
             house.name += "_" + label;
             house.localScale = new Vector3(width / widths[i], 1, depth / 10);
+            if (lot != null)
+            {
+                if (lot.Model == "House" + (char)('A' + i)) SoraZoningRuntime.FitLot(house, lot, null);
+                else SoraZoningRuntime.FitPortable(house, lot);
+                SoraZoningRuntime.OpenGate(house, lot);
+            }
             var door = house.TransformPoint(new Vector3(gates[i], 1.88f, 4.2f));
             Spill(house, door, amber, 3.6f, 4.9f);
-            Garden(root, center, face, width, depth, gates[i] > 0 ? -1 : 1);
+            if (lot == null || Local && lot.BlockId == "B03") Garden(root, center, face, width, depth, gates[i] > 0 ? -1 : 1);
+            else drops.Add(house.position + Vector3.up * 4.63f);
             currentLotId = null;
         }
 
@@ -170,6 +180,8 @@ namespace Sora.AfterTheRain.Demo
                 Place(root, "NoticeBoard", wall + face * .38f - side * (span - .74f), face);
             }
             Garden(root, garden, face, width, depth, sign);
+            if (SoraZoningRuntime.Placement(currentLotId) != null)
+                drops[drops.Count - 1] = center + face * (front - .1f) + Vector3.up * Mathf.Min(walls.max.y - .35f, 4.63f);
             currentLotId = null;
         }
 
@@ -224,6 +236,8 @@ namespace Sora.AfterTheRain.Demo
                 else if (r.name.StartsWith("V05/KENNEY_CAR/"))
                     r.transform.position += Vector3.up * (Surface(r.bounds.center) - .02f);
             }
+            var plan = SoraZoningRuntime.ActivePackage?.Streets;
+            bool full = plan?.Segments.Count == 40;
             bool frontages = SoraCityFrontages.Available;
             foreach (var box in city.GetComponentsInChildren<BoxCollider>())
             {
@@ -283,13 +297,40 @@ namespace Sora.AfterTheRain.Demo
                 }
             }
 
-            foreach (float c in SoraCityStreetProps.RoadCenters)
+            if (full)
+            {
+                foreach (var r in renderers)
+                    if (r.name.StartsWith("V04/CROSSING/")) r.enabled = false;
+                foreach (var segment in plan.Segments)
+                foreach (var post in segment.Items)
+                {
+                    if (post.Type != "pole") continue;
+                    var at = new Vector3(post.X, post.Y, post.Z);
+                    Vector3 inward = post.Side switch
+                    {
+                        "E" => Vector3.left, "W" => Vector3.right, "N" => Vector3.back, _ => Vector3.forward
+                    };
+                    var axis = Vector3.Cross(Vector3.up, inward);
+                    var pole = Place(root, "Pole", at, axis);
+                    pole.localScale = new Vector3(1, (post.Dy - .12f) / 6.841f, 1);
+                    poles.Add(pole.TransformPoint(0, 6.841f, 0));
+                    if (poles.Count % 3 != 0)
+                    {
+                        var arm = Place(root, "Streetlight", at, inward);
+                        Card(arm, halo, new Vector3(0,4.23f,1.08f)).localScale = Vector3.one * 2.1f;
+                        Spill(arm, arm.TransformPoint(0,4.02f,1.08f), new Color(1,.65f,.31f),19,11);
+                    }
+                    if (poles.Count % 3 == 1) Place(root, "Mirror", at + Vector3.up * 2.15f + inward * .42f, inward + axis);
+                }
+            }
+            else foreach (float c in SoraCityStreetProps.RoadCenters)
             {
                 Corridor(root, roads, new Vector3(17 - c, 0, -12), Vector3.forward, Surface);
                 Corridor(root, roads, new Vector3(17, 0, -12 + c), Vector3.left, Surface);
             }
             foreach (var end in drops)
             {
+                if (poles.Count == 0) break;
                 Vector3 nearest = poles[0];
                 foreach (var p in poles)
                     if ((p - end).sqrMagnitude < (nearest - end).sqrMagnitude) nearest = p;

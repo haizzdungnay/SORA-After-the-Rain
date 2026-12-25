@@ -196,6 +196,12 @@ namespace Sora.AfterTheRain.Demo
                 : SoraZoningLoader.LoadFromFiles(new[] { path }, out pkg, out validation, options);
             if (ok)
             {
+                if (pkg.Layouts.Count == 9 && options.AllowPrivateGlbLoading &&
+                    !SoraCityFrontages.Complete(pkg, options.AllowedAssetRoot ?? Path.GetDirectoryName(Path.GetFullPath(pkg.SourceFiles[0]))))
+                {
+                    Debug.LogWarning("SORA ZONING: incomplete frontage pack, using district fallback.");
+                    options.AllowPrivateGlbLoading = false;
+                }
                 ActivePackage = pkg;
                 ActiveOptions = options;
             }
@@ -499,7 +505,17 @@ namespace Sora.AfterTheRain.Demo
                 package.Anchors.TryGetValue(lot.Id, out anchor);
                 if (anchor != null) handledAnchors.Add(lot.Id);
 
-                if (SoraZoningMath.NewLotIdRegex.IsMatch(lot.Id))
+                if (!local && layout.Sites != null && (lot.Id.StartsWith("NHA-") || SoraZoningMath.NewLotIdRegex.IsMatch(lot.Id)))
+                {
+                    var house = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("Alley/Prefabs/HouseA"), visualsRoot).transform;
+                    house.name = "HouseA_Lot_" + lot.Id;
+                    FitPortable(house, lot);
+                    OpenGate(house, lot);
+                    Wall(house, lot, collidersRoot, owner, report);
+                    report.FallbackModelsUsed++;
+                    report.LotsCreated++;
+                }
+                else if (SoraZoningMath.NewLotIdRegex.IsMatch(lot.Id))
                 {
                     SoraZoningModelSpec modelSpec;
                     package.Models.TryGetValue(lot.Model, out modelSpec);
@@ -570,7 +586,7 @@ namespace Sora.AfterTheRain.Demo
                     report.PropsKept++;
                     continue;
                 }
-                if (local) { report.PropsMoved++; continue; } // paired boxes and models are in the replacement sites
+                if (layout.Sites != null) { if (prop.Action == "remove") report.PropsRemoved++; else report.PropsMoved++; continue; } // paired boxes and models are in the replacement sites
                 marker.SuppressedPropIds.Add(prop.Id);
                 SuppressExistingPropObject(city, prop.Id);
                 if (prop.Action == "remove")
@@ -600,17 +616,33 @@ namespace Sora.AfterTheRain.Demo
                     }
                     if (!item && ep.Model == "NoticeBoard")
                         item = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("Alley/Prefabs/NoticeBoard"), visualsRoot).transform;
+                    if (!item && !local)
+                    {
+                        if (!SoraZoningMath.SafeIdRegex.IsMatch(ep.Model)) continue;
+                        var prefab = Resources.Load<GameObject>("Alley/Prefabs/" + ep.Model);
+                        if (!prefab) continue;
+                        item = UnityEngine.Object.Instantiate(prefab, visualsRoot).transform;
+                        item.name = ep.Model;
+                    }
                     if (!item) { Debug.LogWarning("SORA ZONING missing " + ep.Id); continue; }
+                    item.gameObject.SetActive(true);
                     item.SetPositionAndRotation(new Vector3(ep.X, ep.Y, ep.Z), Quaternion.Euler(0, ep.Yaw, 0));
                     if (ep.Scale > 0) item.localScale = Vector3.one * ep.Scale;
                     report.ExtraPropsCreated++;
                     continue;
                 }
                 if (ep.Action == "remove") continue;
+                if (ep.Model == "CedarRail")
+                {
+                    CreateSurfaceSlab(surfacesRoot, ep.Id, new Vector3(ep.X,ep.Y+ep.Dy/2,ep.Z), 0,
+                        new Vector3(ep.Dx,ep.Dy,ep.Dz), "Alley/Cedar", false);
+                    report.ExtraPropsCreated++;
+                    continue;
+                }
                 bool solid = ep.Collision == "solid";
                 PlacePropVisualAndOptionalCollider(owner, visualsRoot, collidersRoot,
                     ep.Id, ep.Model, new Vector3(ep.X, ep.Y, ep.Z), ep.Yaw,
-                    new Vector3(ep.Dx, ep.Dy, ep.Dz), solid, report);
+                    new Vector3(ep.Dx, ep.Dy, ep.Dz), solid, report, ep.Scale);
                 report.ExtraPropsCreated++;
             }
 
@@ -756,12 +788,79 @@ namespace Sora.AfterTheRain.Demo
             }
         }
 
+        internal static SoraZoningLot Placement(string id)
+        {
+            if (id == null || ActivePackage == null) return null;
+            string block = SoraZoningMath.InferBlockForLotId(id);
+            return block != null && ActiveOptions.AllowsBlock(block) && ActivePackage.Layouts.TryGetValue(block, out var layout)
+                ? layout.Lots.Find(l => l.Id == id && l.ScaleY > 0) : null;
+        }
+
+        internal static void OpenGate(Transform house, SoraZoningLot lot)
+        {
+            bool garden = lot.Id.StartsWith("B09-INNER-");
+            float door = house.InverseTransformPoint(new Vector3(lot.DoorX,0,lot.DoorZ)).x;
+            foreach (var part in house.GetComponentsInChildren<Transform>())
+            {
+                if (lot.Id == "B07-INNER-2" && house.name.StartsWith("HouseC_"))
+                {
+                    if (part.name == "Gateposts_EnamelCaaa699R43M0") part.gameObject.SetActive(false);
+                    continue;
+                }
+                if (part.name == "Gate" || !garden && part.name is "Gateposts" or "Mailbox" or "Plaque" or "Fence" ||
+                    lot.BlockId == "B06" && part.name is "Ground" or "Boundary")
+                    part.gameObject.SetActive(false);
+                else if (garden && part.name is "Gateposts" or "Mailbox" or "Plaque")
+                {
+                    var p = part.localPosition;
+                    p.x = door + (p.x - door) * 1.26f;
+                    part.localPosition = p;
+                    var scale = part.localScale;
+                    scale.x *= 1.26f;
+                    part.localScale = scale;
+                }
+            }
+        }
+
+        internal static void FitPortable(Transform house, SoraZoningLot lot)
+        {
+            house.SetPositionAndRotation(new Vector3(lot.X,-.001f,lot.Z), Quaternion.Euler(0,SoraZoningMath.FaceToYaw(lot.Face),0));
+            house.localScale = Vector3.one;
+            var bounds = new Bounds(house.position, Vector3.zero);
+            foreach (var r in house.GetComponentsInChildren<MeshRenderer>()) bounds.Encapsulate(r.bounds);
+            float x = lot.Dx / Mathf.Max(.1f, bounds.size.x), z = lot.Dz / Mathf.Max(.1f, bounds.size.z);
+            bool turn = lot.Face is "W" or "E";
+            house.localScale = new Vector3(turn ? z : x, 1, turn ? x : z) * .96f;
+        }
+
+        // Only active ground-floor walls participate. Fences, balconies and roof edges cannot block a lane.
+        static void Wall(Transform house, SoraZoningLot lot, Transform solids, SoraDemoCore owner, SoraZoningApplyReport report)
+        {
+            Bounds bounds = default;
+            foreach (var r in house.GetComponentsInChildren<MeshRenderer>())
+            {
+                if (!r.name.StartsWith("LowerWall") && !r.name.Contains("House_Wall")) continue;
+                if (bounds.size == Vector3.zero) bounds = r.bounds;
+                else bounds.Encapsulate(r.bounds);
+            }
+            if (bounds.size == Vector3.zero) throw new InvalidDataException("No walls for " + lot.Id);
+            var at = bounds.center;
+            var size = bounds.size;
+            at.y = size.y / 2 - .001f;
+            if (IsOccupiedByTwin(owner, at.x, at.z, size.x, size.z)) report.SkippedOccupiedIds.Add(lot.Id);
+            else
+            {
+                CreateBoxCollider(solids, lot.Id, at, size, 0, false);
+                report.SolidCollidersCreated++;
+            }
+        }
+
         internal static void FitLot(Transform house, SoraZoningLot lot, SoraZoningAnchor anchor)
         {
             var front = anchor?.Front ?? lot.Front ?? SoraZoningMath.DefaultLocalFrontForModel(lot.Model);
             float yaw = SoraZoningMath.ComputeWorldYaw(lot.Face, front, anchor?.YawFix ?? 0);
             float y = -.001f - (anchor?.BaseY ?? 0) * lot.ScaleY;
-            house.SetPositionAndRotation(new Vector3(lot.X, y, lot.Z), Quaternion.Euler(0, yaw, 0));
+            house.SetPositionAndRotation(new Vector3(lot.Origin?.X ?? lot.X, y, lot.Origin?.Z ?? lot.Z), Quaternion.Euler(0, yaw, 0));
             house.localScale = new Vector3(lot.ScaleX, lot.ScaleY, lot.ScaleZ);
         }
 
@@ -811,8 +910,17 @@ namespace Sora.AfterTheRain.Demo
 
             if (lot != null && lot.ScaleY > 0)
             {
-                if (!buildingGo || !buildingGo.name.StartsWith(lot.Model + "_Lot_", StringComparison.Ordinal))
-                    return; // Keep original proxy when the matching private kit is unavailable.
+                if (!buildingGo) throw new InvalidDataException("Missing lot " + lot.Id);
+                if (!buildingGo.name.StartsWith(lot.Model + "_Lot_", StringComparison.Ordinal))
+                {
+                    FitPortable(buildingGo.transform, lot);
+                    DisableLegacyLotCollider(city, lotId);
+                    Wall(buildingGo.transform, lot, collidersRoot, owner, report);
+                    report.FallbackModelsUsed++;
+                    return;
+                }
+                targetCenter.x = lot.Origin?.X ?? lot.X;
+                targetCenter.z = lot.Origin?.Z ?? lot.Z;
                 FitLot(buildingGo.transform, lot, anchor);
                 scale = buildingGo.transform.localScale;
                 targetY = buildingGo.transform.position.y;
@@ -824,6 +932,14 @@ namespace Sora.AfterTheRain.Demo
                 if (lot != null) buildingGo.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             }
 
+            if (anchor == null && lot != null && lot.ScaleY > 0)
+            {
+                DisableLegacyLotCollider(city, lotId);
+                Wall(buildingGo.transform, lot, collidersRoot, owner, report);
+                foreach (var item in attachedDecor)
+                    if (item.name is "Fence" or "Gate" || item.name == "Window" && item.transform.position.y < 2.2f)
+                        item.SetActive(false);
+            }
             // If anchor replaces collision boxes or adjusts height, hide old plinths/fences tagged to this lot.
             if (anchor != null && anchor.Decision == "adjust")
             {
@@ -917,6 +1033,13 @@ namespace Sora.AfterTheRain.Demo
                 {
                     var car = UnityEngine.Object.Instantiate(fallbackCar, go.transform, false);
                     car.name = spot.Model;
+                    bool turn = Mathf.Abs(Mathf.Sin(spot.Yaw * Mathf.Deg2Rad)) > .5f;
+                    float width = turn ? spot.Dz : spot.Dx, length = turn ? spot.Dx : spot.Dz;
+                    var bounds = new Bounds(go.transform.position, Vector3.zero);
+                    foreach (var r in car.GetComponentsInChildren<MeshRenderer>()) bounds.Encapsulate(r.bounds);
+                    var size = bounds.size;
+                    car.transform.localScale = new Vector3(width / (turn ? size.z : size.x), spot.Dy / size.y, length / (turn ? size.x : size.z));
+                    report.FallbackModelsUsed++;
                     StripColliders(car);
                 }
                 else
@@ -931,7 +1054,7 @@ namespace Sora.AfterTheRain.Demo
                     shade.name = "CarShadow";
                     shade.transform.SetParent(go.transform, false);
                     shade.transform.localPosition = new Vector3(0f, 0.01f, 0f);
-                    shade.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    shade.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                     shade.transform.localScale = new Vector3(spot.Dx * 1.15f, spot.Dz * 1.15f, 1f);
                     shade.GetComponent<MeshRenderer>().sharedMaterial = shadowMat;
                     StripColliders(shade);
@@ -956,7 +1079,7 @@ namespace Sora.AfterTheRain.Demo
                 }
                 else
                 {
-                    CreateBoxCollider(collidersRoot, "ParkingCol_" + spot.Id,
+                    CreateBoxCollider(collidersRoot, "VEHICLE - " + spot.Id,
                         new Vector3(spot.X, spot.Y + spot.Dy * 0.5f, spot.Z),
                         new Vector3(spot.Dx, spot.Dy, spot.Dz), 0f, false);
                     report.SolidCollidersCreated++;
@@ -975,13 +1098,15 @@ namespace Sora.AfterTheRain.Demo
             SoraZoningLoadOptions options,
             SoraZoningApplyReport report)
         {
+            bool full = streets.Segments.Count == 40;
+            var materials = new Dictionary<string, Material>();
             foreach (var seg in streets.Segments)
             {
                 bool h2 = seg.Id == "H2-2" && seg.Items.Exists(i => i.Type == "pole" && i.Origin != null);
                 foreach (var item in seg.Items)
                 {
-                    if (h2)
-                        PlaceH2(item, surfacesRoot, collidersRoot);
+                    if (h2 || full)
+                        PlaceStreet(item, surfacesRoot, collidersRoot, materials, full);
                     else PlaceGenericItem(owner, item, visualsRoot, collidersRoot, rainCoversRoot, surfacesRoot, report);
                     report.StreetItemsCreated++;
                 }
@@ -990,18 +1115,41 @@ namespace Sora.AfterTheRain.Demo
             {
                 foreach (var item in node.Items)
                 {
-                    PlaceGenericItem(owner, item, visualsRoot, collidersRoot, rainCoversRoot, surfacesRoot, report);
+                    if (full) PlaceStreet(item, surfacesRoot, collidersRoot, materials, true);
+                    else PlaceGenericItem(owner, item, visualsRoot, collidersRoot, rainCoversRoot, surfacesRoot, report);
                     report.StreetItemsCreated++;
                 }
             }
         }
 
-        // Reuse continuous EW_0 asphalt and the spans connected by Corridor.
-        static void PlaceH2(SoraZoningPlacedItem item, Transform surfaces, Transform solids)
+        // V03/V04 already provide continuous asphalt. PHO gives world extents, not local box sizes.
+        static void PlaceStreet(SoraZoningPlacedItem item, Transform surfaces, Transform solids,
+            Dictionary<string, Material> materials, bool full)
         {
-            if (item.Type is "road" or "wire") return;
+            if (item.Type == "road") return;
+            if (item.Type == "wire")
+            {
+                if (!full || item.Sag == 0) return;
+                var line = MakeChild(surfaces, item.Id).gameObject.AddComponent<LineRenderer>();
+                line.sharedMaterial = Resources.Load<Material>("Alley/Block");
+                line.generateLightingData = true;
+                line.widthMultiplier = Mathf.Min(item.Dx, item.Dz);
+                line.positionCount = 17;
+                for (int i = 0; i <= 16; i++)
+                {
+                    float t = i / 16f;
+                    line.SetPosition(i, Vector3.Lerp(item.A, item.B, t) - Vector3.up * (4 * item.Sag * t * (1 - t)));
+                }
+                return;
+            }
             var at = new Vector3(item.X, item.Y, item.Z);
-            bool walk = item.Type is "sidewalk" or "ramp";
+            if (full && item.Type == "pole")
+            {
+                CreateBoxCollider(solids, item.Id, at + Vector3.up * item.Dy / 2,
+                    new Vector3(item.Dx, item.Dy, item.Dz), 0, false);
+                return;
+            }
+            bool walk = item.Type is "sidewalk" or "ramp" or "landing";
             bool post = item.Type == "pole";
             var go = GameObject.CreatePrimitive(post ? PrimitiveType.Cylinder : PrimitiveType.Cube);
             go.name = walk ? "SIDEWALK/" + item.Id : item.Id;
@@ -1009,17 +1157,23 @@ namespace Sora.AfterTheRain.Demo
             var r = go.GetComponent<MeshRenderer>();
             if (walk)
             {
-                float length = Mathf.Sqrt(item.Dx * item.Dx + item.Rise * item.Rise);
-                var slope = Quaternion.Euler(0, 0, Mathf.Atan2(item.Rise, item.Dx) * Mathf.Rad2Deg);
+                bool alongZ = item.Side is "W" or "E";
+                float run = alongZ ? item.Dz : item.Dx;
+                float length = Mathf.Sqrt(run * run + item.Rise * item.Rise);
+                float angle = Mathf.Atan2(item.Rise, run) * Mathf.Rad2Deg;
+                var slope = alongZ ? Quaternion.Euler(-angle,0,0) : Quaternion.Euler(0,0,angle);
                 go.transform.SetPositionAndRotation(at - slope * Vector3.up * .06f, slope);
-                go.transform.localScale = new Vector3(length, .12f, item.Dz);
+                go.transform.localScale = alongZ ? new Vector3(item.Dx,.12f,length) : new Vector3(length,.12f,item.Dz);
                 r.sharedMaterial = Resources.Load<Material>("Alley/Pavers");
                 return;
             }
             go.GetComponent<Collider>().enabled = false;
-            bool paint = item.Type is "centerLine" or "stopLine";
-            r.sharedMaterial = MakeFallbackLitMaterial(item.Material, item.Type == "centerLine" ?
-                new Color(.96f,.55f,.12f) : paint ? Color.white : new Color(.19f,.21f,.23f));
+            bool paint = item.Type is "centerLine" or "stopLine" or "crosswalk";
+            string key = item.Material ?? item.Type;
+            if (!materials.TryGetValue(key, out var mat))
+                materials[key] = mat = MakeFallbackLitMaterial(key, item.Type == "centerLine" ?
+                    new Color(.96f,.55f,.12f) : paint ? Color.white : new Color(.19f,.21f,.23f));
+            r.sharedMaterial = mat;
             if (post)
             {
                 at.y += item.Dy / 2;
@@ -1031,6 +1185,15 @@ namespace Sora.AfterTheRain.Demo
             go.transform.position = at + Vector3.up * (paint ? 0 : .002f);
             go.transform.localScale = new Vector3(item.Dx, .002f, item.Dz);
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (item.Type == "crosswalk")
+            {
+                bool alongX = item.Dx > item.Dz;
+                var step = (alongX ? Vector3.right : Vector3.forward) * .8f;
+                go.transform.localScale = new Vector3(alongX ? .4f : item.Dx,.002f,alongX ? item.Dz : .4f);
+                go.transform.position = at - 3 * step;
+                for (int n = -2; n <= 3; n++)
+                    UnityEngine.Object.Instantiate(go, at + n * step, Quaternion.identity, surfaces);
+            }
         }
 
         private static void ApplyRim(
@@ -1048,9 +1211,53 @@ namespace Sora.AfterTheRain.Demo
             groups.AddRange(rim.Corners);
             foreach (var group in groups)
             {
+                bool local = options.AllowPrivateGlbLoading && SoraCityFrontages.Available;
+                foreach (var mark in group.Marks)
+                {
+                    bool bed = mark.Type == "bed";
+                    if (!bed && !local) continue;
+                    var face = MakeChild(visualsRoot, mark.Id);
+                    face.SetPositionAndRotation(new Vector3(mark.X,mark.Y + .002f,mark.Z), Quaternion.Euler(90,0,0));
+                    face.localScale = new Vector3(mark.Dx,mark.Dz,1);
+                    face.gameObject.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+                    var r = face.gameObject.AddComponent<MeshRenderer>();
+                    r.sharedMaterial = Resources.Load<Material>(bed ? "Alley/Pavers" : "Alley/Plaster");
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    if (bed)
+                    {
+                        var tint = new MaterialPropertyBlock();
+                        tint.SetVector("_PavingTint", new Vector4(.59f,.91f,.59f,1));
+                        r.SetPropertyBlock(tint);
+                    }
+                }
                 foreach (var item in group.Items)
                 {
-                    PlaceGenericItem(owner, item, visualsRoot, collidersRoot, rainCoversRoot, visualsRoot, report);
+                    if (item.Type == "frontage" || !local && item.Type == "endPost") continue; // GLB and its trunk, legs and rain cover belong to one site.
+                    if (item.Source != null && item.Source.StartsWith("Alley/Prefabs/", StringComparison.Ordinal))
+                    {
+                        var prefab = TryLoadAllowedPrefab(item.Source);
+                        if (!prefab) throw new InvalidDataException(item.Source);
+                        var pivot = new Vector3(item.Origin?.X ?? item.X, item.Y, item.Origin?.Z ?? item.Z);
+                        var instance = UnityEngine.Object.Instantiate(prefab, pivot, Quaternion.Euler(0,item.Yaw,0),visualsRoot);
+                        instance.name = item.Id;
+                        instance.transform.localScale = Vector3.one * item.Scale;
+                        StripColliders(instance);
+                        if (item.Collision == "solid" && !IsOccupiedByTwin(owner,item.X,item.Z,item.Dx,item.Dz))
+                            CreateBoxCollider(collidersRoot,item.Id,new Vector3(item.X,item.Y + item.Dy/2,item.Z),
+                                new Vector3(item.Dx,item.Dy,item.Dz),0,false);
+                    }
+                    else if (item.Type is "endPost" or "handoverMark")
+                    {
+                        if (item.Type == "endPost" && IsOccupiedByTwin(owner,item.X,item.Z,item.Dx,item.Dz)) continue;
+                        var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        cube.name = item.Id;
+                        cube.transform.SetParent(visualsRoot,false);
+                        cube.transform.position = new Vector3(item.X,item.Y + item.Dy/2,item.Z);
+                        cube.transform.localScale = new Vector3(item.Dx,item.Dy,item.Dz);
+                        cube.GetComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>(item.Type == "endPost" ? "Alley/Block" : "Alley/Plaster");
+                        cube.GetComponent<Collider>().enabled = item.Type == "endPost";
+                    }
+                    else PlaceGenericItem(owner, item, visualsRoot, collidersRoot, rainCoversRoot, visualsRoot, report);
                     report.RimItemsCreated++;
                 }
             }
@@ -1096,7 +1303,7 @@ namespace Sora.AfterTheRain.Demo
             float yaw,
             Vector3 size,
             bool solidCollider,
-            SoraZoningApplyReport report)
+            SoraZoningApplyReport report, float scale = 1)
         {
             var host = new GameObject("Prop_" + id);
             host.transform.SetParent(visualsRoot, false);
@@ -1108,6 +1315,7 @@ namespace Sora.AfterTheRain.Demo
             {
                 var inst = UnityEngine.Object.Instantiate(prefab, host.transform, false);
                 inst.name = source;
+                if (scale > 0) inst.transform.localScale = source == "Planter" ? new Vector3(scale,.8f,scale) : Vector3.one * scale;
                 StripColliders(inst);
             }
             else

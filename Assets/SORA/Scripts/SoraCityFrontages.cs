@@ -36,7 +36,20 @@ namespace Sora.AfterTheRain.Demo
         public int ModelCount => templates.Count;
         public int EmissionCount => copies.Count;
         internal static bool Available => Application.isPlaying && SoraNtrRuntimeDistrict.AllowLocalOverride &&
-            Directory.Exists(Files);
+            SoraZoningRuntime.ActiveOptions?.AllowPrivateGlbLoading != false && Directory.Exists(Files);
+
+        internal static bool Complete(SoraZoningPackage package, string root)
+        {
+            foreach (var m in package.Models.Values)
+                if (m.Source.EndsWith(".glb", StringComparison.OrdinalIgnoreCase) &&
+                    (!SoraZoningMath.TryResolveSafeRelativePath(root, m.Source, out var file) || !File.Exists(file)))
+                    return false;
+            var layout = JsonUtility.FromJson<Layout>(Resources.Load<TextAsset>("Alley/CityFrontages").text);
+            var models = layout.sites.Concat(package.Layouts.Values.Where(l => l.Sites != null).SelectMany(l => l.Sites))
+                .SelectMany(s => s.models).Select(m => m.id).Distinct();
+            return models.All(id => package.Models.ContainsKey(id) ||
+                Regex.IsMatch(id, @"\A(?:NHA|SAN|CAY|DO|XE|HT|NEN)-[0-9]{2}\z") && File.Exists(Path.Combine(Files,id,id + ".glb")));
+        }
 
         internal static void Mount(Transform city)
         {
@@ -53,9 +66,9 @@ namespace Sora.AfterTheRain.Demo
                 var zoning = transform.parent != null ? transform.parent.GetComponent<SoraZoningAppliedMarker>() : null;
                 var layout = JsonUtility.FromJson<Layout>(Resources.Load<TextAsset>("Alley/CityFrontages").text);
                 var sites = layout.sites.AsEnumerable();
-            if (zoning != null && zoning.Sites.Count > 0)
-                sites = sites.Where(s => !zoning.Sites.ContainsKey(s.id)).Concat(zoning.Sites.Values);
-            foreach (var site in sites)
+                if (zoning != null && zoning.Sites.Count > 0)
+                    sites = sites.Where(s => !zoning.Sites.ContainsKey(s.id)).Concat(zoning.Sites.Values);
+                foreach (var site in sites)
                 {
                     token.ThrowIfCancellationRequested();
                     if (zoning != null && zoning.ShouldSkipFrontageSite(site.id))
@@ -103,12 +116,12 @@ namespace Sora.AfterTheRain.Demo
                         foreach (var item in site.models)
                             if (!string.IsNullOrEmpty(item.replace))
                                 ReplaceVehicle(item);
-                        if (site.id.StartsWith("XE-B", StringComparison.Ordinal))
-                    {
-                        var car = site.boxes.Single();
-                        SoraAlleyDistrict.ParkingShadow(group.transform, new Vector3(car.x, car.y - car.height * .5f + .009f, car.z), car.width, car.depth);
-                    }
-                    group.SetActive(true);
+                        if (site.id.StartsWith("XE-", StringComparison.Ordinal))
+                        {
+                            var car = site.boxes.Single();
+                            SoraAlleyDistrict.ParkingShadow(group.transform, new Vector3(car.x, car.y - car.height * .5f + .009f, car.z), car.width, car.depth);
+                        }
+                        group.SetActive(true);
                         Physics.SyncTransforms();
                         if (site.boxes.Length > 0) transform.root.GetComponentInChildren<SoraWetSurfaces>()?.RefreshGround();
                         Debug.Log($"SORA frontage {site.id}: {site.models.Length} models, {site.boxes.Length} boxes");
@@ -235,7 +248,7 @@ namespace Sora.AfterTheRain.Demo
             item.transform.SetPositionAndRotation(new Vector3(model.x, model.y, model.z), Quaternion.Euler(0, model.yaw, 0));
             item.SetActive(true);
             // No gameplay colliders live on visual instances. Retain parked vehicles and all nearby detail.
-            if (string.IsNullOrEmpty(model.replace) && !group.name.StartsWith("XE-B", StringComparison.Ordinal))
+            if (string.IsNullOrEmpty(model.replace) && !group.name.StartsWith("XE-", StringComparison.Ordinal))
             {
                 float range = id.StartsWith("NEN-") ? 73 : local != null || id.StartsWith("NHA-") ? 84 :
                     id is "CAY-02" or "CAY-06" ? 71 : id is "CAY-01" or "CAY-03" or "SAN-01" ? 54 : 39;
