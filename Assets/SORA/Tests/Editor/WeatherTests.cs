@@ -10,6 +10,21 @@ namespace Sora.AfterTheRain.Demo.Tests
     public sealed class WeatherTests
     {
         [Test]
+        public void ContactShadowsRespectCharacterLighting()
+        {
+            var renderer = UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/SORA/Settings/SoraRenderer.asset");
+            using var data = new UnityEditor.SerializedObject(renderer);
+            var features = data.FindProperty("m_RendererFeatures");
+            var occlusion = Enumerable.Range(0, features.arraySize)
+                .Select(i => features.GetArrayElementAtIndex(i).objectReferenceValue)
+                .Single(f => f && f.GetType().Name == "ScreenSpaceAmbientOcclusion");
+            using var ao = new UnityEditor.SerializedObject(occlusion);
+            Assert.That(ao.FindProperty("m_Active").boolValue, Is.True);
+            Assert.That(ao.FindProperty("m_Settings.AfterOpaque").boolValue, Is.False,
+                "Post-lighting SSAO darkens the painted eyes and skin after the character shader runs.");
+        }
+
+        [Test]
         public void UmbrellaKeepsTransparentCanopyAndOpaqueRibs()
         {
             var canopy = Resources.Load<GameObject>("Weather/SoraUmbrella").GetComponentInChildren<SkinnedMeshRenderer>();

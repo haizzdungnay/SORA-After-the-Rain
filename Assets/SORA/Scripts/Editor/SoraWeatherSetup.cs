@@ -171,7 +171,7 @@ namespace Sora.AfterTheRain.Demo.Editor
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("SORA PIPELINE PERF: AfterOpaque SSAO + SoraReflectionRenderer + shadow/light settings applied.");
+            Debug.Log("SORA PIPELINE PERF: lighting SSAO + SoraReflectionRenderer + shadow/light settings applied.");
         }
 
         private static void ConfigurePipelinePerformance(UniversalRenderPipelineAsset pipeline)
@@ -198,12 +198,14 @@ namespace Sora.AfterTheRain.Demo.Editor
         private static void ConfigureSsaoPerformance(ScreenSpaceAmbientOcclusion feature)
         {
             var settings = new SerializedObject(feature).FindProperty("m_Settings");
+            settings.FindPropertyRelative("AOMethod").enumValueIndex = 1; // Stable interleaved gradient.
             settings.FindPropertyRelative("Downsample").boolValue = true;
-            settings.FindPropertyRelative("AfterOpaque").boolValue = true;
+            // AfterOpaque multiplies finished pixels, bypassing Character Toon's skin and eye limits.
+            settings.FindPropertyRelative("AfterOpaque").boolValue = false;
             settings.FindPropertyRelative("Source").enumValueIndex = 0; // Reconstruct from depth.
-            settings.FindPropertyRelative("BlurQuality").enumValueIndex = 1; // Medium (Gaussian).
-            settings.FindPropertyRelative("Intensity").floatValue = .72f;
-            settings.FindPropertyRelative("Radius").floatValue = .24f;
+            settings.FindPropertyRelative("BlurQuality").enumValueIndex = 0; // Bilateral, preserve edges.
+            settings.FindPropertyRelative("Intensity").floatValue = .42f;
+            settings.FindPropertyRelative("Radius").floatValue = .12f;
             settings.FindPropertyRelative("DirectLightingStrength").floatValue = .2f;
             settings.FindPropertyRelative("Falloff").floatValue = 22;
             settings.serializedObject.ApplyModifiedPropertiesWithoutUndo();
