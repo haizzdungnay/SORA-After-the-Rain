@@ -1,4 +1,5 @@
 # Unity generated files
+/.worktrees/
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
@@ -45,9 +46,18 @@ __pycache__/
 
 # Original third-party street reference models and Blender audit outputs (local only)
 /LocalReferenceAssets/
+/Assets/SORA/Environment/LocalImported/City/
+/Assets/SORA/Environment/LocalImported/City.meta
 
 # Local/private AFX-derived models and staging scenes (do not distribute through public Git)
 /Assets/SORA/Environment/StreetExterior/PrivateGenerated/
+
+# Local-only NTR environment staging and audit outputs
+/Assets/SORA/Environment/LocalImported/NTRMaster/
+/Assets/SORA/Environment.meta
+/Assets/SORA/Environment/LocalImported.meta
+/Assets/SORA/Environment/LocalImported/NTRMaster.meta
+/Artifacts/NTREnvironmentAudit/
 
 # Owner-private AFX-derived GLB installed locally for real Unity import; never publicly push
 /Assets/Resources/SoraCity/Private/
@@ -57,3 +67,6 @@ __pycache__/
 /3d model enviroment/SORA_Neighborhood_V05_Kenney_Private_2026-11-06.zip
 /3d model enviroment/SORA_Unity_Private_AFX_Install_2026-11-09.zip
 /Assets/SORA/Characters/LocalImported/NTRMaster.meta
+
+# Local-only unvetted third-party 3D asset archives (keep out of GitHub)
+/3dmodel 11-11/

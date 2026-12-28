@@ -138,11 +138,11 @@ namespace Sora.AfterTheRain.Demo
                 RenderSettings.skybox = null;
                 var moon = new GameObject("City night fill");
                 moon.transform.SetParent(city, false);
-                moon.transform.localRotation = Quaternion.Euler(48f, -30f, 0f);
+                moon.transform.localRotation = Quaternion.Euler(38f, -30f, 0f);
                 var light = moon.AddComponent<Light>();
                 light.type = LightType.Directional;
-                light.color = new Color(.62f, .72f, 1f);
-                light.intensity = .34f;
+                light.color = new Color(.43f, .55f, 1f);
+                light.intensity = .78f;
                 light.shadows = LightShadows.Soft;
                 light.shadowStrength = .65f;
                 light.shadowBias = .03f;
@@ -157,6 +157,15 @@ namespace Sora.AfterTheRain.Demo
                     throw new InvalidOperationException("glTF files did not instantiate usable MeshRenderers (" +
                                                         importedRenderers + "). Check glTFast import.");
 
+                SoraZoningRuntime.ReadCommandLine();
+                bool districtApplied = SoraNtrRuntimeDistrict.TryApply(world, city, out int placed);
+                bool zoningApplied = districtApplied && SoraZoningRuntime.ActivePackage != null &&
+                    SoraZoningRuntime.TryApply(world, city, owner, SoraZoningRuntime.ActivePackage, SoraZoningRuntime.ActiveOptions, out _);
+                if (Application.isPlaying && districtApplied)
+                    SoraAlleyDistrict.BatchStaticDistrict(city);
+                if (districtApplied && SoraCityFrontages.Available)
+                    SoraCityFrontages.Mount(city);
+
                 // Both existing character controllers remain owned by SoraDemoCore;
                 // the guard is a defensive fallback, not a replacement state system.
                 var guard = world.gameObject.AddComponent<SoraCityBoundaryGuard>();
@@ -168,6 +177,8 @@ namespace Sora.AfterTheRain.Demo
                     "Imported renderer count=" + importedRenderers +
                     ", street props=" + streetProps + ", collision proxies=" + proxyData.items.Length +
                     ", private AFX=" + (privateV03 != null) +
+                    ", district=" + (districtApplied ? placed + " objects" : "fallback") +
+                    ", zoning=" + (zoningApplied ? "applied" : "legacy") +
                     ". POS / twins / save remain owned by SoraDemoCore.");
                 return true;
             }
@@ -261,7 +272,7 @@ namespace Sora.AfterTheRain.Demo
             foreach (var mesh in model.GetComponentsInChildren<MeshFilter>())
             {
                 string name = mesh.name;
-                if (name.StartsWith("V03/ROAD_PBR/") || name.StartsWith("V03/SIDEWALK") ||
+                if (name.StartsWith("V03/ROAD_PBR/") || name.StartsWith("V04/ASPHALT/") || name.StartsWith("V03/SIDEWALK") ||
                     name.StartsWith("ROAD/") || name.StartsWith("SIDEWALK/") ||
                     name.StartsWith("CURB/") || name.StartsWith("BLOCK_LAND/") ||
                     name.StartsWith("OUTER_PATH/") || name.StartsWith("V04/ENV/") ||

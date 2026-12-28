@@ -15,7 +15,12 @@ namespace Sora.AfterTheRain.Demo.Editor
     public static class SoraLocalCharacterImporter
     {
         public const string Root = "Assets/SORA/Characters/LocalImported";
-        static readonly string[] Models = { "Chisa", "Citlali", "Denia", "Lynae", "MaleRover", "Zhongli" };
+        // Editor archive only. Never export these prefabs to Resources.
+        internal static readonly (string Id, float Height)[] Models =
+        {
+            ("Chisa", 1.65f), ("Citlali", 1.52f), ("Denia", 1.58f),
+            ("Lynae", 1.65f), ("MaleRover", 1.80f), ("Zhongli", 1.80f)
+        };
 
         [Serializable] sealed class Settings { public MaterialSettings[] materials = Array.Empty<MaterialSettings>(); }
         [Serializable] sealed class MaterialSettings
@@ -33,14 +38,14 @@ namespace Sora.AfterTheRain.Demo.Editor
             public string[] clips;
         }
 
-        [MenuItem("SORA/Characters/1. Build Local Model Library")]
+        [MenuItem("SORA/Characters/Archive/1. Build Local Model Library")]
         public static void Import()
         {
             Require(Directory.Exists(Root), "Prepare the owner models with Tools/Blender/prepare_character_models.py first.");
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             Require(shader != null, "URP Lit shader missing.");
-            foreach (string id in Models)
+            foreach (var (id, height) in Models)
             {
                 string dir = Root + "/" + id;
                 string fbx = dir + "/" + id + ".fbx";
@@ -107,7 +112,7 @@ namespace Sora.AfterTheRain.Demo.Editor
                     model.transform.SetParent(root.transform, false);
                     var bounds = MeshBounds(root);
                     Require(bounds.size.y > 0.001f, "Invalid model height: " + id);
-                    float scale = SoraCharacterModels.Find(id).Height / bounds.size.y;
+                    float scale = height / bounds.size.y;
                     model.transform.localPosition = (model.transform.localPosition - new Vector3(bounds.center.x, bounds.min.y, bounds.center.z)) * scale;
                     model.transform.localScale *= scale;
                     foreach (var animator in root.GetComponentsInChildren<Animator>(true)) animator.applyRootMotion = false;
@@ -120,11 +125,11 @@ namespace Sora.AfterTheRain.Demo.Editor
             Validate();
         }
 
-        [MenuItem("SORA/Characters/2. Validate Local Model Library")]
+        [MenuItem("SORA/Characters/Archive/2. Validate Local Model Library")]
         public static void Validate()
         {
             var report = new Report();
-            foreach (string id in Models)
+            foreach (var (id, height) in Models)
             {
                 string dir = Root + "/" + id;
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(dir + "/" + id + ".prefab");
@@ -138,7 +143,7 @@ namespace Sora.AfterTheRain.Demo.Editor
                     Require(materials.All(m => m != null && m.shader.name == "Universal Render Pipeline/Lit"), "Invalid URP materials: " + id);
                     Require(materials.Any(m => m.GetTexture("_BaseMap") != null), "No base-color textures: " + id);
                     var bounds = MeshBounds(instance);
-                    Require(Mathf.Abs(bounds.min.y) < 0.005f && Mathf.Abs(bounds.size.y - SoraCharacterModels.Find(id).Height) < 0.005f, "Feet/height normalization failed: " + id + ": " + bounds);
+                    Require(Mathf.Abs(bounds.min.y) < 0.005f && Mathf.Abs(bounds.size.y - height) < 0.005f, "Feet/height normalization failed: " + id + ": " + bounds);
                     Require(instance.GetComponentsInChildren<Collider>(true).Length == 0, "Unexpected model collider: " + id);
                     var skinned = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                     var meshes = skinned.Select(r => r.sharedMesh).Concat(instance.GetComponentsInChildren<MeshFilter>(true).Select(f => f.sharedMesh)).Distinct().ToArray();
@@ -185,7 +190,7 @@ namespace Sora.AfterTheRain.Demo.Editor
             return bounds;
         }
 
-        [MenuItem("SORA/Characters/3. Capture Local Model Preview")]
+        [MenuItem("SORA/Characters/Archive/3. Capture Local Model Preview")]
         public static void CapturePreview()
         {
             Validate();
@@ -196,7 +201,7 @@ namespace Sora.AfterTheRain.Demo.Editor
             {
                 for (int i = 0; i < Models.Length; i++)
                 {
-                    var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/" + Models[i] + "/" + Models[i] + ".prefab"), scene);
+                    var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/" + Models[i].Id + "/" + Models[i].Id + ".prefab"), scene);
                     model.transform.position = new Vector3((2.5f - i) * 1.3f, 0, 0);
                 }
                 var camera = new GameObject("Character Library Camera").AddComponent<Camera>();

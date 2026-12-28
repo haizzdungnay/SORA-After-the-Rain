@@ -7,7 +7,7 @@ namespace Sora.AfterTheRain.Demo
 {
     public sealed class SoraWetSurfaces : MonoBehaviour
     {
-        private const int Side = 23;
+        private const int Side = 31;
         private const float Cell = 1.6f;
         private const int Refinement = 16;
         private const float SampleSize = Cell / Refinement;
@@ -17,10 +17,16 @@ namespace Sora.AfterTheRain.Demo
         public int GroundTiles { get; private set; }
         public int FootstepSplashes { get; private set; }
         public ParticleSystem Splash { get; private set; }
+        internal bool IsUpdatingThisFrame { get; private set; }
+        private struct GroundSample { public bool ok; public RaycastHit hit; }
         private SoraDemoCore core;
         private SoraWeather weather;
         private Mesh mesh;
         private Material surfaceMaterial, splashMaterial;
+        private ParticleSystem footSpray;
+        // ponytail: keep four overlapping impacts for the twins. Match the shader array if adding a crowd.
+        private readonly Vector4[] impacts = new Vector4[4];
+        private readonly System.Random sprayRandom = new System.Random(42);
         private ReflectionProbe probe;
         private Collider apron;
         private float canopyEdge;
@@ -95,11 +101,11 @@ namespace Sora.AfterTheRain.Demo
             probe.mode = ReflectionProbeMode.Realtime;
             probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
             probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
-            probe.resolution = 256;
+            probe.resolution = 64;
             probe.size = new Vector3(45, 18, 45);
             probe.boxProjection = true;
-            probe.cullingMask = ~(1 << 4);
-            probe.farClipPlane = 70;
+            probe.cullingMask = ~((1 << 4) | (1 << SoraRainReflection.DetailVisualLayer));
+            probe.farClipPlane = 45f;
             probe.clearFlags = ReflectionProbeClearFlags.SolidColor;
             probe.backgroundColor = new Color(.035f, .055f, .09f);
             if (Camera.main != null && TryGround(SoraRainReflection.StorefrontRoad, out var road))
@@ -130,8 +136,20 @@ namespace Sora.AfterTheRain.Demo
             shape.enabled = false;
             var splashRenderer = splashObject.GetComponent<ParticleSystemRenderer>();
             var splashSource = Resources.Load<Material>("Weather/Splash");
-            if (splashSource != null) splashRenderer.sharedMaterial = splashMaterial = new Material(splashSource);
+            splashRenderer.sharedMaterial = splashSource;
             splashRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            // Separate gravity and budget so ordinary rain cannot crowd out a footfall.
+            footSpray = Instantiate(Splash, transform);
+            footSpray.name = "SORA Footstep Spray";
+            if (splashSource != null)
+            {
+                splashMaterial = new Material(splashSource);
+                splashMaterial.SetFloat("_Splash", 2);
+                footSpray.GetComponent<ParticleSystemRenderer>().sharedMaterial = splashMaterial;
+            }
+            var spray = footSpray.main;
+            spray.gravityModifier = 1;
+            spray.startColor = new Color(.82f, .93f, 1, 1);
         }
 
         private static AudioClip[] Clips(string name, int count)
@@ -141,10 +159,18 @@ namespace Sora.AfterTheRain.Demo
             return clips;
         }
 
-        public bool IsPuddle(Vector3 position)
+        private bool TryWetGround(Vector3 position, out RaycastHit ground)
         {
-            if (noise == null || !noise.isReadable || weather.State.puddles < .02f ||
-                !HasWetPatch(position) || !TryGround(position, out var ground) || ground.collider == apron) return false;
+            ground = default;
+            return weather != null && weather.State.puddles > .02f && HasWetPatch(position) &&
+                TryGround(position, out ground) && ground.collider != apron;
+        }
+
+        public bool IsPuddle(Vector3 position) => TryWetGround(position, out _) && InPool(position);
+
+        private bool InPool(Vector3 position)
+        {
+            if (noise == null || !noise.isReadable) return false;
             float sample = noise.GetPixelBilinear(position.x * .065f, position.z * .065f).r * .7f +
                 noise.GetPixelBilinear(position.x * .19f + .37f, position.z * .19f + .37f).r * .3f;
             float verge = Mathf.Min(position.x - drain.x, drain.y - position.x);
@@ -178,14 +204,43 @@ namespace Sora.AfterTheRain.Demo
             if (core == null || twin == null || !twin.GetComponent<CharacterController>().isGrounded) return;
             int index = core.Characters.IndexOf(twin);
             if (index < 0 || index >= feet.Length || feet[index] == null) return;
-            bool water = IsPuddle(position);
-            bool metal = Physics.Raycast(position + Vector3.up * .3f, Vector3.down, out var hit, 1, 1,
+            bool water = TryWetGround(position, out var ground) && SplashFootstep(ground.point, volume);
+            bool metal = !water && Physics.Raycast(position + Vector3.up * .3f, Vector3.down, out var hit, 1, 1,
                 QueryTriggerInteraction.Ignore) && hit.collider.name.IndexOf("metal", StringComparison.OrdinalIgnoreCase) >= 0;
             var clips = water ? waterSteps : metal ? metalSteps : groundSteps;
             if (clips == null || clips.Length == 0) return;
             var clip = clips[UnityEngine.Random.Range(0, clips.Length)];
             if (clip != null) feet[index].PlayOneShot(clip, Mathf.Clamp01(volume));
-            if (water && EmitSplash(position)) FootstepSplashes++;
+        }
+
+        private bool SplashFootstep(Vector3 point, float volume)
+        {
+            // Match Puddle.shader's continuous film. Discrete pools still react after rain stops.
+            var state = weather.State;
+            float film = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.25f, 1, state.wetness)) *
+                Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.05f, .75f, state.puddles));
+            float depth = InPool(point) ? Mathf.InverseLerp(.02f, .26f, state.puddles) : .7f * film;
+            float force = depth * Mathf.Clamp(volume, 0, 1.25f);
+            if (force < .06f) return false;
+            impacts[FootstepSplashes % impacts.Length] = new Vector4(point.x, point.z, Time.time, force);
+            if (surfaceMaterial != null) surfaceMaterial.SetVectorArray("_SoraFootsteps", impacts);
+            FootstepSplashes++;
+
+            if (!footSpray.isPlaying) footSpray.Play();
+            int count = Mathf.RoundToInt(24 * force);
+            for (int i = 0; i < count; i++)
+            {
+                float angle = (float)sprayRandom.NextDouble() * Mathf.PI * 2;
+                var radial = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                float lift = .78f + (float)sprayRandom.NextDouble() * 1.45f * force;
+                footSpray.Emit(new ParticleSystem.EmitParams {
+                    position = point + radial * .065f + Vector3.up * .025f,
+                    velocity = radial * (.55f + (float)sprayRandom.NextDouble() * force) + Vector3.up * lift,
+                    startSize = .013f + (float)sprayRandom.NextDouble() * .022f,
+                    startLifetime = 2 * lift / Mathf.Max(.1f, -Physics.gravity.y)
+                }, 1);
+            }
+            return true;
         }
 
         public static bool TryGround(Vector3 near, out RaycastHit hit)
@@ -220,14 +275,21 @@ namespace Sora.AfterTheRain.Demo
                 name.IndexOf("sidewalk", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        public void RefreshGround()
+        {
+            anchor = new Vector3(float.MaxValue, 0, 0);
+            cursor = Side * Side;
+        }
+
         private void LateUpdate()
         {
+            IsUpdatingThisFrame = false;
             if (core == null || core.ActiveCharacter == null) return;
             Footsteps();
             Vector3 focus = core.ActiveCharacter.transform.position;
-            Vector3 next = new Vector3(Mathf.Floor(focus.x / (Cell * 4)) * Cell * 4, focus.y,
-                Mathf.Floor(focus.z / (Cell * 4)) * Cell * 4);
-            Shader.SetGlobalVector("_SoraWetCenter", new Vector4(focus.x, focus.z, 16, 0));
+            Vector3 next = new Vector3(Mathf.Round(focus.x / (Cell * 4)) * Cell * 4, focus.y,
+                Mathf.Round(focus.z / (Cell * 4)) * Cell * 4);
+            Shader.SetGlobalVector("_SoraWetCenter", new Vector4(focus.x, focus.z, GridRadius - Cell * 3, 0));
             if (cursor >= Side * Side && (next - anchor).sqrMagnitude > Cell * Cell)
             {
                 anchor = buildingAt = next;
@@ -237,10 +299,17 @@ namespace Sora.AfterTheRain.Demo
             }
             if (cursor < Side * Side)
             {
-                int end = Mathf.Min(cursor + 16, Side * Side);
-                for (; cursor < end; cursor++) AddTile(cursor);
+                double budgetEnd = Time.realtimeSinceStartupAsDouble + 0.0012;
+                int maxEnd = Mathf.Min(cursor + 24, Side * Side);
+                int done = 0;
+                while (cursor < maxEnd && (done == 0 || Time.realtimeSinceStartupAsDouble < budgetEnd))
+                {
+                    AddTile(cursor++);
+                    done++;
+                }
                 if (cursor == Side * Side)
                 {
+                    IsUpdatingThisFrame = true;
                     mesh.Clear(); mesh.SetVertices(vertices); mesh.SetNormals(normals); mesh.SetUVs(1, exposure);
                     mesh.SetTriangles(triangles, 0);
                     mesh.RecalculateBounds();
@@ -253,6 +322,7 @@ namespace Sora.AfterTheRain.Demo
                 (probe.transform.position - focus).sqrMagnitude > 225 && !weather.IsSheltered(focus + Vector3.up)))
             {
                 if (captured) probe.transform.position = focus + Vector3.up * 1.8f;
+                IsUpdatingThisFrame = true;
                 probe.RenderProbe();
                 captured = true;
                 nextProbe = Time.time + 15;
@@ -266,21 +336,41 @@ namespace Sora.AfterTheRain.Demo
             return (uint)x < SamplesPerSide && (uint)z < SamplesPerSide && wetMask[z * SamplesPerSide + x];
         }
 
-        private void AddTile(int index) => AddPatch(index % Side * Refinement, index / Side * Refinement, Refinement);
+        private GroundSample ProbeSample(Vector3 near)
+        {
+            GroundSample sample;
+            sample.ok = ProbeGround(near, out sample.hit, apron);
+            return sample;
+        }
 
-        private void AddPatch(int x, int z, int size)
+        private void AddTile(int index)
+        {
+            int x = index % Side * Refinement;
+            int z = index / Side * Refinement;
+            float half = SampleSize * Refinement * .5f;
+            Vector3 center = buildingAt + new Vector3(x * SampleSize + half - GridRadius, 0,
+                z * SampleSize + half - GridRadius);
+            GroundSample sw = ProbeSample(center + new Vector3(-half, 0, -half));
+            GroundSample nw = ProbeSample(center + new Vector3(-half, 0, half));
+            GroundSample ne = ProbeSample(center + new Vector3(half, 0, half));
+            GroundSample se = ProbeSample(center + new Vector3(half, 0, -half));
+            AddPatch(x, z, Refinement, sw, nw, ne, se);
+        }
+
+        private void AddPatch(int x, int z, int size, GroundSample sw, GroundSample nw, GroundSample ne, GroundSample se)
         {
             float half = SampleSize * size * .5f;
             Vector3 center = buildingAt + new Vector3(x * SampleSize + half - GridRadius, 0,
                 z * SampleSize + half - GridRadius);
-            bool middle = ProbeGround(center, out var hit, apron);
-            bool sw = ProbeGround(center + new Vector3(-half, 0, -half), out var a, apron);
-            bool nw = ProbeGround(center + new Vector3(-half, 0, half), out var b, apron);
-            bool ne = ProbeGround(center + new Vector3(half, 0, half), out var c, apron);
-            bool se = ProbeGround(center + new Vector3(half, 0, -half), out var d, apron);
-            if (!middle && !sw && !nw && !ne && !se) return;
+            GroundSample middle = ProbeSample(center);
+            if (!middle.ok && !sw.ok && !nw.ok && !ne.ok && !se.ok) return;
+            var hit = middle.hit;
+            var a = sw.hit;
+            var b = nw.hit;
+            var c = ne.hit;
+            var d = se.hit;
             bool paved = apron != null && hit.collider == apron;
-            if (!middle || !sw || !nw || !ne || !se ||
+            if (!middle.ok || !sw.ok || !nw.ok || !ne.ok || !se.ok ||
                 apron != null && ((a.collider == apron) != paved || (b.collider == apron) != paved ||
                                    (c.collider == apron) != paved || (d.collider == apron) != paved) ||
                 Mathf.Abs(a.point.y - hit.point.y) > .06f || Mathf.Abs(b.point.y - hit.point.y) > .06f ||
@@ -289,10 +379,14 @@ namespace Sora.AfterTheRain.Demo
                 // ponytail: 10 cm leaves at mixed curb/roof edges. Author exact wet meshes for sub-centimeter drainage.
                 if (size == 1) return;
                 int split = size / 2;
-                AddPatch(x, z, split);
-                AddPatch(x, z + split, split);
-                AddPatch(x + split, z + split, split);
-                AddPatch(x + split, z, split);
+                GroundSample s = ProbeSample(center + new Vector3(0, 0, -half));
+                GroundSample n = ProbeSample(center + new Vector3(0, 0, half));
+                GroundSample w = ProbeSample(center + new Vector3(-half, 0, 0));
+                GroundSample e = ProbeSample(center + new Vector3(half, 0, 0));
+                AddPatch(x, z, split, sw, w, middle, s);
+                AddPatch(x, z + split, split, w, nw, n, middle);
+                AddPatch(x + split, z + split, split, middle, n, ne, e);
+                AddPatch(x + split, z, split, s, middle, e, se);
                 return;
             }
             for (int row = z; row < z + size; row++)
@@ -302,11 +396,13 @@ namespace Sora.AfterTheRain.Demo
             vertices.Add(b.point + Vector3.up * .004f);
             vertices.Add(c.point + Vector3.up * .004f);
             vertices.Add(d.point + Vector3.up * .004f);
+            bool courtyard = !paved && hit.collider.name == "BLOCK_LAND/Courtyard";
             for (int i = 0; i < 4; i++)
             {
                 normals.Add(Vector3.up);
                 // The secondary UV marks the apron and its distance out from the canopy.
-                exposure.Add(paved ? new Vector2(canopyEdge - vertices[start + i].z, 1) : Vector2.zero);
+                exposure.Add(paved ? new Vector2(canopyEdge - vertices[start + i].z, 1) :
+                    courtyard ? new Vector2(.37f, .65f) : Vector2.zero);
             }
             triangles.Add(start); triangles.Add(start + 1); triangles.Add(start + 2);
             triangles.Add(start); triangles.Add(start + 2); triangles.Add(start + 3);

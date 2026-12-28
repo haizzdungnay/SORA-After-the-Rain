@@ -60,29 +60,31 @@ namespace Sora.AfterTheRain.Demo.Editor
             }
             if (profile.TryGet(out Bloom bloom))
             {
-                bloom.intensity.Override(.18f);
-                bloom.threshold.Override(1.4f);
+                bloom.intensity.Override(.37f);
+                bloom.threshold.Override(1.18f);
                 EditorUtility.SetDirty(bloom);
             }
             if (profile.TryGet(out Tonemapping tone)) tone.mode.Override(TonemappingMode.Neutral);
             if (profile.TryGet(out ColorAdjustments color))
             {
-                color.postExposure.Override(.2f);
-                color.contrast.Override(8);
-                color.saturation.Override(4);
+                color.postExposure.Override(.72f);
+                color.contrast.Override(5);
+                color.saturation.Override(16);
                 EditorUtility.SetDirty(color);
             }
+            if (!profile.TryGet(out SplitToning split))
+            {
+                split = profile.Add<SplitToning>();
+                AssetDatabase.AddObjectToAsset(split, profile);
+            }
+            split.shadows.Override(new Color(.36f, .43f, .65f));
+            split.highlights.Override(new Color(.61f, .54f, .40f));
+            split.balance.Override(-24);
+            EditorUtility.SetDirty(split);
             var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/SORA/Settings/SoraPipeline.asset");
             if (pipeline != null)
             {
-                pipeline.maxAdditionalLightsCount = 8;
-                var settings = new SerializedObject(pipeline);
-                settings.FindProperty("m_AdditionalLightShadowsSupported").boolValue = true;
-                settings.FindProperty("m_SoftShadowsSupported").boolValue = true;
-                settings.FindProperty("m_ReflectionProbeBlending").boolValue = true;
-                settings.FindProperty("m_ReflectionProbeBoxProjection").boolValue = true;
-                settings.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(pipeline);
+                ConfigurePipelinePerformance(pipeline);
             }
             var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/SORA/Settings/SoraRenderer.asset");
             if (renderer != null)
@@ -98,10 +100,114 @@ namespace Sora.AfterTheRain.Demo.Editor
                 }
                 AddStoreContactOcclusion(renderer);
             }
+            ApplyPerformancePipelineSettings();
             EditorUtility.SetDirty(puddle);
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssets();
             Debug.Log("SORA WEATHER SETUP: textures/audio, materials, night Volume and renderer post-process prepared.");
+        }
+
+        [MenuItem("SORA/Weather/Apply Performance Pipeline Settings")]
+        public static void ApplyPerformancePipelineSettings()
+        {
+            const string mainRendererPath = "Assets/SORA/Settings/SoraRenderer.asset";
+            const string reflRendererPath = "Assets/SORA/Settings/SoraReflectionRenderer.asset";
+            const string pipelinePath = "Assets/SORA/Settings/SoraPipeline.asset";
+
+            var mainRenderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(mainRendererPath);
+            if (mainRenderer != null)
+            {
+                var mainSo = new SerializedObject(mainRenderer);
+                var copyDepth = mainSo.FindProperty("m_CopyDepthMode");
+                if (copyDepth != null) copyDepth.enumValueIndex = 1; // AfterOpaques
+                mainSo.ApplyModifiedPropertiesWithoutUndo();
+
+                var ssao = mainRenderer.rendererFeatures.OfType<ScreenSpaceAmbientOcclusion>().FirstOrDefault(f => f != null);
+                if (ssao != null)
+                {
+                    ConfigureSsaoPerformance(ssao);
+                }
+                mainRenderer.SetDirty();
+            }
+
+            var reflRenderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(reflRendererPath);
+            if (reflRenderer == null)
+            {
+                reflRenderer = ScriptableObject.CreateInstance<UniversalRendererData>();
+                reflRenderer.name = "SoraReflectionRenderer";
+                AssetDatabase.CreateAsset(reflRenderer, reflRendererPath);
+            }
+            var reflSo = new SerializedObject(reflRenderer);
+            var reflFeatures = reflSo.FindProperty("m_RendererFeatures");
+            if (reflFeatures != null) reflFeatures.ClearArray();
+            var reflMap = reflSo.FindProperty("m_RendererFeatureMap");
+            if (reflMap != null) reflMap.ClearArray();
+            var reflCopyDepth = reflSo.FindProperty("m_CopyDepthMode");
+            if (reflCopyDepth != null) reflCopyDepth.enumValueIndex = 2; // AfterTransparents
+            var reflShadowTransparent = reflSo.FindProperty("m_ShadowTransparentReceive");
+            if (reflShadowTransparent != null) reflShadowTransparent.boolValue = false;
+            var reflIntermediate = reflSo.FindProperty("m_IntermediateTextureMode");
+            if (reflIntermediate != null) reflIntermediate.enumValueIndex = 0; // Auto
+            reflSo.ApplyModifiedPropertiesWithoutUndo();
+            reflRenderer.SetDirty();
+
+            var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(pipelinePath);
+            if (pipeline != null)
+            {
+                ConfigurePipelinePerformance(pipeline);
+                var pipeSo = new SerializedObject(pipeline);
+                var listProp = pipeSo.FindProperty("m_RendererDataList");
+                if (listProp != null)
+                {
+                    listProp.arraySize = 2;
+                    listProp.GetArrayElementAtIndex(0).objectReferenceValue = mainRenderer;
+                    listProp.GetArrayElementAtIndex(1).objectReferenceValue = reflRenderer;
+                }
+                var defaultIdx = pipeSo.FindProperty("m_DefaultRendererIndex");
+                if (defaultIdx != null) defaultIdx.intValue = 0;
+                pipeSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(pipeline);
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("SORA PIPELINE PERF: AfterOpaque SSAO + SoraReflectionRenderer + shadow/light settings applied.");
+        }
+
+        private static void ConfigurePipelinePerformance(UniversalRenderPipelineAsset pipeline)
+        {
+            pipeline.maxAdditionalLightsCount = 4;
+            var settings = new SerializedObject(pipeline);
+            var perObjLimit = settings.FindProperty("m_AdditionalLightsPerObjectLimit");
+            if (perObjLimit != null) perObjLimit.intValue = 4;
+            var mainShadowRes = settings.FindProperty("m_MainLightShadowmapResolution");
+            if (mainShadowRes != null) mainShadowRes.intValue = 1024;
+            var addShadowRes = settings.FindProperty("m_AdditionalLightsShadowmapResolution");
+            if (addShadowRes != null) addShadowRes.intValue = 1024;
+            var softQuality = settings.FindProperty("m_SoftShadowQuality");
+            if (softQuality != null) softQuality.intValue = 1; // Medium (9-tap PCF)
+            settings.FindProperty("m_AdditionalLightShadowsSupported").boolValue = true;
+            settings.FindProperty("m_SoftShadowsSupported").boolValue = true;
+            settings.FindProperty("m_ShadowDistance").floatValue = 35f;
+            settings.FindProperty("m_ReflectionProbeBlending").boolValue = true;
+            settings.FindProperty("m_ReflectionProbeBoxProjection").boolValue = true;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(pipeline);
+        }
+
+        private static void ConfigureSsaoPerformance(ScreenSpaceAmbientOcclusion feature)
+        {
+            var settings = new SerializedObject(feature).FindProperty("m_Settings");
+            settings.FindPropertyRelative("Downsample").boolValue = true;
+            settings.FindPropertyRelative("AfterOpaque").boolValue = true;
+            settings.FindPropertyRelative("Source").enumValueIndex = 0; // Reconstruct from depth.
+            settings.FindPropertyRelative("BlurQuality").enumValueIndex = 1; // Medium (Gaussian).
+            settings.FindPropertyRelative("Intensity").floatValue = .72f;
+            settings.FindPropertyRelative("Radius").floatValue = .24f;
+            settings.FindPropertyRelative("DirectLightingStrength").floatValue = .2f;
+            settings.FindPropertyRelative("Falloff").floatValue = 22;
+            settings.serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(feature);
         }
 
         private static void AddStoreContactOcclusion(UniversalRendererData renderer)
@@ -109,14 +215,7 @@ namespace Sora.AfterTheRain.Demo.Editor
             if (renderer.rendererFeatures.OfType<ScreenSpaceAmbientOcclusion>().Any()) return;
             var feature = ScriptableObject.CreateInstance<ScreenSpaceAmbientOcclusion>();
             feature.name = "ScreenSpaceAmbientOcclusion";
-            var settings = new SerializedObject(feature).FindProperty("m_Settings");
-            settings.FindPropertyRelative("Downsample").boolValue = true;
-            settings.FindPropertyRelative("Source").enumValueIndex = 0; // Reconstruct from depth.
-            settings.FindPropertyRelative("Intensity").floatValue = .95f;
-            settings.FindPropertyRelative("Radius").floatValue = .24f;
-            settings.FindPropertyRelative("DirectLightingStrength").floatValue = .2f;
-            settings.FindPropertyRelative("Falloff").floatValue = 22;
-            settings.serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            ConfigureSsaoPerformance(feature);
             AssetDatabase.AddObjectToAsset(feature, renderer);
             AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out string _, out long localId);
             var serialized = new SerializedObject(renderer);

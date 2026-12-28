@@ -17,19 +17,18 @@ namespace Sora.AfterTheRain.Demo
             Action = Animator.StringToHash("Action"), ActionId = Animator.StringToHash("ActionId"), Sitting = Animator.StringToHash("Sitting"),
             Gesture = Animator.StringToHash("Gesture"), GestureId = Animator.StringToHash("GestureId");
         private static readonly RaycastHit[] hits = new RaycastHit[16];
-        // Anonymous Chisa roots verified against weighted hair vertices in Blender, not inferred from screenshots.
-        private static readonly string[] ChisaHairRoots = { "n214", "n220", "n241", "n298", "n321", "n329", "n356" };
         private Animator animator;
         private SoraDemoCharacter owner;
         private SoraWetSurfaces wetSurfaces;
         private SoraCharacterUmbrella umbrella;
-        private float speed, turn, stillTime, nextIdle = 8, airborneTime, lastStepAt = -10, pelvisOffset, balanceShift, gestureWeight, fallbackStepDistance, ntrStopTime, ntrStandTime;
+        private float speed, turn, stillTime, nextIdle = 8, airborneTime, lastStepAt = -10, pelvisOffset, balanceShift, gestureWeight;
         private bool grounded, ready, isSitting, gestureTriggered;
         private bool hadMoveIntent;
-        private int lastFoot, fallbackFoot, gestureLayer = -1;
+        private int lastFoot, gestureLayer = -1;
         private Vector2 lean, secondarySway;
         private Transform[] secondary = Array.Empty<Transform>();
         private Quaternion[] secondaryRest = Array.Empty<Quaternion>();
+        private ShinanoSecondaryMotion shinano;
         private readonly Vector3[] lockedFeet = new Vector3[2];
         private readonly bool[] planted = new bool[2];
         private readonly Vector3[] footTargets = new Vector3[2], groundNormals = new Vector3[2];
@@ -43,7 +42,8 @@ namespace Sora.AfterTheRain.Demo
         public bool IsSitting => isSitting;
         public bool GroundedNow => grounded;
         public bool IsReady => ready;
-        public int SecondaryBoneCount => secondary.Length;
+        public bool HasGaitContacts { get; private set; }
+        public int SecondaryBoneCount => shinano?.Count ?? secondary.Length;
 
         public void Initialize(SoraDemoCharacter character)
         {
@@ -51,12 +51,17 @@ namespace Sora.AfterTheRain.Demo
             animator = GetComponent<Animator>();
             ready = animator.isHuman && animator.runtimeAnimatorController != null;
             if (!ready) return;
+            // SORA already locks planted feet. Unity's stabilizer retains the old pose across teleports.
+            if (owner.UsesNtrAnimation) animator.stabilizeFeet = false;
+            // Older local imports have no gait events. Let SoraWetSurfaces handle their footsteps.
+            HasGaitContacts = !owner.UsesNtrAnimation || Array.Exists(animator.runtimeAnimatorController.animationClips,
+                clip => clip && (clip.name == "Walking" || clip.name == "KA_Walk04") &&
+                    Array.Exists(clip.events, e => e.functionName == "Footstep"));
             foreach (var parameter in animator.parameters)
                 if (parameter.nameHash == GaitRate)
                 {
-                    var source = Resources.Load<GameObject>(SoraDemoWorld.AkikoModelResource);
-                    var reference = source != null ? source.GetComponent<Animator>() : null;
-                    animator.SetFloat(GaitRate, reference != null ? reference.humanScale / animator.humanScale : 1);
+                    // Preserve the original humanoid stride calibration without loading the retired reference rig.
+                    animator.SetFloat(GaitRate, .849232733f / animator.humanScale);
                     gestureLayer = animator.GetLayerIndex("ActionGesture");
                     umbrella = GetComponent<SoraCharacterUmbrella>() ?? gameObject.AddComponent<SoraCharacterUmbrella>();
                     umbrella.Initialize(owner, animator);
@@ -65,7 +70,7 @@ namespace Sora.AfterTheRain.Demo
                     return;
                 }
             ready = false;
-            Debug.LogWarning("SORA: rebuild character motion with SORA/Characters/5. Upgrade Motion Library.", this);
+            Debug.LogWarning("SORA: check the local NTR Master gameplay controller.", this);
         }
 
         private static bool IsSitState(AnimatorStateInfo s) => s.IsName("SitDown") || s.IsName("SitIdle") || s.IsName("StandUp");
@@ -166,6 +171,7 @@ namespace Sora.AfterTheRain.Demo
             speed = turn = 0;
             lean = secondarySway = Vector2.zero;
             RestoreSecondary();
+            shinano?.Reset();
             umbrella?.ResetMotion();
             if (!ready) return;
             animator.ResetTrigger(Jump);
@@ -191,20 +197,6 @@ namespace Sora.AfterTheRain.Demo
             float previousSpeed = speed;
             speed = horizontalSpeed;
             turn = turnRate;
-            bool usesNtr = owner != null && (owner.UsesNtrAnimation ||
-                (owner.ModelId != null && owner.ModelId.StartsWith("Shinano", StringComparison.Ordinal)));
-            if (usesNtr && grounded && speed > .1f)
-            {
-                fallbackStepDistance += speed * deltaTime;
-                while (fallbackStepDistance >= .45f)
-                {
-                    fallbackStepDistance -= .45f;
-                    Contact(fallbackFoot, Mathf.Lerp(.65f, 1, speed / 5));
-                    fallbackFoot = 1 - fallbackFoot;
-                }
-            }
-            else if (speed <= .1f || !grounded)
-                fallbackStepDistance = 0;
             bool landed = !grounded && isGrounded && airborneTime > .15f;
             grounded = isGrounded;
             airborneTime = grounded ? 0 : airborneTime + deltaTime;
@@ -222,27 +214,6 @@ namespace Sora.AfterTheRain.Demo
                 if (currentState.IsName("StopLeft") || currentState.IsName("StopRight"))
                     animator.CrossFadeInFixedTime(turn > 0 ? "TurnRight" : "TurnLeft", .1f, 0);
             }
-            if (!stationaryTurn && !moveIntent && grounded && speed < .08f && usesNtr)
-            {
-                var currentState = animator.GetCurrentAnimatorStateInfo(0);
-                if (currentState.IsName("StopLeft") || currentState.IsName("StopRight"))
-                    ntrStopTime += deltaTime;
-                else
-                    ntrStopTime = 0;
-                if (ntrStopTime > .45f && !animator.IsInTransition(0))
-                    animator.CrossFadeInFixedTime("Locomotion", .1f, 0);
-            }
-            else ntrStopTime = 0;
-            if (usesNtr && !animator.GetBool("Sitting"))
-            {
-                var currentState = animator.GetCurrentAnimatorStateInfo(0);
-                bool standing = currentState.IsName("StandUp") ||
-                    animator.IsInTransition(0) && animator.GetNextAnimatorStateInfo(0).IsName("StandUp");
-                if (standing) ntrStandTime += deltaTime; else ntrStandTime = 0;
-                if (ntrStandTime > .35f && !animator.IsInTransition(0))
-                    animator.CrossFadeInFixedTime("Locomotion", .1f, 0);
-            }
-            else ntrStandTime = 0;
             // Never let a trigger queued during a crossfade outlive the intent that created it.
             if (moveIntent) animator.ResetTrigger("MoveStop"); else animator.ResetTrigger("MoveStart");
             if (moveIntent || jumped || !grounded || blocked)
@@ -307,13 +278,6 @@ namespace Sora.AfterTheRain.Demo
             Contact(contact.intParameter, Mathf.Lerp(.65f, 1, speed / 5));
         }
 
-        // NTR Master clips retain source audio events. SORA owns footstep audio and
-        // uses distance fallback for those clips because source events have no SORA receiver.
-        public void ResetRunAudioCounter() { }
-        public void ResetWalkAudioCounter() { }
-        public void PlayWalkAudio() { }
-        public void PlayRunAudio() { }
-
         private void Contact(int foot, float volume)
         {
             if (owner == null || Time.time - lastStepAt < .12f) return;
@@ -363,7 +327,15 @@ namespace Sora.AfterTheRain.Demo
                 var goal = i == 0 ? AvatarIKGoal.LeftFoot : AvatarIKGoal.RightFoot;
                 Vector3 foot = animator.GetIKPosition(goal);
                 float sole = i == 0 ? animator.leftFeetBottomHeight : animator.rightFeetBottomHeight;
-                int count = Physics.RaycastNonAlloc(foot + Vector3.up * .35f, Vector3.down, hits, .75f, ~0, QueryTriggerInteraction.Ignore);
+                // Probe under the planted sole, even when the idle pose shifts over a step edge.
+                Vector3 probe = foot;
+                if (planted[i] && speed < .1f && !settling && Mathf.Abs(turn) < 45 &&
+                    Vector3.Distance(foot, lockedFeet[i]) < .25f)
+                {
+                    probe.x = lockedFeet[i].x;
+                    probe.z = lockedFeet[i].z;
+                }
+                int count = Physics.RaycastNonAlloc(probe + Vector3.up * .35f, Vector3.down, hits, .75f, ~0, QueryTriggerInteraction.Ignore);
                 float nearest = float.MaxValue;
                 RaycastHit ground = default;
                 if (count == hits.Length) { planted[i] = false; continue; }
@@ -405,14 +377,18 @@ namespace Sora.AfterTheRain.Demo
         private void CacheSecondaryBones()
         {
             RestoreSecondary();
+            var skinnedBones = new HashSet<Transform>();
+            foreach (var skin in GetComponentsInChildren<SkinnedMeshRenderer>()) foreach (var bone in skin.bones) if (bone != null) skinnedBones.Add(bone);
+            if (owner.ModelId is "ShinanoClothNTR" or "ShinanoServantNTR")
+            {
+                shinano = new ShinanoSecondaryMotion(animator, skinnedBones, owner.ModelId == "ShinanoClothNTR");
+                return;
+            }
             var human = new HashSet<Transform>();
             for (int i = 0; i < (int)HumanBodyBones.LastBone; i++) human.Add(animator.GetBoneTransform((HumanBodyBones)i));
             bool Garment(Transform bone) => bone != null && (bone.name.IndexOf("hair", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                bone.name.IndexOf("skirt", StringComparison.OrdinalIgnoreCase) >= 0 || bone.name.IndexOf("coat", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                owner.ModelId == "Chisa" && Array.IndexOf(ChisaHairRoots, bone.name) >= 0);
+                bone.name.IndexOf("skirt", StringComparison.OrdinalIgnoreCase) >= 0 || bone.name.IndexOf("coat", StringComparison.OrdinalIgnoreCase) >= 0);
             var bones = new List<Transform>();
-            var skinnedBones = new HashSet<Transform>();
-            foreach (var skin in GetComponentsInChildren<SkinnedMeshRenderer>()) foreach (var bone in skin.bones) if (bone != null) skinnedBones.Add(bone);
             foreach (var bone in skinnedBones)
                 if (Garment(bone) && !Garment(bone.parent) && !human.Contains(bone) && bone.childCount > 0 &&
                     bone.GetComponent<Renderer>() == null && bones.Count < 32) bones.Add(bone);
@@ -423,6 +399,7 @@ namespace Sora.AfterTheRain.Demo
         private void RestoreSecondary()
         {
             for (int i = 0; i < secondary.Length; i++) if (secondary[i] != null) secondary[i].localRotation = secondaryRest[i];
+            shinano?.Restore();
         }
 
         private void Update() => RestoreSecondary();
@@ -430,12 +407,37 @@ namespace Sora.AfterTheRain.Demo
         private void LateUpdate()
         {
             if (!ready || owner == null) return;
+            if (owner.ModelId == "ShinanoClothNTR")
+            {
+                ClearSleeve(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftHand, -1);
+                if (!owner.HasUmbrella) ClearSleeve(HumanBodyBones.RightUpperArm, HumanBodyBones.RightHand, 1);
+            }
+            if (shinano != null)
+            {
+                shinano.Step(owner.transform, Time.deltaTime);
+                return;
+            }
             // ponytail: existing dedicated garment roots only; authored per-rig constraints replace this bounded sway after art QA.
             var offset = Quaternion.AngleAxis(secondarySway.x, owner.transform.right) * Quaternion.AngleAxis(secondarySway.y, owner.transform.forward);
             foreach (var bone in secondary) if (bone != null) bone.rotation = offset * bone.rotation;
         }
 
-        private void OnDisable() { RestoreSecondary(); if (umbrella != null) umbrella.enabled = false; }
+        // ponytail: approximate the flared sweater hem until the rig has cloth collision.
+        private void ClearSleeve(HumanBodyBones armId, HumanBodyBones handId, int side)
+        {
+            var arm = animator.GetBoneTransform(armId);
+            var wrist = animator.GetBoneTransform(handId);
+            var reach = wrist.position - arm.position;
+            float down = Mathf.InverseLerp(.21f, .38f, -reach.y);
+            if (down <= 0) return;
+            var offset = wrist.position - animator.GetBoneTransform(HumanBodyBones.Hips).position;
+            offset.y = 0;
+            float clearance = Mathf.Clamp(.325f - offset.magnitude, 0, .135f) * down;
+            if (clearance > 0)
+                arm.rotation = Quaternion.FromToRotation(reach, reach + owner.transform.right * (side * clearance)) * arm.rotation;
+        }
+
+        private void OnDisable() { RestoreSecondary(); shinano?.Reset(); if (umbrella != null) umbrella.enabled = false; }
         private void OnEnable() { if (umbrella != null) umbrella.enabled = true; }
     }
 }

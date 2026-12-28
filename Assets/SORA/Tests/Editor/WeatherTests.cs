@@ -10,6 +10,22 @@ namespace Sora.AfterTheRain.Demo.Tests
     public sealed class WeatherTests
     {
         [Test]
+        public void UmbrellaKeepsTransparentCanopyAndOpaqueRibs()
+        {
+            var canopy = Resources.Load<GameObject>("Weather/SoraUmbrella").GetComponentInChildren<SkinnedMeshRenderer>();
+            var materials = canopy.sharedMaterials;
+            Assert.That(canopy.sharedMesh.GetBlendShapeIndex("Open"), Is.GreaterThanOrEqualTo(0));
+            Assert.That(canopy.sharedMesh.GetIndexCount(1), Is.Positive);
+            Assert.That(materials[0].shader.name, Is.EqualTo("SORA/Weather/Umbrella"));
+            Assert.That(materials[0].shader.isSupported, Is.True);
+            Assert.That(UnityEditor.ShaderUtil.ShaderHasError(materials[0].shader), Is.False);
+            Assert.That(materials[0].GetColor("_BaseColor").a, Is.InRange(.1f, .35f));
+            Assert.That(materials[0].IsKeywordEnabled("_ALPHAPREMULTIPLY_ON"), Is.False);
+            Assert.That(materials[0].renderQueue, Is.EqualTo((int)UnityEngine.Rendering.RenderQueue.Transparent));
+            Assert.That(materials[1].renderQueue, Is.LessThan((int)UnityEngine.Rendering.RenderQueue.Transparent));
+        }
+
+        [Test]
         public void WetRoadShaderCompilesWithShadowVariants()
         {
             var material = Resources.Load<Material>("Weather/Puddle");

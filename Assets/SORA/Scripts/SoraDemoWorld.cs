@@ -4,13 +4,10 @@ namespace Sora.AfterTheRain.Demo
 {
     public static class SoraDemoWorld
     {
-        /// <summary>Resources path of Akiko's model (Assets/SORA/Characters/Resources/TeiAkiko.prefab).</summary>
-        public const string AkikoModelResource = "TeiAkiko";
-
         private static SoraDemoCore game;
         private static Transform world;
-        private static Material tiles, walls, metal, warmWhite, darkGlass, road, pavement, blue, coral, pink, green, gold, skin, hair;
-        private static Material neonCyan, neonRed, neonAmber, neonGreen, wood, darkCloth, whiteCloth, yellowBlind, redMailbox, eyeBlack;
+        private static Material tiles, walls, metal, warmWhite, darkGlass, road, pavement, blue, coral, green, gold, skin, hair;
+        private static Material neonCyan, neonRed, neonAmber, neonGreen, wood, darkCloth, whiteCloth, yellowBlind, redMailbox;
 
         public static void Build(SoraDemoCore owner)
         {
@@ -37,7 +34,8 @@ namespace Sora.AfterTheRain.Demo
             // Do NOT render the old fake street over the imported city; only
             // create the legacy district when genuine models are unavailable.
             if (!cityLoaded) SoraNeighborhoodDistrict.Build(world);
-            SoraWeather.Create(world, game, SetupRain());
+            var weather = SoraWeather.Create(world, game, SetupRain());
+            if (cityLoaded) SoraAlleySky.Create(world, weather);
         }
 
         private static Material Mat(Color c, float smoothness = 0.5f, bool emissive = false)
@@ -69,7 +67,6 @@ namespace Sora.AfterTheRain.Demo
             pavement = Mat(new Color(.22f, .25f, .31f), .85f);
             blue = Mat(new Color(.14f, .55f, .89f), .55f, true);
             coral = Mat(new Color(.98f, .30f, .35f), .36f);
-            pink = Mat(new Color(.95f, .56f, .72f), .45f);
             green = Mat(new Color(.28f, .75f, .48f));
             gold = Mat(new Color(.93f, .68f, .28f), .6f);
             skin = Mat(new Color(.96f, .77f, .64f));
@@ -84,7 +81,6 @@ namespace Sora.AfterTheRain.Demo
             whiteCloth = Mat(new Color(0.95f, 0.95f, 0.97f), 0.4f);
             yellowBlind = Mat(new Color(0.96f, 0.82f, 0.12f), 0.7f);
             redMailbox = Mat(new Color(0.88f, 0.12f, 0.10f), 0.8f);
-            eyeBlack = Mat(new Color(0.05f, 0.05f, 0.07f), 0.9f);
         }
 
         private static GameObject Cube(string name, Vector3 at, Vector3 scale, Material material, Transform parent = null, bool collider = true)
@@ -151,11 +147,11 @@ namespace Sora.AfterTheRain.Demo
         private static void SetupEnvironment()
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(.28f, .34f, .52f);
-            RenderSettings.ambientEquatorColor = new Color(.40f, .38f, .37f);
-            RenderSettings.ambientGroundColor = new Color(.13f, .12f, .16f);
+            RenderSettings.ambientSkyColor = new Color(.25f, .38f, .73f);
+            RenderSettings.ambientEquatorColor = new Color(.48f, .46f, .52f);
+            RenderSettings.ambientGroundColor = new Color(.42f, .36f, .33f);
             RenderSettings.fog = true;
-            RenderSettings.fogColor = new Color(.025f, .045f, .14f);
+            RenderSettings.fogColor = new Color(.025f, .09f, .242f);
             RenderSettings.fogMode = FogMode.Exponential;
             RenderSettings.fogDensity = .012f;
             Camera.main?.gameObject.SetActive(false);
@@ -451,138 +447,25 @@ namespace Sora.AfterTheRain.Demo
 
         private static void SetupTwins()
         {
-            // Toshiharu: 18-year-old male twin, blue shirt, dark denim jeans, sneakers, short spiky hair
-            SpawnToshiharu(new Vector3(-1.0f, 0f, -2.5f));
-
-            // Akiko: 18-year-old female twin; Blender model (cream sweater, navy pleated skirt, braid, bows, laced boots)
-            SpawnAkiko(new Vector3(1.2f, 0f, -2.5f));
+            SpawnTwin(0, "Tei Toshiharu", -1f, 1.86f, .30f);
+            SpawnTwin(1, "Tei Akiko", 1.2f, 1.72f, .27f);
         }
 
-        private static void SpawnToshiharu(Vector3 pos)
+        private static void SpawnTwin(int index, string name, float x, float height, float radius)
         {
-            GameObject root = new GameObject("Tei Toshiharu");
+            var root = new GameObject(name);
             root.transform.SetParent(world, false);
-            root.transform.position = pos;
-
-            CharacterController cc = root.AddComponent<CharacterController>();
-            cc.height = 1.86f;
-            cc.radius = .30f;
-            cc.center = new Vector3(0, .93f, 0);
+            root.transform.position = new Vector3(x, 0, -2.5f);
+            var cc = root.AddComponent<CharacterController>();
+            cc.height = height;
+            cc.radius = radius;
+            cc.center = Vector3.up * (height * .5f);
             cc.stepOffset = .25f;
             cc.skinWidth = .04f;
-
-            // --- Head & Face ---
-            Sphere("Boy Head", pos + new Vector3(0f, 1.58f, 0f), new Vector3(.32f, .34f, .32f), skin, root.transform);
-            // Anime Boy Eyes (dark sharp anime eyes)
-            Sphere("Boy Eye L", pos + new Vector3(-.075f, 1.60f, .155f), new Vector3(.045f, .055f, .025f), eyeBlack, root.transform);
-            Sphere("Boy Eye R", pos + new Vector3(.075f, 1.60f, .155f), new Vector3(.045f, .055f, .025f), eyeBlack, root.transform);
-            // Anime Boy Hair (layered dark hair with bangs)
-            Sphere("Boy Hair Crown", pos + new Vector3(0f, 1.74f, -.02f), new Vector3(.36f, .26f, .36f), hair, root.transform);
-            Cube("Boy Bangs Front", pos + new Vector3(0f, 1.70f, .14f), new Vector3(.24f, .12f, .08f), hair, root.transform, false);
-            Cube("Boy Sideburn L", pos + new Vector3(-.17f, 1.56f, .04f), new Vector3(.05f, .18f, .14f), hair, root.transform, false);
-            Cube("Boy Sideburn R", pos + new Vector3(.17f, 1.56f, .04f), new Vector3(.05f, .18f, .14f), hair, root.transform, false);
-
-            // --- Upper Body: Male broad chest & casual blue shirt ---
-            Cube("Boy Chest", pos + new Vector3(0f, 1.25f, 0f), new Vector3(.46f, .38f, .24f), blue, root.transform, false);
-            Cube("Boy Shirt Collar", pos + new Vector3(0f, 1.43f, .06f), new Vector3(.22f, .06f, .14f), whiteCloth, root.transform, false);
-            Cube("Boy Waist", pos + new Vector3(0f, .97f, 0f), new Vector3(.38f, .26f, .22f), blue, root.transform, false);
-
-            // --- Arms ---
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float x = side * .28f;
-                Cube("Boy Sleeve " + side, pos + new Vector3(x, 1.22f, 0f), new Vector3(.13f, .32f, .14f), blue, root.transform, false);
-                Cube("Boy Arm " + side, pos + new Vector3(x, .92f, 0f), new Vector3(.10f, .30f, .11f), skin, root.transform, false);
-                Sphere("Boy Hand " + side, pos + new Vector3(x, .74f, 0f), new Vector3(.09f, .09f, .09f), skin, root.transform);
-            }
-
-            // --- Lower Body: Male straight dark jeans & sneakers ---
-            Cube("Boy Belt", pos + new Vector3(0f, .82f, 0f), new Vector3(.39f, .08f, .23f), darkCloth, root.transform, false);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float x = side * .12f;
-                Cube("Boy Pants " + side, pos + new Vector3(x, .46f, 0f), new Vector3(.16f, .68f, .18f), darkCloth, root.transform, false);
-                // Sneakers with white sole
-                Cube("Boy Sneaker " + side, pos + new Vector3(x, .08f, .04f), new Vector3(.16f, .12f, .27f), metal, root.transform, false);
-                Cube("Boy Sneaker Sole " + side, pos + new Vector3(x, .02f, .04f), new Vector3(.17f, .04f, .28f), whiteCloth, root.transform, false);
-            }
-
             var character = root.AddComponent<SoraDemoCharacter>();
-            character.DisplayName = "Tei Toshiharu";
-            character.InitializeAppearance(0);
+            character.DisplayName = name;
+            character.InitializeAppearance(index);
             game.RegisterCharacter(character);
-        }
-
-        private static void SpawnAkiko(Vector3 pos)
-        {
-            GameObject root = new GameObject("Tei Akiko");
-            root.transform.SetParent(world, false);
-            root.transform.position = pos;
-
-            CharacterController cc = root.AddComponent<CharacterController>();
-            cc.height = 1.72f;
-            cc.radius = .27f;
-            cc.center = new Vector3(0, .86f, 0);
-            cc.stepOffset = .25f;
-            cc.skinWidth = .04f;
-
-            // Imported rigged Blender model (Idle/Walk/Run driven by SoraDemoCharacter); primitive blockout stays as fallback.
-            GameObject model = Resources.Load<GameObject>(AkikoModelResource);
-            if (model != null) Object.Instantiate(model, root.transform, false).name = "Tei Akiko Model";
-            else BuildAkikoBlockout(pos, root);
-
-            var character = root.AddComponent<SoraDemoCharacter>();
-            character.DisplayName = "Tei Akiko";
-            character.InitializeAppearance(1);
-            game.RegisterCharacter(character);
-        }
-
-        private static void BuildAkikoBlockout(Vector3 pos, GameObject root)
-        {
-            // --- Head & Face ---
-            Sphere("Girl Head", pos + new Vector3(0f, 1.50f, 0f), new Vector3(.29f, .31f, .29f), skin, root.transform);
-            // Cute Anime Eyes with sparkle highlights
-            Sphere("Girl Eye L", pos + new Vector3(-.07f, 1.52f, .14f), new Vector3(.05f, .065f, .025f), eyeBlack, root.transform);
-            Sphere("Girl Eye R", pos + new Vector3(.07f, 1.52f, .14f), new Vector3(.05f, .065f, .025f), eyeBlack, root.transform);
-            Sphere("Girl Highlight L", pos + new Vector3(-.06f, 1.54f, .15f), new Vector3(.018f, .022f, .015f), whiteCloth, root.transform);
-            Sphere("Girl Highlight R", pos + new Vector3(.08f, 1.54f, .15f), new Vector3(.018f, .022f, .015f), whiteCloth, root.transform);
-
-            // --- Anime Twin-tail Hair with Pink Ribbons ---
-            Sphere("Girl Hair Crown", pos + new Vector3(0f, 1.65f, -.02f), new Vector3(.34f, .26f, .34f), hair, root.transform);
-            Cube("Girl Neat Bangs", pos + new Vector3(0f, 1.62f, .13f), new Vector3(.24f, .10f, .06f), hair, root.transform, false);
-            // Two cute pink ribbon hair ties
-            Cube("Girl Ribbon L", pos + new Vector3(-.19f, 1.66f, -.04f), new Vector3(.10f, .08f, .08f), coral, root.transform, false);
-            Cube("Girl Ribbon R", pos + new Vector3(.19f, 1.66f, -.04f), new Vector3(.10f, .08f, .08f), coral, root.transform, false);
-            // Long cascading twin tails hanging down past shoulders
-            Cube("Girl TwinTail L", pos + new Vector3(-.22f, 1.34f, -.04f), new Vector3(.09f, .58f, .11f), hair, root.transform, false);
-            Cube("Girl TwinTail R", pos + new Vector3(.22f, 1.34f, -.04f), new Vector3(.09f, .58f, .11f), hair, root.transform, false);
-
-            // --- Upper Body: Cute pink cardigan / blouse & school collar ---
-            Cube("Girl Cardigan", pos + new Vector3(0f, 1.20f, 0f), new Vector3(.35f, .32f, .21f), pink, root.transform, false);
-            Cube("Girl Sailor Collar", pos + new Vector3(0f, 1.35f, .06f), new Vector3(.24f, .06f, .14f), whiteCloth, root.transform, false);
-            Cube("Girl Slender Waist", pos + new Vector3(0f, .96f, 0f), new Vector3(.28f, .20f, .18f), pink, root.transform, false);
-
-            // --- Arms ---
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float x = side * .22f;
-                Cube("Girl Sleeve " + side, pos + new Vector3(x, 1.18f, 0f), new Vector3(.10f, .30f, .11f), pink, root.transform, false);
-                Cube("Girl Forearm " + side, pos + new Vector3(x, .90f, 0f), new Vector3(.08f, .28f, .09f), skin, root.transform, false);
-                Sphere("Girl Hand " + side, pos + new Vector3(x, .72f, 0f), new Vector3(.075f, .075f, .075f), skin, root.transform);
-            }
-
-            // --- Lower Body: Cute flared pleated school skirt & knee-high socks ---
-            Cube("Girl Pleated Skirt", pos + new Vector3(0f, .80f, 0f), new Vector3(.44f, .26f, .36f), darkCloth, root.transform, false);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float x = side * .10f;
-                // Thighs (skin)
-                Cube("Girl Thigh " + side, pos + new Vector3(x, .62f, 0f), new Vector3(.10f, .16f, .11f), skin, root.transform, false);
-                // Knee-high dark socks
-                Cube("Girl Sock " + side, pos + new Vector3(x, .35f, 0f), new Vector3(.11f, .42f, .12f), darkCloth, root.transform, false);
-                // School Loafers
-                Cube("Girl Loafer " + side, pos + new Vector3(x, .07f, .03f), new Vector3(.12f, .10f, .22f), wood, root.transform, false);
-            }
         }
 
         private static void SetupCustomers()
@@ -614,7 +497,7 @@ namespace Sora.AfterTheRain.Demo
             cam.fieldOfView = 60f;
             cam.nearClipPlane = .15f;
             cam.farClipPlane = 250f;
-            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = RenderSettings.fogColor;
             cameraGo.AddComponent<AudioListener>();
             cameraGo.AddComponent<SoraThirdPersonCamera>();

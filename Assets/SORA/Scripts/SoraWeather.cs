@@ -78,13 +78,17 @@ namespace Sora.AfterTheRain.Demo
             main.startLifetime = 1.6f;
             main.startSpeed = 12;
             main.gravityModifier = .1f;
-            main.startSize = new ParticleSystem.MinMaxCurve(.014f, .026f);
-            main.startColor = new Color(.78f, .86f, 1, .42f);
-            main.maxParticles = 6000;
+            main.startSize = new ParticleSystem.MinMaxCurve(.014f, .031f);
+            main.startColor = new Color(.74f, .86f, 1, .76f);
+            main.maxParticles = 3800;
             main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
             var shape = rain.shape;
             shape.rotation = new Vector3(90, 0, 0);
-            shape.scale = new Vector3(32, 32, .5f);
+            shape.scale = new Vector3(24, 24, .5f);
+            var drift = rain.velocityOverLifetime;
+            drift.enabled = true;
+            drift.space = ParticleSystemSimulationSpace.World;
+            drift.x = .7f;
             AddAwningCover(world);
             var collision = rain.collision;
             collision.collidesWith = RainCollisionMask;
@@ -92,8 +96,9 @@ namespace Sora.AfterTheRain.Demo
             var renderer = rain.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Stretch;
             renderer.lengthScale = 2.4f;
-            renderer.velocityScale = .012f;
+            renderer.velocityScale = .032f;
             renderer.cameraVelocityScale = 0;
+            renderer.maxParticleSize = .055f;
             var source = Resources.Load<Material>("Weather/Rain");
             if (source != null)
             {
@@ -186,11 +191,11 @@ namespace Sora.AfterTheRain.Demo
             if (Input.GetKeyDown(KeyCode.F8)) showControls = !showControls;
             State.Advance(Mathf.Min(Time.deltaTime, .25f));
             var emission = Rain.emission;
-            emission.rateOverTime = State.rain * 3400;
+            emission.rateOverTime = State.rain * 2200;
             Shader.SetGlobalFloat("_SoraRain", State.rain);
             Shader.SetGlobalFloat("_SoraWetness", State.wetness);
             Shader.SetGlobalFloat("_SoraPuddles", State.puddles);
-            RenderSettings.fogDensity = Mathf.Lerp(.006f, .013f, State.rain);
+            RenderSettings.fogDensity = Mathf.Lerp(.006f, .012f, State.rain);
             if (core.ActiveCharacter == null) return;
             Vector3 focus = core.ActiveCharacter.transform.position;
             if ((focus - lastFocus).sqrMagnitude > 144) Rain.Clear();
@@ -224,6 +229,16 @@ namespace Sora.AfterTheRain.Demo
                     Surfaces.EmitSplash(collisions[i].intersection)) splashes++;
         }
 
+        public void AfterRain()
+        {
+            State.SetWeather(SoraWeatherKind.Clear);
+            State.automaticCycle = false;
+            State.rain = 0;
+            State.wetness = 1;
+            State.puddles = .9f;
+            Rain.Clear();
+        }
+
         private void OnGUI()
         {
             if (!showControls || core == null) return;
@@ -231,6 +246,7 @@ namespace Sora.AfterTheRain.Demo
             GUILayout.Label("THOI TIET [F8]  |  " + State.kind);
             foreach (SoraWeatherKind kind in Enum.GetValues(typeof(SoraWeatherKind)))
                 if (GUILayout.Button(kind.ToString())) { State.automaticCycle = false; State.SetWeather(kind); }
+            if (GUILayout.Button("Sau mua / hoang hon")) AfterRain();
             State.automaticCycle = GUILayout.Toggle(State.automaticCycle, "Tu dong doi thoi tiet");
             GUILayout.Label("Mua " + State.rain.ToString("P0") + " | Am " + State.wetness.ToString("P0") + " | Vung " + State.puddles.ToString("P0"));
             GUILayout.EndArea();

@@ -13,7 +13,8 @@ namespace Sora.AfterTheRain.Demo.Editor
 {
     public sealed class SoraCharacterMotionReview
     {
-        const string Folder = "Artifacts/UmbrellaMotion/PlayMode";
+        static readonly bool NtrOnly = Environment.GetCommandLineArgs().Contains("-soraNtrReview");
+        static readonly string Folder = (NtrOnly ? "Artifacts/NtrStreet/" : "Artifacts/UmbrellaMotion/") + "PlayMode-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
         static readonly Vector3 Stage = new Vector3(500, 20, 500);
         private static SoraCharacterMotionReview instance;
         private readonly Stack<IEnumerator> tasks = new Stack<IEnumerator>();
@@ -34,7 +35,7 @@ namespace Sora.AfterTheRain.Demo.Editor
         [InitializeOnLoadMethod]
         static void Bootstrap()
         {
-            if (!Environment.GetCommandLineArgs().Contains("-soraMotionReview")) return;
+            if (!NtrOnly && !Environment.GetCommandLineArgs().Contains("-soraMotionReview")) return;
             EditorApplication.update += StartReview;
         }
 
@@ -65,7 +66,7 @@ namespace Sora.AfterTheRain.Demo.Editor
             try
             {
                 instance.Update();
-                if (instance.captureVideo && instance.running && instance.focus != null && instance.focus.ModelId == "Chisa" && Time.frameCount % 2 == 0)
+                if (instance.captureVideo && instance.running && instance.focus != null && Time.frameCount % 2 == 0)
                     instance.Capture("Frames/" + (instance.videoFrames++).ToString("D4"));
                 if (Time.time < instance.resumeAt) return;
                 while (instance.tasks.Count > 0)
@@ -93,8 +94,25 @@ namespace Sora.AfterTheRain.Demo.Editor
             if (captureVideo) Directory.CreateDirectory(Folder + "/Frames");
             Application.logMessageReceived += Log;
             startedAt = Time.realtimeSinceStartup;
-            if (File.Exists(Folder + "/failure.txt")) File.Delete(Folder + "/failure.txt");
+            Debug.Log("SORA motion review folder " + Folder);
             core = SoraDemoCore.Instance;
+            if (NtrOnly)
+            {
+                Require(core.Characters.All(c => SoraCharacterModels.Find(c.ModelId) != null && c.UsesNtrAnimation),
+                    "Both twins start with NTR models and controllers");
+                Require(SoraCharacterModels.All.All(m => m.Prefab != null), "All local NTR prefabs installed");
+                var rig = Camera.main.GetComponent<SoraThirdPersonCamera>();
+                rig.SetFirstPerson(true);
+                rig.SetTarget(core.Characters[1].transform);
+                rig.SetFirstPerson(false);
+                rig.SetTarget(core.ActiveCharacter.transform);
+                foreach (var c in core.Characters)
+                {
+                    var skins = c.GetComponentsInChildren<SkinnedMeshRenderer>();
+                    Require(skins.Length > 0 && skins.All(s => s.enabled && s.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly),
+                        c.ModelId + " restored after first-person switch");
+                }
+            }
             core.SetModelSelectionOpen(false);
             var boundary = Object.FindFirstObjectByType<SoraCityBoundaryGuard>();
             if (boundary != null) boundary.enabled = false;
@@ -122,7 +140,7 @@ namespace Sora.AfterTheRain.Demo.Editor
             RenderSettings.ambientLight = new Color(.55f, .6f, .65f);
             running = true;
             yield return null;
-            foreach (var model in SoraCharacterModels.ForSelection())
+            foreach (var model in SoraCharacterModels.All)
             {
                 if (model.Prefab == null) continue;
                 yield return ReviewModel(model);
@@ -143,23 +161,95 @@ namespace Sora.AfterTheRain.Demo.Editor
             foreach (var twin in core.Characters)
             {
                 Place(twin, Stage + new Vector3(twin == focus ? 0 : -10, 0, -6));
-                foreach (var item in twin.GetComponentsInChildren<Transform>()) item.gameObject.layer = 30;
+                foreach (var item in twin.GetComponentsInChildren<Transform>(true)) item.gameObject.layer = 30;
             }
             direction = Vector3.zero; speed = pivot = 0;
             yield return .4f;
             var animator = focus.GetComponentInChildren<Animator>();
             var motion = focus.GetComponentInChildren<SoraCharacterMotion>();
             Require(motion.IsReady && focus.GetComponent<CharacterController>().isGrounded, model.Id + " grounded initialized motion");
+            if (model.Id == "ShinanoClothNTR")
+            {
+                var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+                foreach (var hand in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand })
+                {
+                    float gap = Vector3.Dot(animator.GetBoneTransform(hand).position - hips.position, focus.transform.right);
+                    Require(Mathf.Abs(gap) > .28f, $"Shinano idle {hand} clear of sweater hem ({gap:F3} m)");
+                }
+                // A bend at the shoulder can hide a perfectly straight lower strip.
+                var bones = animator.GetComponentsInChildren<Transform>();
+                foreach (var side in new[] { "L", "R" })
+                {
+                    var sleeve = bones.Single(b => b.name == $"Costume_support2.{side}");
+                    var elbow = animator.GetBoneTransform(side == "L" ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+                    float gap = Vector3.Dot(sleeve.position - elbow.position, focus.transform.right) * (side == "L" ? -1 : 1);
+                    Require(gap > .01f && gap < .044f, $"Shinano {side} sleeve offset from elbow {gap:F3} m");
+                    Vector3 Point(int i) => bones.Single(b => b.name == $"BeltB{i}.{side}").position;
+                    var start = Point(4);
+                    float arc = Vector3.ProjectOnPlane(Point(7) - start, Point(10) - start).magnitude;
+                    Require(arc > .033f && arc < .095f, $"Shinano idle strap {side} midpoint offset {arc:F3} m");
+                }
+            }
             Capture(model.Id + "-idle");
+            // Measure local bends below each root. A rigid strand still travels with the actor.
+            string[] probes = model.Id switch
+            {
+                "ShinanoClothNTR" => new[] { "Hair_backA3", "BeltB6.L", "BeltB6.R", "Skirt_BackB3.L",
+                    "Skirt_BackB4.L", "Skirt_BackB4.R", "Costume_support2.R", "Costume_support3.R" },
+                "ShinanoServantNTR" => new[] { "Hair_backA3", "SS_LS_BackRibbon2.L.006", "SS_LS_BackRibbon2.R.006", "SS_LS_Apron1.002" },
+                _ => Array.Empty<string>()
+            };
+            var links = animator.GetComponentsInChildren<Transform>().Where(b => probes.Contains(b.name)).ToArray();
+            var rest = links.Select(b => b.localRotation).ToArray();
+            var bend = new float[links.Length];
+            var hem = links.Where(b => b.name.StartsWith("Skirt_BackB4.", StringComparison.Ordinal)).ToArray();
+            var waist = animator.GetBoneTransform(HumanBodyBones.Hips);
+            var travel = new Bounds[hem.Length];
             foreach (var gait in new[] { ("walk", 1.25f), ("jog", 3.05f), ("sprint", 5f) })
             {
                 direction = Vector3.forward; speed = gait.Item2;
                 int before = motion.FootstepCount;
-                yield return 1.1f;
+                if (NtrOnly)
+                {
+                    var foot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                    float min = float.PositiveInfinity, max = float.NegativeInfinity;
+                    for (int i = 0; i < 33; i++)
+                    {
+                        yield return null;
+                        float z = focus.transform.InverseTransformPoint(foot.position).z;
+                        min = Mathf.Min(min, z);
+                        max = Mathf.Max(max, z);
+                        for (int j = 0; j < links.Length; j++)
+                            bend[j] = Mathf.Max(bend[j], Quaternion.Angle(rest[j], links[j].localRotation));
+                        // Subtract the animated hips so a rigid garment cannot pass by following the stride.
+                        for (int j = 0; j < hem.Length; j++)
+                        {
+                            var p = Quaternion.Inverse(waist.rotation) * (hem[j].position - waist.position);
+                            if (i == 0) travel[j] = new Bounds(p, Vector3.zero);
+                            else travel[j].Encapsulate(p);
+                        }
+                    }
+                    Require(max - min > .08f, $"{model.Id} {gait.Item1} foot travel {max - min:F3} m");
+                    var clip = animator.GetCurrentAnimatorClipInfo(0).OrderByDescending(c => c.weight).First().clip;
+                    bool walk = gait.Item1 == "walk";
+                    if (walk)
+                        for (int j = 0; j < hem.Length; j++)
+                            Require(travel[j].size.x > .02f && travel[j].size.x < .09f,
+                                $"{model.Id} {hem[j].name} lateral hem travel at walk {travel[j].size.x:F3} m");
+                    string expected = model.TwinIndex == 0 ? (walk ? "Walking" : "Running") : (walk ? "KA_Walk04" : "KA_Run01");
+                    Require(clip.name == expected, $"{model.Id} {gait.Item1} plays {clip.name}");
+                }
+                else yield return 1.1f;
                 Require(Mathf.Abs(animator.GetFloat("Speed") - gait.Item2) < .2f,
                     model.Id + " " + gait.Item1 + " actual speed " + animator.GetFloat("Speed") + " dt " + Time.deltaTime);
                 Require(motion.FootstepCount > before, model.Id + " " + gait.Item1 + " foot contact events");
                 Capture(model.Id + "-" + gait.Item1);
+            }
+            if (NtrOnly && probes.Length > 0)
+            {
+                Require(probes.All(name => links.Any(b => b.name == name)), model.Id + " accessory bones present");
+                for (int j = 0; j < links.Length; j++)
+                    Require(bend[j] > 1 && bend[j] < 45, $"{model.Id} {links[j].name} local bend {bend[j]:F2} degrees");
             }
             direction = Vector3.zero; speed = 0;
             yield return .4f;
@@ -206,6 +296,26 @@ namespace Sora.AfterTheRain.Demo.Editor
             direction = Vector3.zero; speed = 0;
             Place(focus, Stage);
             yield return .25f;
+            if (model.Id == "ShinanoClothNTR")
+            {
+                var tip = animator.GetComponentsInChildren<Transform>().Single(b => b.name == "BeltB10.R");
+                // Isolate wall response from the landing transition and the idle arm swing.
+                float animationSpeed = animator.speed;
+                animator.speed = 0;
+                yield return 1f;
+                float free = tip.position.x;
+                var wall = Box("Side wall", new Vector3(free + .045f, Stage.y + .8f, Stage.z), new Vector3(.1f, 1.6f, 1));
+                Physics.IgnoreCollision(focus.GetComponent<CharacterController>(), wall.GetComponent<Collider>());
+                Physics.SyncTransforms();
+                yield return null;
+                float pushed = free - tip.position.x;
+                wall.SetActive(false);
+                Require(pushed > .005f && pushed < .09f, $"Shinano ribbon deflects at side wall {pushed:F3} m");
+                yield return null;
+                float residual = Mathf.Abs(tip.position.x - free);
+                animator.speed = animationSpeed;
+                Require(residual < pushed * .5f, $"Shinano ribbon releases after wall contact {residual:F3} m");
+            }
             yield return UmbrellaMotion(model.Id, animator, motion);
         }
 
@@ -258,7 +368,7 @@ namespace Sora.AfterTheRain.Demo.Editor
                 core.SetModelSelectionOpen(true);
                 Require(focus.HasUmbrella, "Opening model menu preserves umbrella choice");
                 core.SetModelSelectionOpen(false);
-                Require(core.SelectCharacterModel(0, "MaleRover"), "Rack choice survives real model replacement");
+                Require(core.SelectCharacterModel(0, "KevinNTR"), "Rack choice survives real model replacement");
                 yield return null;
                 Require(focus.HasUmbrella && focus.GetComponentInChildren<SoraCharacterUmbrella>().Prop.gameObject.activeSelf,
                     "Replacement model retains umbrella prop");
@@ -312,7 +422,6 @@ namespace Sora.AfterTheRain.Demo.Editor
             focus.SetUmbrellaCarried(true);
             yield return 1.1f;
             Require(umbrella.WantsOpen && umbrella.OpenAmount > .99f, model + " opens in rain");
-            if (model == "Chisa") Require(motion.SecondaryBoneCount == 7, "Chisa weighted hair roots bound");
             SampleUmbrella(model, "open", animator, umbrella, motion);
             Capture(model + "-umbrella-open");
             var roof = Box("Umbrella shelter review", focus.transform.position + Vector3.up * 2.7f, new Vector3(4, .1f, 4));
@@ -382,23 +491,23 @@ namespace Sora.AfterTheRain.Demo.Editor
 
         private IEnumerator ActivityReview()
         {
-            var activityModels = new List<string> { "Chisa", "Zhongli" };
-            activityModels.AddRange(SoraCharacterModels.LocalOnly.Where(model => model.Prefab != null).Select(model => model.Id));
-            foreach (string modelId in activityModels)
+            foreach (var model in SoraCharacterModels.All)
             {
-                var model = SoraCharacterModels.Find(modelId);
+                if (!model.Prefab) continue;
+                string modelId = model.Id;
                 Require(core.SelectCharacterModel(model.TwinIndex, model.Id), modelId + " activity model choice");
                 focus = core.Characters[model.TwinIndex];
                 focus.SetUmbrellaCarried(false);
                 foreach (var twin in core.Characters)
                 {
                     Place(twin, Stage + new Vector3(twin == focus ? 0 : -10, 0, -6));
-                    foreach (var item in twin.GetComponentsInChildren<Transform>()) item.gameObject.layer = 30;
+                    foreach (var item in twin.GetComponentsInChildren<Transform>(true)) item.gameObject.layer = 30;
                 }
                 direction = Vector3.zero; speed = pivot = 0;
                 yield return .3f;
                 var animator = focus.GetComponentInChildren<Animator>();
                 var motion = focus.GetComponentInChildren<SoraCharacterMotion>();
+                string capturePrefix = modelId + "-activity-";
                 foreach (var pair in new[] {
                     (CharacterActivity.PosScan, "PosScan"),
                     (CharacterActivity.HandOver, "HandOver"),
@@ -408,7 +517,7 @@ namespace Sora.AfterTheRain.Demo.Editor
                     focus.PerformActivity(pair.Item1);
                     yield return .28f;
                     Require(State(animator, pair.Item2), modelId + " activity " + pair.Item2);
-                    if (modelId == "Chisa") Capture("activity-" + pair.Item2.ToLowerInvariant());
+                    Capture(capturePrefix + pair.Item2.ToLowerInvariant());
                     yield return .95f;
                     Require(State(animator, "Locomotion"), modelId + " " + pair.Item2 + " returns to locomotion");
                 }
@@ -420,16 +529,22 @@ namespace Sora.AfterTheRain.Demo.Editor
                     focus.PerformGesture(pair.Item1);
                     yield return .22f;
                     Require(LayerState(animator, 3, pair.Item2) && animator.GetLayerWeight(3) > .9f, modelId + " gesture " + pair.Item2);
-                    if (modelId == "Chisa") Capture("activity-" + pair.Item2.ToLowerInvariant());
+                    Capture(capturePrefix + pair.Item2.ToLowerInvariant());
                     yield return 1.15f;
                     Require(LayerState(animator, 3, "GestureIdle") && animator.GetLayerWeight(3) < .05f, modelId + " " + pair.Item2 + " settles");
                 }
                 focus.SitAt(Stage, Vector3.forward);
                 yield return .9f;
                 Require(focus.IsSitting && State(animator, "SitIdle"), modelId + " seated idle");
-                if (modelId == "Chisa") Capture("activity-sit");
+                Capture(capturePrefix + "sit");
                 focus.StandUp();
-                yield return .95f;
+                yield return .5f;
+                if (NtrOnly)
+                {
+                    Require(animator.GetCurrentAnimatorStateInfo(0).IsName("StandUp"), modelId + " stand up continues past 0.35s");
+                    Capture(capturePrefix + "stand");
+                }
+                yield return .45f;
                 Require(!focus.IsSitting && State(animator, "Locomotion"), modelId + " stand up returns to locomotion");
 
                 var weather = Object.FindFirstObjectByType<SoraWeather>();
@@ -485,6 +600,8 @@ namespace Sora.AfterTheRain.Demo.Editor
             umbrella.ApplyLateVisuals();
             grip = Vector3.Distance(animator.GetBoneTransform(HumanBodyBones.RightHand).position, umbrella.GripPosition);
             Require(grip < .045f, model + " " + action + " hand grip error " + grip);
+            if (model == "ShinanoClothNTR" && action == "folded")
+                Require(focus.transform.InverseTransformPoint(umbrella.Prop.position).x > .30f, "Folded umbrella clears sweater");
             if (umbrella.OpenAmount > .9f) Require(top > head + .12f, model + " " + action + " umbrella clears head");
         }
 

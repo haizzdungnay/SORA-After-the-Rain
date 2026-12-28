@@ -13,8 +13,8 @@ namespace Sora.AfterTheRain.Demo.Editor
 
         public static void Build()
         {
-            var cloth = Material("Umbrella canopy", new Color(.57f, .78f, .84f, .58f), true);
-            var metal = Material("Umbrella frame", new Color(.64f, .69f, .73f), false);
+            var cloth = Material("Umbrella canopy", new Color(.34f, .57f, .96f, .28f), true);
+            var metal = Material("Umbrella frame", new Color(.13f, .19f, .32f), false);
             var grip = Material("Umbrella grip", new Color(.13f, .19f, .22f), false);
             var vertices = new List<Vector3>();
             var opened = new List<Vector3>();
@@ -27,7 +27,9 @@ namespace Sora.AfterTheRain.Demo.Editor
                     float u = ring / (float)(rings - 1), angle = segment * Mathf.PI * 2 / segments;
                     var radial = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
                     vertices.Add(radial * (.008f + .028f * u) + Vector3.up * (.84f - .72f * u));
-                    opened.Add(radial * (.008f + .69f * u) + Vector3.up * (.84f - .2f * u * u));
+                    float scallop = .5f - .5f * Mathf.Cos(angle * 8);
+                    opened.Add(radial * (.008f + (.69f - .025f * scallop) * u) +
+                               Vector3.up * (.84f - (.22f - .025f * scallop) * u * u));
                     if (ring == 0 || segment == 0) continue;
                     int i = vertices.Count - 1, stride = segments + 1;
                     triangles.AddRange(new[] { i - stride - 1, i - stride, i, i - stride - 1, i, i - 1 });
@@ -37,13 +39,22 @@ namespace Sora.AfterTheRain.Demo.Editor
                 for (int ring = 0; ring < rings; ring++)
                 {
                     int center = ring * (segments + 1) + rib * 4;
-                    Vector3 tangent = Vector3.Cross(Vector3.up, opened[center]).normalized * .003f;
+                    Vector3 tangent = Vector3.Cross(Vector3.up, opened[center]).normalized * .005f;
                     int first = vertices.Count;
                     vertices.Add(vertices[center] - tangent); vertices.Add(vertices[center] + tangent);
                     opened.Add(opened[center] - tangent + Vector3.up * .002f);
                     opened.Add(opened[center] + tangent + Vector3.up * .002f);
                     if (ring > 0) ribs.AddRange(new[] { first - 2, first, first + 1, first - 2, first + 1, first - 1 });
                 }
+            // Bind the thin rim to both shapes without smoothing the canopy into its edge.
+            for (int segment = 0; segment <= segments; segment++)
+            {
+                int edge = (rings - 1) * (segments + 1) + segment;
+                int first = vertices.Count;
+                vertices.Add(vertices[edge]); vertices.Add(vertices[edge] + Vector3.down * .009f);
+                opened.Add(opened[edge]); opened.Add(opened[edge] + Vector3.down * .009f);
+                if (segment > 0) ribs.AddRange(new[] { first - 2, first, first - 1, first - 1, first, first + 1 });
+            }
             var generated = new Mesh { name = "SORA umbrella canopy" };
             generated.SetVertices(vertices);
             generated.subMeshCount = 2;
@@ -85,22 +96,21 @@ namespace Sora.AfterTheRain.Demo.Editor
         static Material Material(string name, Color color, bool transparent)
         {
             string path = Folder + "/" + name + ".mat";
+            var shader = Shader.Find(transparent ? "SORA/Weather/Umbrella" : "Universal Render Pipeline/Lit");
+            if (shader == null) throw new System.InvalidOperationException("Missing umbrella shader for " + name);
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
-                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                material = new Material(shader);
                 AssetDatabase.CreateAsset(material, path);
             }
+            else if (material.shader != shader) material.shader = shader;
+            if (transparent) material.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
             material.SetColor("_BaseColor", color);
-            material.SetFloat("_Smoothness", .65f);
-            material.SetFloat("_Cull", (float)CullMode.Off);
-            if (transparent)
+            if (!transparent)
             {
-                material.SetFloat("_Surface", 1); material.SetFloat("_ZWrite", 0);
-                material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-                material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-                material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                material.renderQueue = (int)RenderQueue.Transparent;
+                material.SetFloat("_Smoothness", .65f);
+                material.SetFloat("_Cull", (float)CullMode.Off);
             }
             EditorUtility.SetDirty(material);
             return material;

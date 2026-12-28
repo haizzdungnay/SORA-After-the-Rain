@@ -1,11 +1,57 @@
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Sora.AfterTheRain.Demo.Tests
 {
     public sealed class CharacterMotionTests
     {
+        private static GameObject NtrPrefab(string id)
+        {
+            var prefab = SoraCharacterModels.Find(id).Prefab;
+            if (prefab == null) Assert.Ignore("Local NTR Master package absent: " + id);
+            return prefab;
+        }
+
+        [Test]
+        public void FirstPersonSwitchesTwinsAndRestoresOrbitAndVisibility()
+        {
+            var camera = new GameObject("camera").AddComponent<Camera>();
+            var first = GameObject.CreatePrimitive(PrimitiveType.Capsule).GetComponent<Renderer>();
+            var second = GameObject.CreatePrimitive(PrimitiveType.Capsule).GetComponent<Renderer>();
+            try
+            {
+                camera.fieldOfView = 59f;
+                camera.nearClipPlane = .15f;
+                first.shadowCastingMode = ShadowCastingMode.TwoSided;
+                second.shadowCastingMode = ShadowCastingMode.On;
+                second.transform.position = new Vector3(9f, .2f, 2f);
+                var follow = camera.gameObject.AddComponent<SoraThirdPersonCamera>();
+                follow.SetTarget(first.transform);
+                Assert.That(follow.FirstPerson, Is.False);
+                follow.SetFirstPerson(true);
+                follow.SetLook(90f, 0f);
+                Assert.That(camera.fieldOfView, Is.EqualTo(64f));
+                Assert.That(Vector3.Dot(camera.transform.forward, Vector3.right), Is.GreaterThan(.999f));
+                Assert.That(first.shadowCastingMode, Is.EqualTo(ShadowCastingMode.ShadowsOnly));
+                follow.SetTarget(second.transform);
+                Assert.That(camera.transform.position.y, Is.EqualTo(1.81f).Within(.001f));
+                Assert.That(first.shadowCastingMode, Is.EqualTo(ShadowCastingMode.TwoSided));
+                Assert.That(second.shadowCastingMode, Is.EqualTo(ShadowCastingMode.ShadowsOnly));
+                follow.SetFirstPerson(false);
+                Assert.That(second.shadowCastingMode, Is.EqualTo(ShadowCastingMode.On));
+                Assert.That(camera.fieldOfView, Is.EqualTo(59f).Within(.001f));
+                Assert.That(camera.nearClipPlane, Is.EqualTo(.15f).Within(.001f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(camera.gameObject);
+                Object.DestroyImmediate(first.gameObject);
+                Object.DestroyImmediate(second.gameObject);
+            }
+        }
+
         [Test]
         public void MotionUpgradePreservesLegacySourceBlendTreeAndClipBindings()
         {
@@ -27,7 +73,7 @@ namespace Sora.AfterTheRain.Demo.Tests
         [TestCase("StopRight")]
         public void PhysicsApprovedJumpInterruptsGroundedActionsImmediately(string initialState)
         {
-            var prefab = Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + "Zhongli");
+            var prefab = NtrPrefab("RenNTR");
             Assert.That(prefab, Is.Not.Null);
             var go = Object.Instantiate(prefab);
             try
@@ -46,17 +92,18 @@ namespace Sora.AfterTheRain.Demo.Tests
             finally { Object.DestroyImmediate(go); }
         }
 
-        [TestCase("Walk")]
-        [TestCase("Jog")]
-        [TestCase("Run")]
-        public void GaitClipsCarryTwoAlternatingFootContacts(string name)
+        [TestCase("RenNTR", "Walking", 8, 23, 0)]
+        [TestCase("RenNTR", "Running", 1, 12, 1)]
+        [TestCase("ShinanoClothNTR", "KA_Walk04", 10, 30, 1)]
+        [TestCase("ShinanoClothNTR", "KA_Run01", 1, 12, 0)]
+        public void GaitClipsCarryTwoAlternatingFootContacts(string id, string name, int first, int second, int foot)
         {
-            var animator = Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + "Zhongli").GetComponent<Animator>();
+            var animator = NtrPrefab(id).GetComponent<Animator>();
             var clip = animator.runtimeAnimatorController.animationClips.First(c => c.name == name);
             var contacts = clip.events.Where(e => e.functionName == "Footstep").OrderBy(e => e.time).ToArray();
-            Assert.That(contacts.Select(e => e.intParameter), Is.EqualTo(new[] { 0, 1 }));
-            Assert.That(contacts[0].time / clip.length, Is.EqualTo(.25f).Within(.015f));
-            Assert.That(contacts[1].time / clip.length, Is.EqualTo(.75f).Within(.015f));
+            Assert.That(contacts.Select(e => e.intParameter), Is.EqualTo(new[] { foot, 1 - foot }));
+            Assert.That(contacts[0].time, Is.EqualTo(first / 30f).Within(.001f));
+            Assert.That(contacts[1].time, Is.EqualTo(second / 30f).Within(.001f));
         }
 
         [TestCase("MoveStart", 0)]
@@ -64,7 +111,7 @@ namespace Sora.AfterTheRain.Demo.Tests
         [TestCase("StopRight", 0)]
         public void StartAndClosingStepsCarryOneContact(string name, int foot)
         {
-            var animator = Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + "Zhongli").GetComponent<Animator>();
+            var animator = NtrPrefab("RenNTR").GetComponent<Animator>();
             var clip = animator.runtimeAnimatorController.animationClips.First(c => c.name == name);
             var contact = clip.events.Single(e => e.functionName == "Footstep");
             Assert.That(contact.intParameter, Is.EqualTo(foot));
@@ -80,7 +127,8 @@ namespace Sora.AfterTheRain.Demo.Tests
                 root.AddComponent<CharacterController>();
                 var character = root.AddComponent<SoraDemoCharacter>();
                 character.InitializeAppearance(0);
-                Assert.That(character.TrySetModel("Zhongli"), Is.True);
+                NtrPrefab("RenNTR");
+                Assert.That(character.TrySetModel("RenNTR"), Is.True);
                 var motion = root.GetComponentInChildren<SoraCharacterMotion>();
                 var animator = root.GetComponentInChildren<Animator>();
                 animator.Rebind();
@@ -133,11 +181,11 @@ namespace Sora.AfterTheRain.Demo.Tests
             finally { Object.DestroyImmediate(root); Object.DestroyImmediate(floor); }
         }
 
-        [TestCase("Chisa")]
-        [TestCase("Zhongli")]
+        [TestCase("ShinanoClothNTR")]
+        [TestCase("RenNTR")]
         public void UmbrellaLayerRaisesArmWithoutChangingLegsOrRoot(string model)
         {
-            var go = Object.Instantiate(Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + model));
+            var go = Object.Instantiate(NtrPrefab(model));
             try
             {
                 var animator = go.GetComponent<Animator>();
@@ -176,7 +224,8 @@ namespace Sora.AfterTheRain.Demo.Tests
                 root.AddComponent<CharacterController>();
                 var character = root.AddComponent<SoraDemoCharacter>();
                 character.InitializeAppearance(0);
-                Assert.That(character.TrySetModel("Zhongli"), Is.True);
+                NtrPrefab("RenNTR");
+                Assert.That(character.TrySetModel("RenNTR"), Is.True);
                 var umbrella = root.GetComponentInChildren<SoraCharacterUmbrella>();
                 var animator = root.GetComponentInChildren<Animator>();
                 Assert.That(umbrella.IsReady, Is.True);
@@ -198,7 +247,8 @@ namespace Sora.AfterTheRain.Demo.Tests
                 root.AddComponent<CharacterController>();
                 var character = root.AddComponent<SoraDemoCharacter>();
                 character.InitializeAppearance(0);
-                Assert.That(character.TrySetModel("Zhongli"), Is.True);
+                NtrPrefab("RenNTR");
+                Assert.That(character.TrySetModel("RenNTR"), Is.True);
                 var umbrella = root.GetComponentInChildren<SoraCharacterUmbrella>();
                 Assert.That(umbrella.IsReady, Is.True);
                 character.SetUmbrellaCarried(true);
@@ -214,7 +264,7 @@ namespace Sora.AfterTheRain.Demo.Tests
                 Assert.That(umbrella.Prop.gameObject.activeSelf, Is.True, "Folded umbrella stays in hand.");
                 Assert.That(umbrella.Prop.GetComponentsInChildren<Collider>(), Is.Empty);
                 var first = umbrella.Prop;
-                Assert.That(character.TrySetModel("Zhongli"), Is.True);
+                Assert.That(character.TrySetModel("RenNTR"), Is.True);
                 character.ResetMotion();
                 Assert.That(root.GetComponentsInChildren<SoraCharacterUmbrella>().Length, Is.EqualTo(1));
                 Assert.That(umbrella.Prop, Is.SameAs(first));
@@ -228,7 +278,7 @@ namespace Sora.AfterTheRain.Demo.Tests
                 Assert.That(root.GetComponentInChildren<Animator>().GetLayerWeight(1), Is.Zero, "Reset must not revive a disabled arm override.");
                 Assert.That(root.GetComponentInChildren<Animator>().GetLayerWeight(2), Is.Zero);
                 umbrella.enabled = true;
-                Assert.That(character.TrySetModel("MaleRover"), Is.True);
+                Assert.That(character.TrySetModel("KevinNTR"), Is.True);
                 Assert.That(root.GetComponentsInChildren<SoraCharacterUmbrella>().Length, Is.EqualTo(1));
                 umbrella = root.GetComponentInChildren<SoraCharacterUmbrella>();
                 Assert.That(character.HasUmbrella && umbrella.Prop.gameObject.activeSelf, Is.True, "Model changes keep the chosen umbrella.");
@@ -267,7 +317,7 @@ namespace Sora.AfterTheRain.Demo.Tests
         [TestCase("StopRight")]
         public void StopKeepsClosingFootMotionAndResumesOnIntent(string state)
         {
-            var go = Object.Instantiate(Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + "Zhongli"));
+            var go = Object.Instantiate(NtrPrefab("RenNTR"));
             try
             {
                 var animator = go.GetComponent<Animator>();
@@ -290,7 +340,7 @@ namespace Sora.AfterTheRain.Demo.Tests
         [TestCase("StopRight")]
         public void MenuInterruptsGroundedMotionDuringCrossfade(string state)
         {
-            var go = Object.Instantiate(Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + "Zhongli"));
+            var go = Object.Instantiate(NtrPrefab("RenNTR"));
             try
             {
                 var animator = go.GetComponent<Animator>();
@@ -305,14 +355,13 @@ namespace Sora.AfterTheRain.Demo.Tests
             finally { Object.DestroyImmediate(go); }
         }
 
-        [TestCase("Chisa")]
-        [TestCase("Citlali")]
-        [TestCase("Denia")]
-        [TestCase("Lynae")]
-        [TestCase("Zhongli")]
+        [TestCase("ShinanoClothNTR")]
+        [TestCase("ShinanoServantNTR")]
+        [TestCase("KevinNTR")]
+        [TestCase("RenNTR")]
         public void ExistingFingerChainsCloseWithNativeGripLayer(string model)
         {
-            var go = Object.Instantiate(Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + model));
+            var go = Object.Instantiate(NtrPrefab(model));
             try
             {
                 var animator = go.GetComponent<Animator>();
@@ -335,7 +384,7 @@ namespace Sora.AfterTheRain.Demo.Tests
         [TestCase("OpenDoor", 4)]
         public void ActivityClipsTriggerInterruptAndReturnToLocomotion(string state, int id)
         {
-            var go = Object.Instantiate(Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + "Zhongli"));
+            var go = Object.Instantiate(NtrPrefab("RenNTR"));
             try
             {
                 var animator = go.GetComponent<Animator>();
@@ -366,7 +415,7 @@ namespace Sora.AfterTheRain.Demo.Tests
         [Test]
         public void SitLifecycleTransitionsAndCancelsOnMovement()
         {
-            var go = Object.Instantiate(Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + "Chisa"));
+            var go = Object.Instantiate(NtrPrefab("ShinanoClothNTR"));
             try
             {
                 var animator = go.GetComponent<Animator>();
@@ -395,7 +444,7 @@ namespace Sora.AfterTheRain.Demo.Tests
         [TestCase("Shake", 3)]
         public void ActionGestureLayerMovesUpperBodyWithoutDisturbingLegsOrRoot(string state, int id)
         {
-            var go = Object.Instantiate(Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + "Chisa"));
+            var go = Object.Instantiate(NtrPrefab("ShinanoClothNTR"));
             try
             {
                 var animator = go.GetComponent<Animator>();
@@ -438,7 +487,8 @@ namespace Sora.AfterTheRain.Demo.Tests
                 root.AddComponent<CharacterController>();
                 var character = root.AddComponent<SoraDemoCharacter>();
                 character.InitializeAppearance(0);
-                Assert.That(character.TrySetModel("Zhongli"), Is.True);
+                NtrPrefab("RenNTR");
+                Assert.That(character.TrySetModel("RenNTR"), Is.True);
                 var motion = root.GetComponentInChildren<SoraCharacterMotion>();
                 var umbrella = root.GetComponentInChildren<SoraCharacterUmbrella>();
                 var animator = root.GetComponentInChildren<Animator>();

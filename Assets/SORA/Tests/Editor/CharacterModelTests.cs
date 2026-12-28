@@ -61,10 +61,10 @@ namespace Sora.AfterTheRain.Demo.Tests
         [TestCase("Lynae", 1.65f)]
         [TestCase("MaleRover", 1.80f)]
         [TestCase("Zhongli", 1.80f)]
-        public void LocalModelHasRequestedHeightAndDeformsWithLocomotion(string id, float height)
+        public void ArchivedModelHasRequestedHeightAndDeformsWithLocomotion(string id, float height)
         {
-            var prefab = Resources.Load<GameObject>(SoraCharacterModels.ResourceFolder + id);
-            if (prefab == null) Assert.Ignore("Local owner assets absent; run SORA/Characters/4. Build Playable Model Library.");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/SORA/Characters/LocalImported/ArchivedPrefabs/SoraCharacters/{id}.prefab");
+            if (prefab == null) Assert.Ignore("Local owner assets absent; run SORA/Characters/Archive/4. Build Archived Prefabs.");
             var go = Object.Instantiate(prefab);
             try
             {
@@ -156,8 +156,8 @@ namespace Sora.AfterTheRain.Demo.Tests
         [Test]
         public void AkikoModelLoadsAndFitsHerCharacterController()
         {
-            var prefab = Resources.Load<GameObject>(SoraDemoWorld.AkikoModelResource);
-            Assert.That(prefab, Is.Not.Null, "Run SORA/5. Import Tei Akiko Model.");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/SORA/Characters/ArchivedPrefabs/TeiAkiko.prefab");
+            Assert.That(prefab, Is.Not.Null, "Run SORA/Characters/Archive/Import Tei Akiko Model.");
             var go = Object.Instantiate(prefab);
             try
             {

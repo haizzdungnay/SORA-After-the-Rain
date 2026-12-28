@@ -14,7 +14,7 @@ namespace Sora.AfterTheRain.Demo.Editor
     /// <summary>
     /// Imports Tei Akiko's procedural Blender model (Tools/Blender/build_sweater_girl.py):
     /// builds URP Lit materials, remaps them onto the FBX, sets up the Humanoid rig with looping Idle/Walk/Run and a
-    /// Speed-driven locomotion controller, then saves the Resources prefab SoraDemoWorld loads.
+    /// Speed-driven locomotion controller, then saves the editor-only reference prefab.
     /// Batch: -executeMethod Sora.AfterTheRain.Demo.Editor.SoraSweaterGirlImporter.Import
     /// </summary>
     public static class SoraSweaterGirlImporter
@@ -22,7 +22,7 @@ namespace Sora.AfterTheRain.Demo.Editor
         const string Dir = "Assets/SORA/Characters/SweaterGirl";
         const string Fbx = Dir + "/sweater_girl.fbx";
         const string Controller = Dir + "/TeiAkiko.controller";
-        const string Prefab = "Assets/SORA/Characters/Resources/" + SoraDemoWorld.AkikoModelResource + ".prefab";
+        internal const string Prefab = "Assets/SORA/Characters/ArchivedPrefabs/TeiAkiko.prefab";
 
         // Colours mirror make_materials() in the Blender script (sRGB hex); textured entries use a map.
         static readonly Dictionary<string, string> Colors = new Dictionary<string, string>
@@ -38,7 +38,7 @@ namespace Sora.AfterTheRain.Demo.Editor
             ["SG_Face"] = Dir + "/Textures/sg_face.png", ["SG_Hair"] = Dir + "/Textures/sg_hair_gradient.png"
         };
 
-        [MenuItem("SORA/5. Import Tei Akiko Model")]
+        [MenuItem("SORA/Characters/Archive/Import Tei Akiko Model")]
         public static void Import()
         {
             AssetDatabase.ImportAsset(Fbx, ImportAssetOptions.ForceSynchronousImport);

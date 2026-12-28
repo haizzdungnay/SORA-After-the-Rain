@@ -10,7 +10,7 @@ namespace Sora.AfterTheRain.Demo
         private SoraWeather weather;
         private GameObject prop;
         private SkinnedMeshRenderer canopy;
-        private Transform hand, middle;
+        private Transform hand, middle, fingerTip;
         private int layer = -1;
         private int gripLayer = -1;
         private float candidateTime, probeAt, weatherRetryAt, armWeight = 1f;
@@ -23,7 +23,8 @@ namespace Sora.AfterTheRain.Demo
         public float OpenAmount => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.45f, .95f, Lift));
         public Transform Prop => prop != null ? prop.transform : null;
         public Vector3 GripPosition => owner.transform.TransformPoint(Vector3.Lerp(
-            new Vector3(.17f, .59f, .025f), new Vector3(.17f, .76f, .10f), Mathf.SmoothStep(0, 1, Lift)) * owner.Height);
+            new Vector3(owner.ModelId == "ShinanoClothNTR" ? .22f : .17f, .59f, .025f),
+            new Vector3(.17f, .76f, .10f), Mathf.SmoothStep(0, 1, Lift)) * owner.Height);
 
         public void Initialize(SoraDemoCharacter character, Animator rig)
         {
@@ -40,6 +41,17 @@ namespace Sora.AfterTheRain.Demo
                 prop = Instantiate(source, transform, false);
                 canopy = prop.GetComponentInChildren<SkinnedMeshRenderer>();
                 foreach (var child in prop.GetComponentsInChildren<Transform>()) child.gameObject.layer = gameObject.layer;
+                if (owner.ModelId == "ShinanoClothNTR" || owner.ModelId == "ShinanoServantNTR")
+                {
+                    // Center the grip inside the curled fingers so its tail clears the long cuff.
+                    fingerTip = animator.GetBoneTransform(HumanBodyBones.RightMiddleDistal);
+                    var handle = prop.transform.Find("Handle");
+                    if (handle != null)
+                    {
+                        handle.localPosition = Vector3.zero;
+                        handle.localScale = new Vector3(.022f, .037f, .022f);
+                    }
+                }
             }
             prop.transform.localScale = Vector3.one * (owner.Height / 1.65f);
             ResetMotion();
@@ -131,7 +143,8 @@ namespace Sora.AfterTheRain.Demo
 
         private void PoseProp()
         {
-            prop.transform.position = hand != null && middle != null ? Vector3.Lerp(hand.position, middle.position, .55f) : GripPosition;
+            prop.transform.position = fingerTip != null && middle != null ? (middle.position + fingerTip.position) * .5f :
+                hand != null && middle != null ? Vector3.Lerp(hand.position, middle.position, .55f) : GripPosition;
             // ponytail: bounded visual sway, not wind/cloth simulation; add authored rig physics after art QA.
             float sway = Mathf.Sin(Time.time * 1.7f) * 1.2f * OpenAmount;
             prop.transform.rotation = owner.transform.rotation * Quaternion.Euler(180 * (1 - Mathf.SmoothStep(0, 1, Lift)) + sway, 0, 0);
