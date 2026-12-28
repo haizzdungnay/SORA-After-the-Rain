@@ -260,7 +260,7 @@ namespace Sora.AfterTheRain.Demo
             bool wantsJump = false;
             float pivot = 0;
             Vector3? facing = null;
-            bool blocked = SoraDemoCore.Instance.IsChoosingModels ||
+            bool blocked = SoraDemoCore.Instance.InMenu ||
                 (isPlayer && (SoraDemoCore.Instance.IsDialogue || SoraDemoCore.Instance.ShiftSummary));
             if (blocked) { jumpBufferedUntil = -10; }
             else if (isPlayer)
@@ -483,10 +483,10 @@ namespace Sora.AfterTheRain.Demo
             if (target == null) return;
 
             var core = SoraDemoCore.Instance;
-            bool choosingModels = core != null && core.IsChoosingModels;
-            bool blocked = choosingModels || (core != null && (core.IsDialogue || core.ShiftSummary));
+            bool inMenu = core != null && core.InMenu;
+            bool blocked = inMenu || (core != null && (core.IsDialogue || core.ShiftSummary));
             if (!blocked && Input.GetKeyDown(KeyCode.V)) SetFirstPerson(!FirstPerson);
-            bool canLook = FirstPerson ? !blocked : !choosingModels;
+            bool canLook = FirstPerson ? !blocked : !inMenu;
             if (canLook && (Input.GetMouseButtonDown(2) || Input.GetKeyDown(KeyCode.C)))
             {
                 yaw = target.eulerAngles.y;
@@ -495,7 +495,7 @@ namespace Sora.AfterTheRain.Demo
 
             if (canLook && Input.GetMouseButton(1))
             {
-                // RMB drag keeps the cursor available to the IMGUI panels.
+                // RMB drag keeps the cursor available to the menus.
                 yaw += Input.GetAxis("Mouse X") * 3.1f;
                 pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * 2.3f, FirstPerson ? -77f : 5f, FirstPerson ? 76f : 65f);
             }
@@ -522,7 +522,7 @@ namespace Sora.AfterTheRain.Demo
                 EyeView(motion.magnitude);
                 return;
             }
-            if (!choosingModels) distance = Mathf.Clamp(distance - Input.mouseScrollDelta.y * 0.5f, 2.0f, 6.5f);
+            if (!inMenu) distance = Mathf.Clamp(distance - Input.mouseScrollDelta.y * 0.5f, 2.0f, 6.5f);
             Orbit(false);
         }
 

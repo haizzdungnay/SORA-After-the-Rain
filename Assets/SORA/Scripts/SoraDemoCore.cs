@@ -5,6 +5,8 @@ using UnityEngine;
 
 namespace Sora.AfterTheRain.Demo
 {
+    internal enum GamePanel { Play, Title, Models, Guide, Weather, Dialogue, Summary, Missing }
+
     public enum InteractKind { Register, Shelf, Delivery, StockCount, Customer, ShiftClock, ExitDoor, UmbrellaStand, Seat }
 
     public sealed class SoraInteractable : MonoBehaviour
@@ -13,9 +15,9 @@ namespace Sora.AfterTheRain.Demo
         public string title;
         public int customerIndex;
         public string PromptFor(SoraDemoCharacter character) => kind == InteractKind.UmbrellaStand
-            ? (character != null && character.HasUmbrella ? "Cat o vao gia" : "Lay o tu gia")
+            ? (character != null && character.HasUmbrella ? "Cất ô vào giá" : "Lấy ô từ giá")
             : kind == InteractKind.Seat
-                ? (character != null && character.IsSitting ? "Dung day" : "Ngoi nghi")
+                ? (character != null && character.IsSitting ? "Đứng dậy" : "Ngồi nghỉ")
                 : title;
     }
 
@@ -48,22 +50,31 @@ namespace Sora.AfterTheRain.Demo
         public readonly List<SoraInteractable> Interactables = new List<SoraInteractable>();
         public readonly List<SoraDemoCharacter> Characters = new List<SoraDemoCharacter>();
         public readonly string[] CustomerNames = { "Rei", "Miyu", "Kazuki" };
-        public readonly string[] CustomerDetails = { "Khach quen thich ca phe", "Sinh vien cung truong", "Khach mua sam buoi toi" };
+        public readonly string[] CustomerDetails = { "Khách quen thích cà phê", "Sinh viên cùng trường", "Khách hay ghé buổi tối" };
         public SoraSaveData State = new SoraSaveData();
         public SoraInteractable CurrentTarget;
-        public bool IsDialogue { get; private set; }
+        internal GamePanel Panel { get; private set; }
+        internal bool InMenu => Panel is GamePanel.Title or GamePanel.Models or GamePanel.Weather or GamePanel.Guide or GamePanel.Missing;
+        internal bool HideHud { get; private set; }
+        internal bool Started { get; private set; }
+        public bool IsChoosingModels => Panel == GamePanel.Models;
+        public bool IsDialogue => Panel == GamePanel.Dialogue;
+        public bool ShiftSummary => Panel == GamePanel.Summary;
         public int DialogueCustomer { get; private set; }
-        public bool ShiftSummary { get; private set; }
         public bool HasPendingSale { get; private set; }
-        public bool IsChoosingModels { get; private set; }
-        public string Notice { get; private set; } = "Chao mung den SORA: After the Rain - prototype 0.1";
-        private float noticeUntil;
+        public string Notice { get; private set; }
+        internal string VisibleNotice => Time.time < noticeUntil ? Notice : null;
+        internal int Minutes => (20 * 60 + Mathf.FloorToInt(shiftSeconds / 12f)) % (24 * 60);
+        internal const int SalePrice = 380;
+        private float noticeUntil, shiftSeconds;
         private SoraThirdPersonCamera followCam;
-        private GUIStyle titleStyle, hudStyle, infoStyle, buttonStyle, overlayStyle;
-        private bool initialized;
-        private float begunAt;
-        private const int SalePrice = 380;
-        private Vector2 modelMenuScroll;
+        private SoraGameUI ui;
+        private GamePanel back;
+        private static readonly KeyCode[] Actions = {
+            KeyCode.Escape, KeyCode.F9, KeyCode.F5, KeyCode.F1, KeyCode.F8, KeyCode.M, KeyCode.H,
+            KeyCode.Return, KeyCode.KeypadEnter, KeyCode.Tab, KeyCode.E, KeyCode.Alpha1, KeyCode.Alpha2,
+            KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6
+        };
 
         public SoraDemoCharacter ActiveCharacter { get { return Characters.Count == 2 ? Characters[State.activeIndex] : null; } }
         public string SavePath => Path.Combine(Application.isEditor && Application.isBatchMode
@@ -78,6 +89,8 @@ namespace Sora.AfterTheRain.Demo
         private void Start()
         {
             SoraDemoWorld.Build(this);
+            Panel = GamePanel.Missing;
+            ui = new SoraGameUI(this, FindFirstObjectByType<SoraWeather>());
             if (Characters.Count != 2)
             {
                 Debug.LogError("SORA: failed to create both twins.");
@@ -95,54 +108,95 @@ namespace Sora.AfterTheRain.Demo
             ConfigureActive();
             followCam = FindFirstObjectByType<SoraThirdPersonCamera>();
             if (followCam != null) followCam.SetTarget(ActiveCharacter.transform);
-            begunAt = Time.time;
-            initialized = true;
-            SetModelSelectionOpen(true);
-            ShowNotice("Ca dau tien tai Tokyo! WASD di chuyen / E tuong tac / TAB doi anh em", 8f);
+            Panel = GamePanel.Title;
         }
+
+        private void OnDestroy() => ui?.Dispose();
+        private void OnDisable() => ui?.SetVisible(false);
+        private void OnEnable() => ui?.SetVisible(true);
+        private void LateUpdate() => ui?.Refresh();
 
         private void Update()
         {
-            if (!initialized || ActiveCharacter == null) return;
-            if (Input.GetKeyDown(KeyCode.M)) SetModelSelectionOpen(!IsChoosingModels);
-            if (Input.GetKeyDown(KeyCode.F5)) Save();
-            if (Input.GetKeyDown(KeyCode.F9)) Load();
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (Panel == GamePanel.Missing || ActiveCharacter == null) return;
+            if (!InMenu) shiftSeconds += Time.deltaTime;
+            if (Panel == GamePanel.Play)
             {
-                IsChoosingModels = false;
-                IsDialogue = false;
-                ShiftSummary = false;
-                HasPendingSale = false;
-                ShowNotice("Da dong menu / huy hoa don dang cho.");
-                return;
-            }
-            if (IsChoosingModels)
-            {
-                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) SetModelSelectionOpen(false);
-                int key = 0;
-                for (int twin = 0; twin < 2; twin++)
-                    foreach (var model in SoraCharacterModels.All)
-                    {
-                        if (model.TwinIndex != twin) continue;
-                        if (Input.GetKeyDown(KeyCode.Alpha0 + ++key)) SelectCharacterModel(twin, model.Id);
-                    }
-                return;
-            }
-            if (ShiftSummary) return;
-            if (IsDialogue)
-            {
-                if (Input.GetKeyDown(KeyCode.Alpha1)) ChooseDialogue(1);
-                if (Input.GetKeyDown(KeyCode.Alpha2)) ChooseDialogue(2);
-                if (Input.GetKeyDown(KeyCode.Alpha3))
+                CurrentTarget = FindNearest(ActiveCharacter.transform.position, 2.45f);
+                if (HasPendingSale && (CurrentTarget == null || CurrentTarget.kind != InteractKind.Register))
                 {
-                    IsDialogue = false;
-                    ActiveCharacter.PerformGesture(CharacterGesture.Wave);
+                    HasPendingSale = false;
+                    ShowNotice("Đã rời quầy. Hóa đơn nháp đã hủy.");
                 }
+            }
+            if (Input.anyKeyDown)
+                foreach (var key in Actions)
+                    if (Input.GetKeyDown(key)) { HandleKey(key); break; }
+        }
+
+        private void Open(GamePanel panel)
+        {
+            back = Panel == GamePanel.Title ? GamePanel.Title : GamePanel.Play;
+            Panel = panel;
+            if (panel == GamePanel.Play) Started = true;
+            HasPendingSale = false;
+            CurrentTarget = null;
+            noticeUntil = 0;
+        }
+
+        // Buttons and shortcuts share one path, including the POS draft boundary.
+        internal void HandleKey(KeyCode key)
+        {
+            if (Panel == GamePanel.Missing) return;
+            if (key == KeyCode.F9) { Load(); return; }
+            if (key == KeyCode.F5)
+            {
+                if (Started || IsChoosingModels) Save();
                 return;
             }
-            if (Input.GetKeyDown(KeyCode.Tab)) SwitchCharacter();
-            CurrentTarget = FindNearest(ActiveCharacter.transform.position, 2.45f);
-            if (CurrentTarget != null && Input.GetKeyDown(KeyCode.E)) Interact(CurrentTarget);
+            if (key == KeyCode.Escape)
+            {
+                if (HasPendingSale)
+                {
+                    HasPendingSale = false;
+                    ShowNotice("Đã hủy hóa đơn nháp.");
+                }
+                else if (Panel == GamePanel.Play) Open(GamePanel.Title);
+                else Open(Panel == GamePanel.Title ? GamePanel.Play : back);
+                return;
+            }
+            if (key == KeyCode.M) { SetModelSelectionOpen(!IsChoosingModels); return; }
+            if (key == KeyCode.F1 || key == KeyCode.F8)
+            {
+                var next = key == KeyCode.F1 ? GamePanel.Guide : GamePanel.Weather;
+                if (Panel == next) Open(back);
+                else if (Panel is GamePanel.Play or GamePanel.Title) Open(next);
+                return;
+            }
+            if ((key is KeyCode.Return or KeyCode.KeypadEnter) && (Panel is GamePanel.Title or GamePanel.Models))
+            {
+                Open(GamePanel.Play);
+                return;
+            }
+            int option = key - KeyCode.Alpha0;
+            if (Panel == GamePanel.Play)
+            {
+                if (key == KeyCode.H) HideHud = !HideHud;
+                if (key == KeyCode.Tab) SwitchCharacter();
+                if (key == KeyCode.E && CurrentTarget != null)
+                {
+                    HideHud = false;
+                    Interact(CurrentTarget);
+                }
+            }
+            else if (IsDialogue && option is >= 1 and <= 3) ChooseDialogue(option);
+            else if (Panel == GamePanel.Weather) ui.PickWeather(option);
+            else if ((Panel is GamePanel.Title or GamePanel.Models) && option >= 1 && option <= SoraCharacterModels.All.Count)
+            {
+                if (Panel == GamePanel.Title) Open(GamePanel.Models);
+                var model = SoraCharacterModels.All[option - 1];
+                if (!SelectCharacterModel(model.TwinIndex, model.Id)) ShowNotice("Ngoại hình này chưa sẵn sàng.");
+            }
         }
 
         private SoraInteractable FindNearest(Vector3 from, float distance)
@@ -162,15 +216,12 @@ namespace Sora.AfterTheRain.Demo
 
         private void SwitchCharacter()
         {
-            if (HasPendingSale)
-            {
-                HasPendingSale = false;  // Draft-only: no inventory/cash mutation occurred.
-                ShowNotice("Hoa don nhap da huy an toan khi doi nhan vat.");
-            }
+            bool cancelled = HasPendingSale;
+            HasPendingSale = false;
             State.activeIndex = 1 - State.activeIndex;
             ConfigureActive();
             if (followCam != null) followCam.SetTarget(ActiveCharacter.transform);
-            ShowNotice("Dang dieu khien: " + ActiveCharacter.DisplayName);
+            ShowNotice(ActiveCharacter.DisplayName + (cancelled ? "  ·  Đã hủy hóa đơn nháp" : ""), 2f);
         }
 
         private void ConfigureActive()
@@ -183,7 +234,7 @@ namespace Sora.AfterTheRain.Demo
             if (Characters.Count != 2 || !SoraCharacterModels.IsAllowed(twinIndex, id) || !Characters[twinIndex].TrySetModel(id)) return false;
             if (twinIndex == 0) State.toshiharuModel = id; else State.akikoModel = id;
             HasPendingSale = false;
-            ShowNotice(Characters[twinIndex].DisplayName + ": " + SoraCharacterModels.Find(id).Label);
+            ShowNotice(Characters[twinIndex].DisplayName + "  ·  " + SoraCharacterModels.Find(id).Label);
             return true;
         }
 
@@ -196,15 +247,7 @@ namespace Sora.AfterTheRain.Demo
             return character.ModelId;
         }
 
-        public void SetModelSelectionOpen(bool open)
-        {
-            IsChoosingModels = open;
-            if (!open) return;
-            HasPendingSale = false;
-            IsDialogue = false;
-            ShiftSummary = false;
-            CurrentTarget = null;
-        }
+        public void SetModelSelectionOpen(bool open) => Open(open ? GamePanel.Models : GamePanel.Play);
 
         private void Interact(SoraInteractable t)
         {
@@ -218,12 +261,12 @@ namespace Sora.AfterTheRain.Demo
                         if (State.shelfStock <= 0)
                         {
                             ActiveCharacter.PerformGesture(CharacterGesture.Shake, targetPos);
-                            ShowNotice("Ke da het hang. Can sap them hang truoc.");
+                            ShowNotice("Kệ trống. Hãy xếp thêm hàng trước khi bán.");
                             break;
                         }
                         HasPendingSale = true;
                         ActiveCharacter.PerformActivity(CharacterActivity.PosScan, targetPos);
-                        ShowNotice("POS: Da quet 1 mon (380 yen). Nhan E lan nua de thanh toan; TAB/ESC de huy.", 6f);
+                        noticeUntil = 0;
                     }
                     else
                     {
@@ -233,14 +276,14 @@ namespace Sora.AfterTheRain.Demo
                         State.storeCash += SalePrice;
                         State.sales++;
                         ActiveCharacter.PerformActivity(CharacterActivity.HandOver, targetPos);
-                        ShowNotice("Thanh toan thanh cong: +380 yen. Ton ke -1. So don: " + State.sales);
+                        ShowNotice($"Đã thanh toán  +¥{SalePrice}   ·   Hóa đơn {State.sales}");
                     }
                     break;
                 case InteractKind.Shelf:
                     if (State.backStock <= 0)
                     {
                         ActiveCharacter.PerformGesture(CharacterGesture.Shake, targetPos);
-                        ShowNotice("Kho dang trong. Hay nhan hang o thung phia sau!");
+                        ShowNotice("Kho trống. Hãy nhận hàng ở thùng phía sau.");
                         break;
                     }
                     int moved = Mathf.Min(3, State.backStock);
@@ -248,56 +291,55 @@ namespace Sora.AfterTheRain.Demo
                     State.shelfStock += moved;
                     State.restockCount++;
                     ActiveCharacter.PerformActivity(CharacterActivity.HandOver, targetPos);
-                    ShowNotice("Da xep " + moved + " mon len ke. Ke: " + State.shelfStock + ", kho: " + State.backStock);
+                    ShowNotice($"Đã xếp {moved} món lên kệ   ·   Kho còn {State.backStock} món");
                     break;
                 case InteractKind.Delivery:
                     if (State.deliveryReceived)
                     {
                         ActiveCharacter.PerformGesture(CharacterGesture.Shake, targetPos);
-                        ShowNotice("Lo hang nay da nhan. Khong duoc nhan trung!");
+                        ShowNotice("Lô hàng này đã nhận rồi.");
                         break;
                     }
                     State.deliveryReceived = true;
                     State.deliveries++;
                     State.backStock += 6;
                     ActiveCharacter.PerformActivity(CharacterActivity.PickUp, targetPos);
-                    ShowNotice("Da nhan 6 mon vao kho. Nhiem vu tiep: sap hang len ke.");
+                    ShowNotice("Đã nhận 6 món. Hãy mang hàng lên kệ.");
                     break;
                 case InteractKind.StockCount:
                     ActiveCharacter.PerformGesture(CharacterGesture.Nod, targetPos);
-                    ShowNotice("Kiem ke: " + State.shelfStock + " tren ke / " + State.backStock + " trong kho. Tong: " + (State.shelfStock + State.backStock));
+                    ShowNotice($"Trên kệ {State.shelfStock}   ·   Trong kho {State.backStock}   ·   Tổng {State.shelfStock + State.backStock} món");
                     break;
                 case InteractKind.Customer:
                     DialogueCustomer = Mathf.Clamp(t.customerIndex, 0, 2);
-                    IsDialogue = true;
+                    Open(GamePanel.Dialogue);
                     ActiveCharacter.PerformGesture(CharacterGesture.Wave, targetPos);
                     break;
                 case InteractKind.ShiftClock:
-                    ShiftSummary = true;
+                    Open(GamePanel.Summary);
                     ActiveCharacter.PerformActivity(CharacterActivity.OpenDoor, targetPos);
-                    ShowNotice("Tong ket ca lam da mo. Nhan ESC de tiep tuc.");
                     break;
                 case InteractKind.ExitDoor:
                     ActiveCharacter.PerformActivity(CharacterActivity.OpenDoor, targetPos);
-                    ShowNotice("Tokyo dang mua. Hay hoan thanh ca truoc khi ve nha!");
+                    ShowNotice("Hãy hoàn thành ca làm trước khi về nhà.");
                     break;
                 case InteractKind.UmbrellaStand:
                     ActiveCharacter.SetUmbrellaCarried(!ActiveCharacter.HasUmbrella);
                     ActiveCharacter.PerformActivity(CharacterActivity.PickUp, targetPos);
                     HasPendingSale = false;
-                    ShowNotice(ActiveCharacter.HasUmbrella ? "Da lay o. Quay lai gia de cat o khi khong can." : "Da cat o vao gia.");
+                    ShowNotice(ActiveCharacter.HasUmbrella ? "Đã lấy ô. Quay lại giá khi cần cất ô." : "Đã cất ô vào giá.");
                     break;
                 case InteractKind.Seat:
                     if (ActiveCharacter.IsSitting)
                     {
                         ActiveCharacter.StandUp();
-                        ShowNotice("Da dung day.");
+                        ShowNotice("Đã đứng dậy.");
                     }
                     else
                     {
                         HasPendingSale = false;
                         ActiveCharacter.SitAt(targetPos, t.transform.forward);
-                        ShowNotice("Dang ngoi nghi. Nhan E hoac di chuyen de dung day.");
+                        ShowNotice("Nhấn E hoặc di chuyển để đứng dậy.");
                     }
                     break;
             }
@@ -305,23 +347,26 @@ namespace Sora.AfterTheRain.Demo
 
         private void ChooseDialogue(int option)
         {
+            if (!IsDialogue) return;
+            Open(GamePanel.Play);
+            if (option == 3) { ActiveCharacter.PerformGesture(CharacterGesture.Wave); return; }
             int ix = State.activeIndex * 3 + DialogueCustomer;
             if (option == 1)
             {
                 State.familiarity[ix]++;
                 State.trust[ix]++;
                 ActiveCharacter.PerformGesture(CharacterGesture.Nod);
-                ShowNotice(CustomerNames[DialogueCustomer] + " nho ten " + ActiveCharacter.DisplayName + ". +1 quen biet, +1 tin cay.");
+                ShowNotice(CustomerNames[DialogueCustomer] + " nhớ tên " + ActiveCharacter.DisplayName + ".   +1 thân quen   +1 tin cậy");
             }
             else
             {
                 State.familiarity[ix] += 2;
+                int previous = State.trust[ix];
                 if (State.sales == 0) State.trust[ix] = Mathf.Max(0, State.trust[ix] - 1);
                 else State.trust[ix]++;
                 ActiveCharacter.PerformGesture(State.sales == 0 ? CharacterGesture.Shake : CharacterGesture.Wave);
-                ShowNotice("Ban da co gang gay an tuong. +2 quen biet; tin cay tuy thuoc hieu suat ca.");
+                ShowNotice($"{CustomerNames[DialogueCustomer]}   ·   +2 thân quen   ·   {State.trust[ix] - previous:+0;-0;±0} tin cậy");
             }
-            IsDialogue = false;
         }
 
         public void Register(SoraInteractable target) { Interactables.Add(target); }
@@ -345,20 +390,20 @@ namespace Sora.AfterTheRain.Demo
                 State.toshiharuHasUmbrella = Characters[0].HasUmbrella;
                 State.akikoHasUmbrella = Characters[1].HasUmbrella;
                 File.WriteAllText(SavePath, JsonUtility.ToJson(State, true));
-                ShowNotice("Da luu progress: " + SavePath, 6f);
+                ShowNotice("Đã lưu tiến độ và ngoại hình.", 6f);
             }
-            catch (Exception ex) { Debug.LogException(ex); ShowNotice("Khong the luu - xem Console."); }
+            catch (Exception ex) { Debug.LogException(ex); ShowNotice("Không thể lưu. Hãy kiểm tra dung lượng ổ đĩa."); }
         }
 
         public void Load()
         {
             try
             {
-                if (!File.Exists(SavePath)) { ShowNotice("Chua co save. Nhan F5 de luu truoc."); return; }
+                if (!File.Exists(SavePath)) { ShowNotice("Chưa có bản lưu. Nhấn F5 để lưu tiến độ."); return; }
                 var loaded = JsonUtility.FromJson<SoraSaveData>(File.ReadAllText(SavePath));
-                if (!RestoreSave(loaded)) ShowNotice("Save schema / model khong hop le.");
+                if (!RestoreSave(loaded)) ShowNotice("Bản lưu không hợp lệ hoặc không tương thích.");
             }
-            catch (Exception ex) { Debug.LogException(ex); ShowNotice("Khong the load - xem Console."); }
+            catch (Exception ex) { Debug.LogException(ex); ShowNotice("Không thể đọc bản lưu."); }
         }
 
         private bool RestoreSave(SoraSaveData loaded)
@@ -389,100 +434,11 @@ namespace Sora.AfterTheRain.Demo
                 Characters[i].ResetMotion();
                 Characters[i].SetUmbrellaCarried(i == 0 ? State.toshiharuHasUmbrella : State.akikoHasUmbrella);
             }
-            IsDialogue = false; ShiftSummary = false; HasPendingSale = false; IsChoosingModels = false;
+            Open(GamePanel.Play);
             ConfigureActive();
             if (followCam != null) followCam.SetTarget(ActiveCharacter.transform);
-            ShowNotice(changed ? "Đã tải tiến độ và chuyển ngoại hình cũ sang NTR Master." : "Da load progress va ngoai hinh tu JSON.");
+            ShowNotice(changed ? "Đã tải tiến độ và cập nhật ngoại hình cũ." : "Đã tải tiến độ và ngoại hình.");
             return true;
-        }
-
-        private void InitializeStyles()
-        {
-            if (hudStyle != null) return;
-            hudStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true };
-            hudStyle.normal.textColor = new Color(0.92f, 0.97f, 1f);
-            infoStyle = new GUIStyle(hudStyle) { fontSize = 13 };
-            titleStyle = new GUIStyle(hudStyle) { fontSize = 20, fontStyle = FontStyle.Bold };
-            buttonStyle = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = true };
-            buttonStyle.normal.textColor = Color.white;
-            overlayStyle = new GUIStyle(GUI.skin.box) { fontSize = 17, wordWrap = true };
-            overlayStyle.normal.textColor = Color.white;
-        }
-
-        private void OnGUI()
-        {
-            if (!initialized || ActiveCharacter == null)
-            {
-                if (Characters.Count == 2)
-                    GUI.Box(new Rect(12, 12, Screen.width - 24, 48), "Thiếu nhân vật hoặc bộ chuyển động NTR Master. Kiểm tra gói nhân vật cục bộ.");
-                return;
-            }
-            InitializeStyles();
-            if (IsChoosingModels) { DrawModelSelection(); return; }
-            GUI.Box(new Rect(12, 12, 440, 177), GUIContent.none);
-            GUI.Label(new Rect(24, 17, 425, 29), "SORA: AFTER THE RAIN | PROTOTYPE 0.1", titleStyle);
-            GUI.Label(new Rect(24, 54, 425, 24), "Dieu khien: " + ActiveCharacter.DisplayName + " | Tokyo / 20:" + Mathf.FloorToInt((Time.time - begunAt) / 12f).ToString("00"), hudStyle);
-            GUI.Label(new Rect(24, 80, 415, 24), "Quy cua hang: " + State.storeCash + " yen  |  Don POS: " + State.sales, hudStyle);
-            GUI.Label(new Rect(24, 106, 415, 24), "Ton ke: " + State.shelfStock + "  |  Ton kho: " + State.backStock + "  |  Hang nhan: " + (State.deliveryReceived ? "Co" : "Chua"), hudStyle);
-            GUI.Label(new Rect(24, 136, 415, 60), "WASD: di chuyen | Ctrl: di bo | Shift: chay | Space: nhay\nQ/R: quay | TAB: doi nguoi | E: tuong tac | M: chon model\nV: goc nhin | RMB: xoay | F5/F9: luu/tai | ESC: dong", infoStyle);
-            if (CurrentTarget != null && !IsDialogue && !ShiftSummary)
-            {
-                GUI.Box(new Rect(Screen.width / 2f - 170f, Screen.height - 106, 340, 46), "[E] " + CurrentTarget.PromptFor(ActiveCharacter), buttonStyle);
-            }
-            if (Time.time <= noticeUntil)
-                GUI.Box(new Rect(Mathf.Max(12, Screen.width / 2f - 310), Screen.height - 53, Mathf.Min(620, Screen.width - 24), 45), Notice, infoStyle);
-            if (IsDialogue)
-            {
-                GUI.Box(new Rect(Screen.width / 2f - 250, Screen.height / 2f - 105, 500, 230), GUIContent.none);
-                GUI.Label(new Rect(Screen.width / 2f - 230, Screen.height / 2f - 92, 465, 32), CustomerNames[DialogueCustomer] + " - " + CustomerDetails[DialogueCustomer], titleStyle);
-                int ix = State.activeIndex * 3 + DialogueCustomer;
-                GUI.Label(new Rect(Screen.width / 2f - 230, Screen.height / 2f - 48, 465, 26), "Quen biet: " + State.familiarity[ix] + "  |  Tin cay: " + State.trust[ix], hudStyle);
-                GUI.Label(new Rect(Screen.width / 2f - 230, Screen.height / 2f - 8, 465, 26), "[1] Chao hoi lich su (+quen biet, +tin cay)", hudStyle);
-                GUI.Label(new Rect(Screen.width / 2f - 230, Screen.height / 2f + 28, 465, 40), "[2] Gay an tuong (co the anh huong uy tin)", hudStyle);
-                GUI.Label(new Rect(Screen.width / 2f - 230, Screen.height / 2f + 78, 465, 26), "[3] Ket thuc hoi thoai", hudStyle);
-            }
-            if (ShiftSummary)
-            {
-                GUI.Box(new Rect(Screen.width / 2f - 260, Screen.height / 2f - 130, 520, 270), GUIContent.none);
-                GUI.Label(new Rect(Screen.width / 2f - 235, Screen.height / 2f - 115, 485, 34), "BAO CAO CUOI CA", titleStyle);
-                GUI.Label(new Rect(Screen.width / 2f - 235, Screen.height / 2f - 65, 485, 170), "Tong hoa don: " + State.sales + "\nDoanh thu: " + State.storeCash + " yen\nHang da nhan: " + State.deliveries + " lo\nSo lan xep ke: " + State.restockCount + "\nTon cuoi ca: " + (State.shelfStock + State.backStock) + " mon\n\nNhan F5 de luu / ESC de quay lai", hudStyle);
-            }
-        }
-
-        private void DrawModelSelection()
-        {
-            float width = Mathf.Min(680, Screen.width - 24), height = Mathf.Min(310, Screen.height - 24);
-            GUILayout.BeginArea(new Rect((Screen.width - width) / 2, (Screen.height - height) / 2, width, height), GUI.skin.box);
-            modelMenuScroll = GUILayout.BeginScrollView(modelMenuScroll);
-            GUILayout.Label("NTR MASTER  |  CHỌN NHÂN VẬT", titleStyle);
-            GUILayout.Label("Dùng phím 1–4 hoặc chuột. F5 lưu ngoại hình và tiến độ.", infoStyle);
-            GUILayout.Space(12);
-            GUILayout.BeginHorizontal();
-            int key = 0;
-            for (int twin = 0; twin < 2; twin++)
-            {
-                GUILayout.BeginVertical(GUILayout.Width((width - 40) / 2));
-                GUILayout.Label(twin == 0 ? "Tei Toshiharu" : "Tei Akiko", hudStyle);
-                foreach (var model in SoraCharacterModels.All)
-                {
-                    if (model.TwinIndex != twin) continue;
-                    bool available = model.Prefab != null;
-                    GUI.enabled = available;
-                    string selected = Characters[twin].ModelId == model.Id ? "[x] " : "[ ] ";
-                    string shortcut = $"[{++key}] ";
-                    if (GUILayout.Button(shortcut + selected + model.Label + (available ? "" : " (chưa nạp)"), GUILayout.Height(44)))
-                        SelectCharacterModel(twin, model.Id);
-                    GUI.enabled = true;
-                }
-                GUILayout.EndVertical();
-            }
-            GUILayout.EndHorizontal();
-            GUILayout.Space(12);
-            GUILayout.Label("M  Mở lại bảng chọn     •     Enter / Esc  Tiếp tục     •     Tab  Đổi nhân vật", infoStyle);
-            if (GUILayout.Button("Tiếp tục [Enter]", GUILayout.Height(38))) SetModelSelectionOpen(false);
-            GUILayout.Label(Notice, infoStyle);
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
         }
     }
 }

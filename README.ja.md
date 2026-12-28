@@ -75,7 +75,7 @@ flowchart TD
 | エンジン | Unity 6.3 LTS · `6000.3.7f1` |
 | 言語・描画 | C# · URP `17.3.0` |
 | 初期ターゲット | Windows x64 |
-| 操作・仮UI | CharacterController · 旧Input Manager · IMGUI |
+| 操作・仮UI | CharacterController · 旧Input Manager · UI Toolkit |
 | 保存 | Unity JsonUtilityによるスキーマ付きJSON |
 | 検証 | Pythonの静的チェック · Unity Test Framework `1.6.0` |
 | 開発基盤 | GitHub Actions · ライセンス認証済みWindowsランナーは任意 · Git LFS |
@@ -100,14 +100,18 @@ python Tools/validate_project.py
 
 ## 操作
 
+[タイトル画面](Docs/Media/GameUI/title.jpg) · [ゲーム内の操作ガイド](Docs/Media/GameUI/guide.jpg) · Windows 版の画面キャプチャ（1600 × 900）
+
 | 入力 | 動作 |
 |---|---|
+| Enter / M / 1–4 | 勤務を開始・再開 / 外見の選択画面 / 外見を選ぶ |
+| F1 / H / F8 | 操作ガイド / HUDの表示切替 / 天気の設定 |
 | WASD / Shift | 歩行 / 走行 |
 | Tab | 操作する双子を切り替え |
 | E | インタラクト、商品のスキャン / 会計確定 |
 | 右ドラッグ / ホイール | カメラ回転 / ズーム |
 | 1 / 2 / 3 | 会話の選択肢 |
-| F5 / F9 / Esc | クイックセーブ / ロード / 閉じる・取り消し |
+| F5 / F9 / Esc | クイックセーブ / ロード / メニュー・戻る・取り消し |
 
 ## テストとビルド
 

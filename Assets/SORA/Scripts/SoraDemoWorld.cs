@@ -209,18 +209,18 @@ namespace Sora.AfterTheRain.Demo
                 }
             }
             GameObject shelf = Cube("Restock point", new Vector3(-2.6f, 1.65f, -0.32f), new Vector3(1.20f, .16f, .12f), coral, null, false);
-            TagInteract(shelf, InteractKind.Shelf, "Sap them hang len ke");
+            TagInteract(shelf, InteractKind.Shelf, "Xếp hàng lên kệ");
             Cube("POS checkout counter", new Vector3(-4.85f, .6f, -2.5f), new Vector3(2.65f, 1.2f, 1.2f), metal);
             GameObject till = Cube("POS terminal", new Vector3(-4.85f, 1.3f, -2.54f), new Vector3(.7f, .3f, .42f), blue);
-            TagInteract(till, InteractKind.Register, "POS: quet hang / thanh toan");
+            TagInteract(till, InteractKind.Register, "Quét hàng");
             Cube("Countertop", new Vector3(-4.85f, 1.21f, -2.5f), new Vector3(2.75f, .13f, 1.35f), warmWhite, null, false);
             Cube("Backroom partition", new Vector3(4.85f, 1.9f, 4.85f), new Vector3(3.6f, 3.8f, .25f), metal);
             GameObject delivery = Cube("Delivery box", new Vector3(5.0f, .45f, 3.15f), new Vector3(1.15f, .9f, 1.1f), gold);
-            TagInteract(delivery, InteractKind.Delivery, "Nhan thung hang (+6 kho)");
+            TagInteract(delivery, InteractKind.Delivery, "Nhận hàng  ·  6 món");
             GameObject stock = Cube("Inventory tablet", new Vector3(6.3f, 1.3f, 1.6f), new Vector3(.24f, .62f, .8f), blue);
-            TagInteract(stock, InteractKind.StockCount, "Kiem ke hang ton");
+            TagInteract(stock, InteractKind.StockCount, "Kiểm kê hàng tồn");
             GameObject clock = Cube("End shift clock", new Vector3(-6.7f, 1.6f, 3.8f), new Vector3(.15f, .7f, .7f), coral, null, false);
-            TagInteract(clock, InteractKind.ShiftClock, "Xem bao cao cuoi ca");
+            TagInteract(clock, InteractKind.ShiftClock, "Xem tổng kết ca");
             LightAt("Stockroom lamp", new Vector3(5f, 3.6f, 3.3f), new Color(1f, .8f, .64f), 2.2f, 5f);
         }
 
@@ -244,7 +244,7 @@ namespace Sora.AfterTheRain.Demo
             var anchor = new GameObject("Umbrella rack interaction");
             anchor.transform.SetParent(world, false);
             anchor.transform.position = new Vector3(-1.9f, 0, -6.15f);
-            TagInteract(anchor, InteractKind.UmbrellaStand, "Gia de o");
+            TagInteract(anchor, InteractKind.UmbrellaStand, "Giá để ô");
         }
 
         private static void SetupRestBench()
@@ -256,7 +256,7 @@ namespace Sora.AfterTheRain.Demo
             Cube("Bench seat", new Vector3(2.8f, .44f, -6.25f), new Vector3(1.35f, .07f, .44f), wood, world, false);
             Cube("Bench leg left", new Vector3(2.25f, .21f, -6.25f), new Vector3(.08f, .42f, .38f), metal, world, false);
             Cube("Bench leg right", new Vector3(3.35f, .21f, -6.25f), new Vector3(.08f, .42f, .38f), metal, world, false);
-            TagInteract(bench, InteractKind.Seat, "Ngoi nghi");
+            TagInteract(bench, InteractKind.Seat, "Ngồi nghỉ");
         }
 
         private static void SetupStreet()
@@ -322,9 +322,9 @@ namespace Sora.AfterTheRain.Demo
             var busSeat = new GameObject("Bus bench seat");
             busSeat.transform.SetParent(world, false);
             busSeat.transform.position = new Vector3(8.5f, 0f, -23.3f);
-            TagInteract(busSeat, InteractKind.Seat, "Ngoi nghi");
+            TagInteract(busSeat, InteractKind.Seat, "Ngồi nghỉ");
             AddText("TOKYO METRO BUS", new Vector3(8.5f, 2.65f, -22.55f), new Vector3(.24f, .24f, .24f), Color.white);
-            TagInteract(busStop, InteractKind.ExitDoor, "Tram xe buyt Tokyo");
+            TagInteract(busStop, InteractKind.ExitDoor, "Trạm xe buýt Tokyo");
         }
 
         private static void SetupVendingStation(Vector3 pos)
@@ -484,7 +484,7 @@ namespace Sora.AfterTheRain.Demo
             Sphere(name + " face", pos + Vector3.up * 1.73f, new Vector3(.38f, .4f, .36f), skin, root.transform);
             Sphere(name + " hair", pos + Vector3.up * 1.91f, new Vector3(.42f, .22f, .41f), hair, root.transform);
             GameObject prompt = Cube("NPC Interaction marker", pos + Vector3.up * 2.28f, new Vector3(.32f, .32f, .32f), gold, root.transform, false);
-            TagInteract(prompt, InteractKind.Customer, "Noi chuyen voi " + name, ix);
+            TagInteract(prompt, InteractKind.Customer, "Trò chuyện với " + name, ix);
         }
 
         private static void SetupCamera()

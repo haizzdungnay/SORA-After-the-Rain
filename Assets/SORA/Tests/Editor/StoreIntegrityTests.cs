@@ -61,6 +61,37 @@ namespace Sora.AfterTheRain.Demo.Tests
         }
 
         [Test]
+        public void MenuShortcutsNeverCommitASaleOrLeakIntoAnotherPanel()
+        {
+            void Press(KeyCode key) => Call("HandleKey", key);
+            var till = Component<SoraInteractable>("Register");
+            till.kind = InteractKind.Register;
+            core.CurrentTarget = till;
+            Press(KeyCode.E);
+            Assert.That(core.HasPendingSale, Is.True);
+            Press(KeyCode.Escape);
+            Assert.That(core.HasPendingSale, Is.False);
+            Press(KeyCode.E);
+            Press(KeyCode.F1);
+            Press(KeyCode.Tab);
+            Press(KeyCode.E);
+            Assert.That(core.HasPendingSale, Is.False);
+            Assert.That(core.State.activeIndex, Is.Zero);
+            Press(KeyCode.Escape);
+            Press(KeyCode.M);
+            Assert.That(core.IsChoosingModels, Is.True);
+            Press(KeyCode.Return);
+            Assert.That(core.IsChoosingModels, Is.False);
+            Assert.That(core.State.storeCash, Is.Zero);
+            Assert.That(core.State.shelfStock, Is.EqualTo(8));
+            core.CurrentTarget = till;
+            Press(KeyCode.E);
+            Press(KeyCode.E);
+            Assert.That(core.State.storeCash, Is.EqualTo(380));
+            Assert.That(core.State.sales, Is.EqualTo(1));
+        }
+
+        [Test]
         public void PaidSaleSurvivesOneHundredSwitchesWithoutDuplicateCharge()
         {
             Interact(InteractKind.Register);
@@ -180,11 +211,11 @@ namespace Sora.AfterTheRain.Demo.Tests
             var rack = Component<SoraInteractable>("Test umbrella rack");
             rack.kind = InteractKind.UmbrellaStand;
             Assert.That(core.Characters.All(c => !c.HasUmbrella), Is.True);
-            Assert.That(rack.PromptFor(core.ActiveCharacter), Is.EqualTo("Lay o tu gia"));
+            Assert.That(rack.PromptFor(core.ActiveCharacter), Is.EqualTo("Lấy ô từ giá"));
             Interact(InteractKind.Register);
             Call("Interact", rack);
             Assert.That(core.ActiveCharacter.HasUmbrella, Is.True);
-            Assert.That(rack.PromptFor(core.ActiveCharacter), Is.EqualTo("Cat o vao gia"));
+            Assert.That(rack.PromptFor(core.ActiveCharacter), Is.EqualTo("Cất ô vào giá"));
             Assert.That(core.HasPendingSale, Is.False);
             Call("SwitchCharacter");
             Assert.That(core.ActiveCharacter.HasUmbrella, Is.False);
@@ -233,13 +264,13 @@ namespace Sora.AfterTheRain.Demo.Tests
             seat.transform.position = new Vector3(2.8f, 0f, -6.25f);
             seat.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             Assert.That(core.ActiveCharacter.IsSitting, Is.False);
-            Assert.That(seat.PromptFor(core.ActiveCharacter), Is.EqualTo("Ngoi nghi"));
+            Assert.That(seat.PromptFor(core.ActiveCharacter), Is.EqualTo("Ngồi nghỉ"));
             Interact(InteractKind.Register);
             Assert.That(core.HasPendingSale, Is.True);
             Call("Interact", seat);
             Assert.That(core.ActiveCharacter.IsSitting, Is.True);
             Assert.That(core.HasPendingSale, Is.False);
-            Assert.That(seat.PromptFor(core.ActiveCharacter), Is.EqualTo("Dung day"));
+            Assert.That(seat.PromptFor(core.ActiveCharacter), Is.EqualTo("Đứng dậy"));
             Call("Interact", seat);
             Assert.That(core.ActiveCharacter.IsSitting, Is.False);
             Assert.That(core.State.storeCash, Is.Zero);

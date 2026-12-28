@@ -346,12 +346,12 @@ namespace Sora.AfterTheRain.Demo.Editor
                 Require((SoraInteractable)nearest.Invoke(core, new object[] { focus.transform.position, 2.45f }) == rack, "Rack wins existing nearest E interaction from outside");
                 var umbrella = focus.GetComponentInChildren<SoraCharacterUmbrella>();
                 Require(!umbrella.Prop.gameObject.activeSelf && !umbrella.WantsOpen, "Rain leaves empty hands before pickup");
-                Require(rack.PromptFor(focus) == "Lay o tu gia", "Rack offers take prompt");
+                Require(rack.PromptFor(focus) == "Lấy ô từ giá", "Rack offers take prompt");
                 Capture("rack-empty-hands", true);
                 call.Invoke(core, new object[] { rack });
                 yield return .2f;
                 Require(focus.HasUmbrella && umbrella.Prop.gameObject.activeSelf, "E interaction takes umbrella");
-                Require(rack.PromptFor(focus) == "Cat o vao gia", "Rack offers return prompt");
+                Require(rack.PromptFor(focus) == "Cất ô vào giá", "Rack offers return prompt");
                 Capture("rack-taken-folded", true);
                 // The rack sits beneath the storefront canopy; opening is exercised on the street.
                 Place(focus, new Vector3(-1.9f, 0, -8.2f));

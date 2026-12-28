@@ -1,0 +1,183 @@
+@import url("unity-theme://default");
+
+.sora {
+    --ivory: #fff9eb;
+    --apricot: #ffaf85;
+    --muted: #c2cad8;
+    --edge: rgba(229,237,255,.20);
+    --night: #101827;
+    --glass: rgba(9,16,31,.84);
+    flex-grow: 1;
+    font-size: 17px;
+    color: var(--ivory);
+    -unity-text-align: middle-left;
+}
+.sora .page, .sora .hud { flex-grow: 1; justify-content: center; align-items: center; align-self: stretch; }
+.sora .cover {
+    background-color: var(--night);
+    background-image: url("AfterRain.jpg");
+    background-size: cover;
+    background-position: center;
+}
+.sora .shade { background-color: rgba(4,9,24,.50); }
+.sora .control {
+    margin: 0;
+    padding: 0;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    background-color: transparent;
+    border-radius: 9px;
+    border-width: 1px;
+    border-color: transparent;
+    transition-property: background-color, border-color;
+    transition-duration: 130ms;
+}
+.sora .control:hover { background-color: rgba(250,241,225,.13); border-color: var(--edge); }
+.sora .control:active { background-color: rgba(254,186,141,.28); }
+.sora .control:disabled { opacity: .52; }
+.sora .caption { flex-grow: 1; }
+.sora .key {
+    border-width: 1px;
+    border-color: rgba(242,245,251,.45);
+    border-radius: 5px;
+    min-width: 26px;
+    height: 25px;
+    font-size: 14px;
+    padding: 0 7px;
+    -unity-text-align: middle-center;
+    -unity-font-style: bold;
+}
+.sora .primary {
+    background-color: var(--apricot);
+    height: 55px;
+    padding: 0 18px;
+    color: var(--night);
+    -unity-font-style: bold;
+}
+.sora .primary:hover { background-color: #ffca9f; }
+.sora .primary:active { background-color: #ef946c; }
+.sora .primary .key { border-color: rgba(27,26,40,.5); }
+.sora .line, .sora .wordmark, .sora .subtitle, .sora .place, .sora .entry {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+.sora .title { align-self: flex-start; align-items: center; width: 406px; margin-left: 6%; }
+.sora .sunset { width: 68px; height: 63px; }
+.sora .wordmark { width: 354px; }
+.sora .logo {
+    height: 129px;
+    font-size: 120px;
+    -unity-text-align: middle-center;
+}
+.sora .subtitle { width: 358px; margin-top: 4px; margin-bottom: 60px; }
+.sora .rule { height: 1px; width: 46px; background-color: var(--apricot); }
+.sora .tracking { font-size: 16px; }
+.sora .menu { width: 323px; }
+.sora .menu .control { height: 54px; margin-bottom: 6px; padding: 0 18px; font-size: 19px; }
+.sora .menu .primary { margin-bottom: 13px; }
+.sora .symbol { width: 24px; height: 24px; margin-right: 18px; }
+.sora .seal { position: absolute; right: 4%; top: 0; align-items: center; }
+.sora .thread { width: 1px; height: 60px; margin-bottom: 18px; background-color: var(--ivory); }
+.sora .kana { font-size: 22px; height: 32px; text-shadow: 0 1px 5px #0b1222; }
+.sora .dot { width: 9px; height: 9px; background-color: var(--apricot); border-radius: 5px; margin-top: 17px; }
+.sora .place { position: absolute; right: 4%; bottom: 36px; }
+.sora .smallcaps, .sora .eyebrow { font-size: 13px; letter-spacing: 3px; -unity-font-style: bold; }
+.sora .place .rule { width: 32px; margin: 0 15px; }
+.sora .eyebrow { color: var(--apricot); flex-grow: 1; }
+
+.sora .top, .sora .bottom { position: absolute; width: 100%; height: 168px; }
+.sora .top { top: 0; }
+.sora .bottom { bottom: 0; scale: 1 -1; height: 140px; }
+.sora .clock, .sora .actor, .sora .store, .sora .hints {
+    position: absolute;
+    text-shadow: 0 1px 4px #06091c;
+}
+.sora .prompt, .sora .toast {
+    position: absolute;
+    background-color: var(--glass);
+    border-radius: 12px;
+}
+.sora .clock, .sora .actor { left: 27px; padding: 0 10px; }
+.sora .clock { top: 20px; height: 55px; }
+.sora .clock .sunset { width: 37px; height: 36px; margin-right: 13px; }
+.sora .time, .sora .money { font-size: 23px; -unity-font-style: bold; }
+.sora .divider { width: 1px; background-color: rgba(255,245,229,.5); height: 22px; margin: 0 15px; }
+.sora .store { top: 26px; right: 38px; align-items: flex-end; }
+.sora .money, .sora .value { color: var(--apricot); }
+.sora .store .line { margin-bottom: 3px; }
+.sora .detail { color: var(--muted); font-size: 15px; }
+.sora .store .detail { color: var(--ivory); }
+.sora .actor { bottom: 21px; height: 47px; -unity-font-style: bold; }
+.sora .actor .key, .sora .hint .key, .sora .interact .key, .sora .row .key,
+.sora .sheet .primary .key { margin-right: 11px; }
+.sora .hints { bottom: 21px; right: 25px; flex-direction: row; padding: 3px; transition-property: opacity; transition-duration: 240ms; }
+.sora .hud .key { background-color: rgba(8,12,25,.35); border-color: rgba(255,249,235,.67); }
+.sora .quiet { opacity: 0; visibility: hidden; }
+.sora .hint { font-size: 15px; padding: 7px 10px; }
+.sora .prompt { bottom: 108px; flex-direction: row; padding: 4px; align-items: center; }
+.sora .interact { padding: 9px 15px; font-size: 18px; }
+.sora .interact .key { color: var(--night); background-color: var(--apricot); height: 30px; min-width: 30px; border-width: 0; }
+.sora .toast {
+    align-self: center;
+    bottom: 30px;
+    max-width: 800px;
+    padding: 12px 22px;
+    border-width: 1px;
+    border-color: var(--edge);
+    background-color: rgba(9,16,31,.96);
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.sora .sheet {
+    background-color: rgba(13,22,39,.965);
+    border-width: 1px;
+    border-color: var(--edge);
+    border-radius: 18px;
+    padding: 26px 36px 34px;
+    width: 540px;
+}
+.sora .sheet .line { align-self: stretch; }
+.sora .weather { align-self: flex-end; margin-right: 4%; width: 456px; }
+.sora .weather .note { font-size: 16px; }
+.sora .sheet .hint { margin-right: -10px; }
+.sora .heading { font-size: 43px; margin: 2px 0 18px; }
+.sora .note, .sora .stats { margin-top: 16px; white-space: normal; color: var(--muted); }
+.sora .stats { margin: 8px 0 20px; color: var(--apricot); }
+.sora .row { margin-top: 6px; height: 48px; padding: 0 14px; background-color: rgba(206,221,246,.065); }
+.sora .sheet .primary { margin-top: 22px; }
+.sora .entry { border-bottom-width: 1px; border-color: var(--edge); height: 48px; }
+.sora .entry .key { margin-right: 16px; min-width: 108px; }
+.sora .entry .normal { flex-grow: 1; }
+.sora .wide { width: 984px; }
+.sora .wide .primary { width: 205px; }
+.sora .wide .detail { margin-top: 20px; }
+.sora .twin { width: 430px; }
+.sora .han { font-size: 19px; letter-spacing: 3px; color: var(--apricot); }
+.sora .card {
+    width: 208px;
+    margin-top: 16px;
+    padding: 5px 5px 13px;
+    flex-direction: column;
+    background-color: rgba(206,221,246,.06);
+    border-width: 2px;
+    border-radius: 13px;
+}
+.sora .photo { height: 228px; align-self: stretch; border-radius: 8px; }
+.sora .photo .key { position: absolute; left: 10px; top: 10px; background-color: var(--glass); }
+.sora .card .caption { margin-top: 9px; -unity-font-style: bold; }
+.sora .card .detail { margin-top: 1px; }
+.sora .chosen {
+    display: none;
+    color: var(--night);
+    background-color: var(--apricot);
+    padding: 4px 9px;
+    font-size: 13px;
+    border-radius: 5px;
+    -unity-font-style: bold;
+}
+.sora .photo .chosen { position: absolute; right: 10px; bottom: 10px; }
+.sora .selected, .sora .selected:hover { border-color: var(--apricot); background-color: rgba(255,175,133,.12); }
+.sora .selected .chosen { display: flex; }

@@ -61,7 +61,6 @@ namespace Sora.AfterTheRain.Demo
         private Material rainMaterial;
         private float shelterAt, thunderAt = 18;
         private Vector3 lastFocus;
-        private bool showControls;
         private int splashFrame, splashes;
         private float oldFogDensity;
         private readonly RaycastHit[] roofHits = new RaycastHit[32];
@@ -188,7 +187,6 @@ namespace Sora.AfterTheRain.Demo
         private void Update()
         {
             if (core == null || Rain == null) return;
-            if (Input.GetKeyDown(KeyCode.F8)) showControls = !showControls;
             State.Advance(Mathf.Min(Time.deltaTime, .25f));
             var emission = Rain.emission;
             emission.rateOverTime = State.rain * 2200;
@@ -237,19 +235,6 @@ namespace Sora.AfterTheRain.Demo
             State.wetness = 1;
             State.puddles = .9f;
             Rain.Clear();
-        }
-
-        private void OnGUI()
-        {
-            if (!showControls || core == null) return;
-            GUILayout.BeginArea(new Rect(Mathf.Max(8, Screen.width - 278), 12, 266, 240), GUI.skin.box);
-            GUILayout.Label("THOI TIET [F8]  |  " + State.kind);
-            foreach (SoraWeatherKind kind in Enum.GetValues(typeof(SoraWeatherKind)))
-                if (GUILayout.Button(kind.ToString())) { State.automaticCycle = false; State.SetWeather(kind); }
-            if (GUILayout.Button("Sau mua / hoang hon")) AfterRain();
-            State.automaticCycle = GUILayout.Toggle(State.automaticCycle, "Tu dong doi thoi tiet");
-            GUILayout.Label("Mua " + State.rain.ToString("P0") + " | Am " + State.wetness.ToString("P0") + " | Vung " + State.puddles.ToString("P0"));
-            GUILayout.EndArea();
         }
 
         private void OnDestroy()

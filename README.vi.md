@@ -79,7 +79,7 @@ Sơ đồ mô tả mã prototype đang có. `SoraDemoCore` hiện kiêm nhiều 
 | Engine | Unity 6.3 LTS · `6000.3.7f1` |
 | Ngôn ngữ / đồ họa | C# · URP `17.3.0` |
 | Nền tảng đầu tiên | Windows x64 |
-| Điều khiển / UI prototype | CharacterController · Input Manager cũ · IMGUI |
+| Điều khiển / UI prototype | CharacterController · Input Manager cũ · UI Toolkit |
 | Lưu trữ | JSON có schema, dùng Unity JsonUtility |
 | Kiểm tra | Python static checks · Unity Test Framework `1.6.0` |
 | Quy trình phát triển | GitHub Actions · runner Windows có license tùy chọn · Git LFS |
@@ -88,7 +88,7 @@ Sơ đồ mô tả mã prototype đang có. `SoraDemoCore` hiện kiêm nhiều 
 
 Nhánh này cần [gói nhân vật NTR Master cục bộ](Docs/CHARACTER_MODEL_LIBRARY.md) nằm ngoài Git. Mặc định dùng Ren và Shinano Cloth. Có thể đổi sang Kevin và Shinano Servant. Các ngoại hình cũ chỉ còn trong kho lưu trữ của Editor.
 
-**[Phố sau mưa từ Three.js trong Unity](Docs/StreetExterior/ThreeJS-Alley.md)** · Mở cảnh prototype hiện có. Nhấn **V** đổi góc nhìn, mở **F8** và chọn **Sau mua / hoang hon**. Có [thư viện Blender](ArtSource/Generated/ThreeJS/SORA-Alley.blend), [35 prefab](Assets/SORA/Resources/Alley/Prefabs) và [texture rời](Assets/SORA/Alley/Textures).
+**[Phố sau mưa từ Three.js trong Unity](Docs/StreetExterior/ThreeJS-Alley.md)** · Mở cảnh prototype hiện có. Nhấn **V** đổi góc nhìn, mở **F8** và chọn **Sau mưa · Hoàng hôn**. Có [thư viện Blender](ArtSource/Generated/ThreeJS/SORA-Alley.blend), [35 prefab](Assets/SORA/Resources/Alley/Prefabs) và [texture rời](Assets/SORA/Alley/Textures).
 
 Cài Git, Python 3, Unity Hub và **Unity Editor `6000.3.7f1`** với license hợp lệ; cài thành phần build Windows phù hợp nếu cần. Cài Git LFS trước khi thêm asset nhị phân.
 
@@ -108,9 +108,12 @@ Scene và asset URP sẽ do Editor sinh ra, chưa phải scene đã nghiệm thu
 
 ## Phím điều khiển
 
+[Màn hình mở đầu](Docs/Media/GameUI/title.jpg) · [Hướng dẫn trong game](Docs/Media/GameUI/guide.jpg) · Ảnh chụp bản Windows ở 1600 × 900
+
 | Phím | Tác dụng |
 |---|---|
-| M / 1–4 / Enter | Mở bảng chọn / chọn ngoại hình NTR / tiếp tục |
+| Enter / M / 1–4 | Vào ca hoặc tiếp tục / mở bảng ngoại hình / chọn mẫu |
+| F1 / H | Xem phím điều khiển / ẩn hiện giao diện khi chơi |
 | WASD / Ctrl / Shift | Di chuyển / bật tắt đi chậm / chạy nhanh |
 | V | Đổi giữa góc nhìn thứ ba mặc định và thứ nhất |
 | F8 | Thời tiết, chu kỳ tự động và cảnh sau mưa |
@@ -118,7 +121,7 @@ Scene và asset URP sẽ do Editor sinh ra, chưa phải scene đã nghiệm thu
 | E | Tương tác; quét hàng / xác nhận POS |
 | Giữ chuột phải + di chuột / con lăn | Xoay / zoom camera |
 | 1 / 2 / 3 | Chọn hội thoại |
-| F5 / F9 / Esc | Lưu nhanh / tải / đóng hoặc hủy |
+| F5 / F9 / Esc | Lưu nhanh / tải / mở menu, quay lại hoặc hủy |
 
 ## Kiểm thử và build
 

@@ -2,7 +2,7 @@
 
 ![Phố dân cư sau mưa, Unity Play Mode](../Media/Alley/corner.jpg)
 
-Mở `Assets/SORA/Scenes/SORA_Prototype.unity` bằng Unity `6000.3.7f1`, nhấn **Play** và **Enter**. Mở **F8**, chọn **Sau mua / hoang hon** rồi đóng bảng bằng **F8**. Đi ra đường, đứng quay lưng về phía cửa hàng và rẽ trái về hướng mặt trời lặn (+X).
+Mở `Assets/SORA/Scenes/SORA_Prototype.unity` bằng Unity `6000.3.7f1`, nhấn **Play** và **Enter**. Mở **F8**, chọn **Sau mưa · Hoàng hôn** rồi đóng bảng bằng **F8**. Đi ra đường, đứng quay lưng về phía cửa hàng và rẽ trái về hướng mặt trời lặn (+X).
 
 | Điều khiển | Tác dụng |
 |---|---|
