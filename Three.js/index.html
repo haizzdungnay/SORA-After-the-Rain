@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>SORA · Three.js tham khảo</title>
+  <link rel="icon" href="data:,">
+  <script type="importmap">
+    {"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}
+  </script>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;overflow:hidden;background:#101622;color:ivory;font:13px system-ui,sans-serif;--inset:clamp(20px,3vw,48px)}
+    canvas{width:100%;height:100%;position:fixed;inset:0;cursor:grab;touch-action:none;outline:none}
+    canvas:active{cursor:grabbing}
+    #status{position:fixed;top:45%;width:100%;text-align:center;letter-spacing:.12em}
+    main{position:fixed;inset:0;opacity:0;transition:opacity .55s;pointer-events:none;user-select:none;text-shadow:0 2px 9px #101014a0;background:linear-gradient(#080b1733,transparent 15%,transparent 80%,#070b17a6)}
+    .ready main{opacity:1}
+    .moving main,.clean main{opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
+    header,footer{position:absolute;left:var(--inset);right:var(--inset);display:flex;align-items:center;gap:16px}
+    header{top:var(--inset)}
+    footer{bottom:var(--inset)}
+    b{font-size:22px;letter-spacing:.34em;font-weight:600}
+    [lang=ja]{font:14px 'Yu Mincho',serif;letter-spacing:.3em;border-left:1px solid #ffffff73;padding-left:20px}
+    svg{display:block;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+    #fullscreen{margin-left:auto;cursor:pointer;color:inherit;background:#10151c38;border:1px solid #ffffff5c;border-radius:50%;padding:11px}
+    body.ready:not(.moving,.clean) button{pointer-events:auto}
+    #fullscreen:hover,#fullscreen:focus-visible{background:#111622a3}
+    .place{display:flex;align-items:center;gap:12px;letter-spacing:.2em;font-size:11px;font-weight:500}
+    .place i{width:26px;height:1px;background:#ffd3a8}
+    .keys{display:flex;align-items:center;margin-left:auto;gap:21px}
+    .keys span{display:flex;align-items:center;gap:8px}
+    kbd{display:inline-block;font:500 11px system-ui;letter-spacing:.06em;line-height:21px;min-width:24px;padding:0 6px;border-radius:5px;border:1px solid #ffffff73;background:#10121d36;text-align:center}
+    .touch{display:none}
+    @media(max-width:770px),(pointer:coarse){footer{flex-direction:column;align-items:start;gap:10px}.keys{flex-wrap:wrap;margin:0;gap:10px}}
+    @media(pointer:coarse){.keys{display:none}.touch{display:block}}
+    @media(max-width:360px){[lang=ja]{display:none}}
+    @media(prefers-reduced-motion:reduce){main,.moving main,.clean main{transition:none}}
+  </style>
+</head>
+<body>
+  <canvas aria-label="Hẻm nhỏ ở Tokyo sau mưa. WASD để đi. Kéo chuột hoặc dùng phím mũi tên để nhìn quanh. R về đầu hẻm, H ẩn hiện giao diện."></canvas>
+  <div id="status" role="status">Đang dựng hẻm nhỏ sau mưa…</div>
+  <script>
+    addEventListener('error', event => {
+      if (event.target?.type === 'module') {
+        document.querySelector('#status').textContent = 'Không tải được Three.js. Mở thư mục Three.js, chạy npm ci rồi npm start và truy cập http://127.0.0.1:4173/.'
+      }
+    }, true)
+  </script>
+  <main>
+    <header>
+      <svg width="38" height="36" viewBox="0 0 40 38" aria-hidden="true">
+        <circle cx="20" cy="14" r="11" fill="#fc986e" stroke="none"/>
+        <path d="M2 22q9-5 18-1t18-1M4 27q8-4 16-1t16-1M9 31q6-2 11 0t11 0" stroke-width="2"/>
+      </svg>
+      <b>SORA</b><span lang="ja">雨上がり</span>
+      <button id="fullscreen" type="button" aria-label="Toàn màn hình" title="Toàn màn hình">
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5"/></svg>
+      </button>
+    </header>
+    <footer>
+      <div class="place">TOKYO <i></i> 18:42</div>
+      <div class="keys">
+        <span><kbd>W A S D</kbd>Đi bộ</span>
+        <span><svg width="16" height="21" viewBox="0 0 16 22" aria-hidden="true"><rect x="1" y="1" width="14" height="20" rx="7"/><path d="M8 5v4"/></svg>Kéo để nhìn</span>
+        <span><kbd>R</kbd>Về đầu hẻm</span>
+        <span><kbd>H</kbd>Ẩn giao diện</span>
+      </div>
+      <div class="touch">Kéo bên trái để đi · Kéo bên phải để nhìn</div>
+    </footer>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
