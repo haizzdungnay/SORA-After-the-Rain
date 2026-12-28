@@ -50,6 +50,17 @@ namespace Sora.AfterTheRain.Demo
             var t = Object.Instantiate(parts[id], at, Quaternion.LookRotation(forward), root).transform;
             t.name = id;
             t.localScale = Vector3.one * scale;
+            bool noShadow = id is "Shrub" or "FlowerPot" or "Planter" or "Pot" or "DrainRun" or "Manhole" or "WireSpan" or "ServiceDrop" or "Mirror";
+            bool detailLayer = noShadow || id is "Bike" or "AC" or "NoticeBoard";
+            if (noShadow || detailLayer)
+            {
+                foreach (var r in t.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (noShadow) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    if (detailLayer && r.GetComponent<Collider>() == null)
+                        r.gameObject.layer = SoraRainReflection.DetailVisualLayer;
+                }
+            }
             if (!string.IsNullOrEmpty(currentLotId)) SoraZoningTag.AttachLot(t.gameObject, currentLotId);
             return t;
         }
@@ -343,6 +354,8 @@ namespace Sora.AfterTheRain.Demo
             Car(root, new Vector3(8.5f, -.053f, -9.2f), Vector3.left);
             Car(root, new Vector3(-16.5f, -.053f, -14.8f), Vector3.right);
             Car(root, new Vector3(31.5f, -.053f, -9.2f), Vector3.left);
+            if (Application.isPlaying)
+                root.gameObject.AddComponent<SoraDistrictLightCuller>().Initialize(root);
             Physics.SyncTransforms();
             Debug.Log($"SORA ALLEY: {lots} lots, {poles.Count} poles, local storefronts={Local}.");
         }
@@ -450,6 +463,155 @@ namespace Sora.AfterTheRain.Demo
                     }
                     Place(roads, "Manhole", middle - inward * 2.85f + axis * sign * 8 + Vector3.up * (y + .007f), axis);
                 }
+            }
+        }
+
+        internal static void BatchStaticDistrict(Transform city)
+        {
+            if (city == null) return;
+            var excluded = new HashSet<Transform>();
+            void ExcludeSubtree(Transform root)
+            {
+                if (!root || !excluded.Add(root)) return;
+                for (int i = 0; i < root.childCount; i++) ExcludeSubtree(root.GetChild(i));
+            }
+            foreach (var tag in city.GetComponentsInChildren<SoraZoningTag>(true))
+                if (tag != null && !string.IsNullOrEmpty(tag.VehicleId))
+                    ExcludeSubtree(tag.transform);
+            foreach (var t in city.GetComponentsInChildren<Transform>(true))
+            {
+                if (!t) continue;
+                if (t.name == "Car" || t.name == "Japan_Minivan_Inst" || t.name.StartsWith("V05/KENNEY_CAR/", System.StringComparison.Ordinal))
+                    ExcludeSubtree(t);
+                else if (t.name == "Broadleaf" && Vector3.Distance(t.position, new Vector3(-7.18f, 0f, -49.83f)) < 1.0f)
+                    ExcludeSubtree(t);
+                else if (t.GetComponent<LODGroup>() != null)
+                    ExcludeSubtree(t);
+            }
+            var marker = city.GetComponent<SoraZoningAppliedMarker>();
+            if (marker != null)
+                foreach (var up in marker.PendingGlbUpgrades)
+                    if (up?.FallbackObject != null) ExcludeSubtree(up.FallbackObject.transform);
+
+            var scanRoots = new List<Transform>();
+            var ntrRoot = city.Find(SoraNtrRuntimeDistrict.RootName);
+            if (ntrRoot != null) scanRoots.Add(ntrRoot);
+            var alleyRoot = city.Find(RootName);
+            if (alleyRoot != null) scanRoots.Add(alleyRoot);
+            var overlayVisuals = city.Find(SoraZoningRuntime.OverlayRootName + "/" + SoraZoningRuntime.VisualsName);
+            if (overlayVisuals != null) scanRoots.Add(overlayVisuals);
+            for (int i = 0; i < city.childCount; i++)
+            {
+                var c = city.GetChild(i);
+                if (c.name.StartsWith("V03 ", System.StringComparison.Ordinal) || c.name.StartsWith("V05 ", System.StringComparison.Ordinal))
+                    scanRoots.Add(c);
+            }
+
+            var buckets = new Dictionary<(int cx, int cz, int layer, bool shadow), List<GameObject>>();
+            foreach (var scanRoot in scanRoots)
+            {
+                foreach (var r in scanRoot.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (!r || !r.enabled || !r.gameObject.activeInHierarchy || excluded.Contains(r.transform)) continue;
+                    if (r.name is "LightHalo" or "HeadlightHalo" or "CarShadow") continue;
+                    if (r.GetComponentInParent<LODGroup>() != null) continue;
+                    var mf = r.GetComponent<MeshFilter>();
+                    if (!mf || !mf.sharedMesh || !mf.sharedMesh.isReadable) continue;
+                    var mats = r.sharedMaterials;
+                    if (mats == null || mats.Length == 0) continue;
+                    bool batchable = true;
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        var mat = mats[m];
+                        if (!mat || mat.renderQueue >= 2450 || mat.shader == null || mat.shader.name == "SORA/Alley Glow")
+                        {
+                            batchable = false;
+                            break;
+                        }
+                    }
+                    if (!batchable) continue;
+                    Vector3 s = r.transform.lossyScale;
+                    if (s.x * s.y * s.z <= 0f) continue;
+                    Vector3 pos = r.transform.position;
+                    var key = (Mathf.FloorToInt(pos.x / 45f), Mathf.FloorToInt(pos.z / 45f), r.gameObject.layer,
+                        r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off);
+                    if (!buckets.TryGetValue(key, out var list)) buckets[key] = list = new List<GameObject>();
+                    list.Add(r.gameObject);
+                }
+            }
+
+            var batchHost = new GameObject("SORA Static Batch Host");
+            batchHost.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            batchHost.transform.localScale = Vector3.one;
+            batchHost.transform.SetParent(city, true);
+
+            int batchedCount = 0;
+            int bucketCount = 0;
+            foreach (var list in buckets.Values)
+            {
+                if (list.Count < 2) continue;
+                StaticBatchingUtility.Combine(list.ToArray(), batchHost);
+                batchedCount += list.Count;
+                bucketCount++;
+            }
+            Debug.Log($"SORA STATIC BATCH: batched {batchedCount} renderers across {bucketCount} spatial cells.");
+        }
+    }
+
+    internal sealed class SoraDistrictLightCuller : MonoBehaviour
+    {
+        private readonly List<Light> lights = new();
+        private Vector3 lastEye = Vector3.positiveInfinity;
+        private Camera lastCam;
+        private int lastOverheadMode = -1;
+        private readonly float[] cullDistances = new float[32];
+
+        public void Initialize(Transform root)
+        {
+            lights.Clear();
+            foreach (var l in root.GetComponentsInChildren<Light>(true))
+            {
+                if (!l || l.type != LightType.Point) continue;
+                var tag = l.GetComponentInParent<SoraZoningTag>();
+                if (tag != null && !string.IsNullOrEmpty(tag.VehicleId)) continue;
+                lights.Add(l);
+            }
+            lastEye = Vector3.positiveInfinity;
+            lastOverheadMode = -1;
+        }
+
+        private void LateUpdate()
+        {
+            var cam = Camera.main;
+            if (!cam) return;
+            Vector3 eye = cam.transform.position;
+            bool overhead = eye.y > 30f;
+            int overheadMode = overhead ? 1 : 0;
+            if (cam != lastCam || overheadMode != lastOverheadMode)
+            {
+                lastCam = cam;
+                lastOverheadMode = overheadMode;
+                cullDistances[SoraRainReflection.DetailVisualLayer] = overhead ? 0f : 46f;
+                cam.layerCullDistances = cullDistances;
+                cam.layerCullSpherical = true;
+            }
+            if ((lastEye - eye).sqrMagnitude < 4f) return;
+            lastEye = eye;
+            for (int i = 0; i < lights.Count; i++)
+            {
+                Light l = lights[i];
+                if (!l) continue;
+                if (overhead)
+                {
+                    if (!l.enabled) l.enabled = true;
+                    continue;
+                }
+                Vector3 p = l.transform.position;
+                float dx = p.x - eye.x;
+                float dz = p.z - eye.z;
+                float limit = l.enabled ? 54f : 48f;
+                bool active = dx * dx + dz * dz < limit * limit;
+                if (active != l.enabled) l.enabled = active;
             }
         }
     }

@@ -162,7 +162,9 @@ Shader "SORA/Weather/Puddle"
                 half3 grain = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailNormal, world * .8),
                     lerp(.58,.015,gloss));
                 float3 ripple = 0;
-                UNITY_BRANCH if (_SoraRain > .001) ripple = Ripple(world * 1.85) * gloss * saturate(_SoraRain * 4);
+                float2 camDelta = world - _SoraWetCenter.xy;
+                UNITY_BRANCH if (_SoraRain > .001 && gloss > .08 && dot(camDelta, camDelta) < 324.0)
+                    ripple = Ripple(world * 1.85) * gloss * saturate(_SoraRain * 4);
                 float4 wave = FootRipples(world + grain.xy * .10) * (1 - input.exposure.y);
                 ripple.xy += wave.xy * 2.5;
                 half3 normalWS = normalize(half3(grain.x + ripple.x * .12, grain.z, grain.y + ripple.y * .12));

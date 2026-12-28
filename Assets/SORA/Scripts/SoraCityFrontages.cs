@@ -25,8 +25,10 @@ namespace Sora.AfterTheRain.Demo
         readonly List<Mesh> combined = new();
         readonly List<Renderer> parked = new();
         readonly List<Light> headlights = new();
+        readonly List<Light> porchLights = new();
         readonly List<(GameObject model, float range)> visuals = new();
         Vector3 lastEye = Vector3.positiveInfinity;
+        float lastWet = -1f;
         readonly List<(Material material, float dry)> finishes = new();
         readonly Dictionary<string, GameObject> templates = new();
         static readonly int Roughness = Shader.PropertyToID("roughnessFactor");
@@ -99,6 +101,7 @@ namespace Sora.AfterTheRain.Demo
                             lamp.color = new Color(1f, .56f, .28f);
                             lamp.intensity = 1.26f;
                             lamp.range = 4.1f;
+                            porchLights.Add(lamp);
                         }
                         // Never activate a new solid around a player who entered the empty plot during loading.
                         if (SoraDemoCore.Instance != null && SoraDemoCore.Instance.Characters.Exists(actor => actor && Array.Exists(site.boxes,
@@ -222,7 +225,7 @@ namespace Sora.AfterTheRain.Demo
                 var gltf = new GltfImport();
                 try
                 {
-                    var settings = new ImportSettings { GenerateMipMaps = true, AnisotropicFilterLevel = 4 };
+                    var settings = new ImportSettings { GenerateMipMaps = true, AnisotropicFilterLevel = 4, TexturesReadable = true };
                     if (!await gltf.Load(bytes, importSettings: settings, cancellationToken: token))
                         throw new InvalidDataException("Cannot load " + id);
                     token.ThrowIfCancellationRequested();
@@ -250,8 +253,8 @@ namespace Sora.AfterTheRain.Demo
             // No gameplay colliders live on visual instances. Retain parked vehicles and all nearby detail.
             if (string.IsNullOrEmpty(model.replace) && !group.name.StartsWith("XE-", StringComparison.Ordinal))
             {
-                float range = id.StartsWith("NEN-") ? 73 : local != null || id.StartsWith("NHA-") ? 84 :
-                    id is "CAY-02" or "CAY-06" ? 71 : id is "CAY-01" or "CAY-03" or "SAN-01" ? 54 : 39;
+                float range = id.StartsWith("NEN-") ? 73 : local != null || id.StartsWith("NHA-") ? 78 :
+                    id is "CAY-02" or "CAY-06" ? 68 : id is "CAY-01" or "CAY-03" or "SAN-01" ? 50 : 36;
                 visuals.Add((item, range));
                 lastEye = Vector3.positiveInfinity;
             }
@@ -275,6 +278,25 @@ namespace Sora.AfterTheRain.Demo
         void Prepare(string id, GameObject template, GltfImport gltf, JArray materials)
         {
             if (gltf.MaterialCount != materials.Count) throw new InvalidDataException(id + " material count");
+            // Compress imported GLB textures in-place before substituting Resources materials.
+            var seenTextures = new HashSet<Texture2D>();
+            void CompressTexture(Texture2D tex)
+            {
+                if (!tex || !seenTextures.Add(tex) || !tex.isReadable) return;
+                if ((tex.format == TextureFormat.RGBA32 || tex.format == TextureFormat.RGB24) &&
+                    tex.width >= 4 && tex.height >= 4 && (tex.width & 3) == 0 && (tex.height & 3) == 0)
+                    tex.Compress(false);
+                tex.Apply(false, true);
+            }
+            for (int i = 0; i < gltf.TextureCount; i++)
+                CompressTexture(gltf.GetTexture(i));
+            for (int i = 0; i < gltf.MaterialCount; i++)
+            {
+                var mat = gltf.GetMaterial(i);
+                if (!mat) continue;
+                foreach (int propId in mat.GetTexturePropertyNameIDs())
+                    CompressTexture(mat.GetTexture(propId) as Texture2D);
+            }
             var replacements = new Dictionary<Material, Material>();
             for (int i = 0; i < materials.Count; i++)
             {
@@ -321,17 +343,29 @@ namespace Sora.AfterTheRain.Demo
                 r.sharedMaterials = slots;
             }
             CombineOpaque(template, meshes);
-            if (id.StartsWith("NEN-") || id is "HT-03" or "CAY-06")
+            if (id.StartsWith("NEN-") || id.StartsWith("CAY-") || id.StartsWith("DO-") ||
+                id.StartsWith("HT-") || id.StartsWith("SAN-") || id.StartsWith("XE-"))
             {
-                // Distant scenery sits behind the play boundary. Keep silhouettes out of the street shadow atlas.
+                // Keep directional shadow casting on buildings. Props, foliage and vehicles (which already have CarShadow quads) skip it.
                 foreach (var r in template.GetComponentsInChildren<MeshRenderer>(true))
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            if (id.StartsWith("DO-") || id.StartsWith("HT-") || id.StartsWith("SAN-") || id.StartsWith("CAY-") || id is "XE-04" or "XE-05")
+            if (id.StartsWith("DO-") || id.StartsWith("SAN-") || id.StartsWith("HT-") || id is "XE-04" or "XE-05")
             {
-                // Keep original geometry up close. Cull small fences and ornaments at distance.
+                // Small clutter and bikes skip wet-road reflection and use camera layerCullDistances.
+                foreach (var r in template.GetComponentsInChildren<MeshRenderer>(true))
+                    if (r.GetComponent<Collider>() == null)
+                        r.gameObject.layer = SoraRainReflection.DetailVisualLayer;
+            }
+            if (id.StartsWith("DO-") || id.StartsWith("HT-") || id.StartsWith("SAN-") || id.StartsWith("CAY-") || id.StartsWith("XE-"))
+            {
+                // Calibrated for QualitySettings.lodBias = 2.0 (Ultra) so distant high-poly props/cars cull while activeInHierarchy stays true.
                 var lod = template.AddComponent<LODGroup>();
-                float limit = id == "HT-03" ? .052f : id.StartsWith("CAY-") ? .026f : .035f;
+                float limit = id is "XE-01" or "XE-02" or "XE-03" ? .125f :
+                    id is "XE-04" or "XE-05" ? .095f :
+                    id == "HT-03" ? .105f :
+                    id is "CAY-04" or "CAY-05" ? .11f :
+                    id.StartsWith("DO-") || id.StartsWith("SAN-") || id.StartsWith("CAY-") ? .085f : .075f;
                 lod.SetLODs(new[] { new LOD(limit, template.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.enabled).ToArray()) });
                 lod.RecalculateBounds();
             }
@@ -453,8 +487,12 @@ namespace Sora.AfterTheRain.Demo
         void LateUpdate()
         {
             float wet = Shader.GetGlobalFloat("_SoraWetness");
-            foreach (var finish in finishes)
-                if (finish.material) finish.material.SetFloat(Roughness, finish.dry * Mathf.Lerp(1, .66f, wet));
+            if (Mathf.Abs(wet - lastWet) >= 0.002f)
+            {
+                lastWet = wet;
+                foreach (var finish in finishes)
+                    if (finish.material) finish.material.SetFloat(Roughness, finish.dry * Mathf.Lerp(1, .66f, wet));
+            }
             var cam = Camera.main;
             if (!cam) return;
             var eye = cam.transform.position;
@@ -466,6 +504,22 @@ namespace Sora.AfterTheRain.Demo
                 float limit = model.activeSelf ? range + 3 : range;
                 bool visible = (model.transform.position - eye).sqrMagnitude < limit * limit;
                 if (visible != model.activeSelf) model.SetActive(visible);
+            }
+            bool overhead = eye.y > 30f;
+            foreach (var lamp in porchLights)
+            {
+                if (!lamp) continue;
+                if (overhead)
+                {
+                    if (!lamp.enabled) lamp.enabled = true;
+                    continue;
+                }
+                Vector3 p = lamp.transform.position;
+                float dx = p.x - eye.x;
+                float dz = p.z - eye.z;
+                float limit = lamp.enabled ? 36f : 32f;
+                bool visible = dx * dx + dz * dz < limit * limit;
+                if (visible != lamp.enabled) lamp.enabled = visible;
             }
         }
 

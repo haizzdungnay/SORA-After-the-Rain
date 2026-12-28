@@ -15,7 +15,6 @@ namespace Sora.AfterTheRain.Demo
         private SoraCharacterExpression expression;
         private bool isPlayer;
         private Vector3 aiTarget;
-        private float aiRetargetAt;
         private Vector3 fallVelocity;
         private Vector3 planarVelocity;
         private Vector3 standExitPosition;
@@ -72,7 +71,6 @@ namespace Sora.AfterTheRain.Demo
                 motion?.CancelIdle();
             }
             isPlayer = enabled;
-            aiRetargetAt = 0;
             aiWorking = false;
             aiTimer = 0f;
             aiTravelDeadline = 0f;
@@ -264,7 +262,7 @@ namespace Sora.AfterTheRain.Demo
             Vector3? facing = null;
             bool blocked = SoraDemoCore.Instance.IsChoosingModels ||
                 (isPlayer && (SoraDemoCore.Instance.IsDialogue || SoraDemoCore.Instance.ShiftSummary));
-            if (blocked) { aiRetargetAt = 0; jumpBufferedUntil = -10; }
+            if (blocked) { jumpBufferedUntil = -10; }
             else if (isPlayer)
             {
                 float x = Input.GetAxisRaw("Horizontal");

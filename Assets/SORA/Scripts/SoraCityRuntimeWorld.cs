@@ -161,6 +161,8 @@ namespace Sora.AfterTheRain.Demo
                 bool districtApplied = SoraNtrRuntimeDistrict.TryApply(world, city, out int placed);
                 bool zoningApplied = districtApplied && SoraZoningRuntime.ActivePackage != null &&
                     SoraZoningRuntime.TryApply(world, city, owner, SoraZoningRuntime.ActivePackage, SoraZoningRuntime.ActiveOptions, out _);
+                if (Application.isPlaying && districtApplied)
+                    SoraAlleyDistrict.BatchStaticDistrict(city);
                 if (districtApplied && SoraCityFrontages.Available)
                     SoraCityFrontages.Mount(city);
 

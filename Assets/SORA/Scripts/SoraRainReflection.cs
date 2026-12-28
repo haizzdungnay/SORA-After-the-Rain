@@ -7,6 +7,7 @@ namespace Sora.AfterTheRain.Demo
     [DefaultExecutionOrder(100)]
     public sealed class SoraRainReflection : MonoBehaviour
     {
+        internal const int DetailVisualLayer = 7;
         public static readonly Vector3 StorefrontRoad = new Vector3(0, 0, -13);
         private static readonly int PlaneId = Shader.PropertyToID("_SoraRainReflectionPlane");
         private static readonly int MatrixId = Shader.PropertyToID("_SoraRainReflectionVP");
@@ -17,6 +18,7 @@ namespace Sora.AfterTheRain.Demo
         private ParticleSystemRenderer rainRenderer;
         private RenderTexture image;
         private float planeY, renderAt;
+        private int lastRenderFrame = -10;
         private bool visible;
 
         public void Initialize(SoraWeather controller, Camera camera, float groundY)
@@ -42,7 +44,13 @@ namespace Sora.AfterTheRain.Demo
                 SetVisible(false);
                 return;
             }
-            if (visible && Time.unscaledTime < renderAt) return;
+            if (visible)
+            {
+                bool slowFrame = Time.unscaledDeltaTime > 0.028f;
+                int minFrameGap = slowFrame ? 4 : 3;
+                if (Time.frameCount - lastRenderFrame < minFrameGap || Time.unscaledTime < renderAt) return;
+                if (weather.Surfaces != null && weather.Surfaces.IsUpdatingThisFrame) return;
+            }
 
             if (mirror == null)
             {
@@ -55,12 +63,14 @@ namespace Sora.AfterTheRain.Demo
                 options.renderPostProcessing = false;
                 options.requiresDepthOption = CameraOverrideOption.Off;
                 options.requiresColorOption = CameraOverrideOption.Off;
+                if (UniversalRenderPipeline.asset != null && UniversalRenderPipeline.asset.rendererDataList.Length > 1)
+                    options.SetRenderer(1);
             }
             if (!RenderPipeline.SupportsRenderRequest(mirror, request)) return;
 
-            // Keep window frames legible in a small Game view and cap the extra pass at half Full HD width.
-            int width = Mathf.Clamp(source.pixelWidth / 2, 640, 960);
-            int height = Mathf.Clamp(Mathf.RoundToInt(width / source.aspect), 16, 960);
+            // Keep window frames legible on rippled asphalt while capping the extra pass to reduce GPU cost.
+            int width = Mathf.Clamp(source.pixelWidth / 4, 320, 480);
+            int height = Mathf.Clamp(Mathf.RoundToInt(width / source.aspect), 16, 480);
             if (image == null || image.width != width || image.height != height)
             {
                 if (image != null) Destroy(image);
@@ -79,8 +89,8 @@ namespace Sora.AfterTheRain.Demo
             mirror.cameraType = CameraType.Reflection;
             mirror.allowMSAA = false;
             mirror.useOcclusionCulling = false;
-            mirror.cullingMask = source.cullingMask & ~((1 << 4) | (1 << 5));
-            mirror.farClipPlane = Mathf.Min(source.farClipPlane, 58);
+            mirror.cullingMask = source.cullingMask & ~((1 << 4) | (1 << 5) | (1 << DetailVisualLayer));
+            mirror.farClipPlane = Mathf.Min(source.farClipPlane, 32f);
             mirror.aspect = source.aspect;
             mirror.ResetProjectionMatrix();
             Matrix4x4 reflection = Matrix4x4.identity;
@@ -114,7 +124,8 @@ namespace Sora.AfterTheRain.Demo
             Shader.SetGlobalTexture(TextureId, image);
             Shader.SetGlobalMatrix(MatrixId, GL.GetGPUProjectionMatrix(mirror.projectionMatrix, true) * view);
             SetVisible(true);
-            renderAt = Time.unscaledTime + 1f / 30f;
+            lastRenderFrame = Time.frameCount;
+            renderAt = Time.unscaledTime + (Time.unscaledDeltaTime > 0.028f ? 1f / 12f : 1f / 16f);
         }
 
         private void SetVisible(bool value)

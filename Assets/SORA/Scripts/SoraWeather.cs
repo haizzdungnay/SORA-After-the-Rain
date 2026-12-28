@@ -80,11 +80,11 @@ namespace Sora.AfterTheRain.Demo
             main.gravityModifier = .1f;
             main.startSize = new ParticleSystem.MinMaxCurve(.014f, .031f);
             main.startColor = new Color(.74f, .86f, 1, .76f);
-            main.maxParticles = 6000;
+            main.maxParticles = 3800;
             main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
             var shape = rain.shape;
             shape.rotation = new Vector3(90, 0, 0);
-            shape.scale = new Vector3(32, 32, .5f);
+            shape.scale = new Vector3(24, 24, .5f);
             var drift = rain.velocityOverLifetime;
             drift.enabled = true;
             drift.space = ParticleSystemSimulationSpace.World;
@@ -191,7 +191,7 @@ namespace Sora.AfterTheRain.Demo
             if (Input.GetKeyDown(KeyCode.F8)) showControls = !showControls;
             State.Advance(Mathf.Min(Time.deltaTime, .25f));
             var emission = Rain.emission;
-            emission.rateOverTime = State.rain * 3400;
+            emission.rateOverTime = State.rain * 2200;
             Shader.SetGlobalFloat("_SoraRain", State.rain);
             Shader.SetGlobalFloat("_SoraWetness", State.wetness);
             Shader.SetGlobalFloat("_SoraPuddles", State.puddles);

@@ -282,5 +282,89 @@ namespace Sora.AfterTheRain.Demo.Tests
                 Object.DestroyImmediate(ownerObj);
             }
         }
+
+        [Test]
+        public void DistrictClearancesAndObstacleCollidersApplySafely()
+        {
+            var ownerObj = new GameObject("Clearance test owner");
+            var worldObj = new GameObject("Clearance test world");
+            try
+            {
+                var owner = ownerObj.AddComponent<SoraDemoCore>();
+                var cityObj = new GameObject("SORA_CITY_TEST");
+                cityObj.transform.SetParent(worldObj.transform, false);
+                var districtObj = new GameObject(SoraNtrRuntimeDistrict.RootName);
+                districtObj.transform.SetParent(cityObj.transform, false);
+
+                GameObject Spawn(string name, Vector3 pos, float yaw, float scale)
+                {
+                    var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    go.name = name;
+                    go.transform.SetParent(districtObj.transform, false);
+                    go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+                    go.transform.localScale = Vector3.one * scale;
+                    Object.DestroyImmediate(go.GetComponent<Collider>());
+                    return go;
+                }
+
+                var dumpster = Spawn("Dumpster_Inst", new Vector3(-11.45f, 0f, 11.35f), 180f, 1f);
+                var boardB08 = Spawn("NoticeBoard", new Vector3(-61.55f, 0f, 28.08f), 0f, 1f);
+                var boardB06 = Spawn("NoticeBoard", new Vector3(-23.08f, 0f, 51.24f), 270f, 1f);
+                var boardB09 = Spawn("NoticeBoard", new Vector3(-62.68f, 0f, 38.00f), 180f, 1f);
+                var pineB08 = Spawn("Pine", new Vector3(-67.98f, 0f, 9.595f), -90f, 0.88f);
+                var shrubB08a = Spawn("Shrub", new Vector3(-68.18f, 0f, 9.595f), -90f, 0.62f);
+                var broadleafB08 = Spawn("Broadleaf", new Vector3(-67.98f, 0f, 11.405f), -90f, 0.93f);
+                var shrubB08b = Spawn("Shrub", new Vector3(-68.18f, 0f, 11.405f), -90f, 0.57f);
+                var broadleafB09 = Spawn("Broadleaf", new Vector3(-67.98f, 0f, 56.405f), -90f, 0.89f);
+                var shrubB09 = Spawn("Shrub", new Vector3(-68.18f, 0f, 56.405f), -90f, 0.60f);
+
+                const string json = @"{
+  ""schema"": 1,
+  ""id"": ""CLR"",
+  ""layouts"": [
+    {""id"": ""B05"", ""lots"": [], ""lanes"": [], ""props"": [], ""extraProps"": [], ""yards"": []},
+    {""id"": ""B06"", ""lots"": [], ""lanes"": [], ""props"": [], ""extraProps"": [], ""yards"": []},
+    {""id"": ""B08"", ""lots"": [], ""lanes"": [], ""props"": [], ""extraProps"": [], ""yards"": []},
+    {""id"": ""B09"", ""lots"": [], ""lanes"": [], ""props"": [], ""extraProps"": [], ""yards"": []}
+  ]
+}";
+                SoraZoningPackage pkg;
+                SoraZoningValidationResult val;
+                Assert.That(SoraZoningLoader.LoadBundleJson(json, out pkg, out val), Is.True, string.Join("; ", val.Errors));
+
+                SoraZoningApplyReport report;
+                Assert.That(SoraZoningRuntime.TryApply(worldObj.transform, cityObj.transform, owner, pkg, new SoraZoningLoadOptions(), out report), Is.True);
+
+                // Relocations & canopy scaling
+                Assert.That(Vector3.Distance(boardB08.transform.position, new Vector3(-58.45f, 0f, 27.55f)), Is.LessThan(0.01f));
+                Assert.That(Vector3.Distance(boardB06.transform.position, new Vector3(-22.85f, 0f, 47.05f)), Is.LessThan(0.01f));
+                Assert.That(Vector3.Distance(boardB09.transform.position, new Vector3(-65.80f, 0f, 38.45f)), Is.LessThan(0.01f));
+
+                Assert.That(Vector3.Distance(pineB08.transform.position, new Vector3(-67.65f, 0f, 9.85f)), Is.LessThan(0.01f));
+                Assert.That(pineB08.transform.localScale.x, Is.LessThanOrEqualTo(0.35f));
+                Assert.That(shrubB08a.transform.localScale.x, Is.LessThanOrEqualTo(0.35f));
+                Assert.That(Vector3.Distance(broadleafB08.transform.position, new Vector3(-67.65f, 0f, 11.20f)), Is.LessThan(0.01f));
+                Assert.That(broadleafB08.transform.localScale.x, Is.LessThanOrEqualTo(0.35f));
+                Assert.That(shrubB08b.transform.localScale.x, Is.LessThanOrEqualTo(0.35f));
+
+                Assert.That(Vector3.Distance(broadleafB09.transform.position, new Vector3(-67.85f, 0f, 62.35f)), Is.LessThan(0.01f));
+                Assert.That(broadleafB09.transform.localScale.x, Is.LessThanOrEqualTo(0.35f));
+                Assert.That(Vector3.Distance(shrubB09.transform.position, new Vector3(-68.05f, 0f, 62.35f)), Is.LessThan(0.01f));
+
+                // Colliders reside under overlay/Colliders, never Visuals
+                Transform overlay = cityObj.transform.Find(SoraZoningRuntime.OverlayRootName);
+                Assert.That(overlay.Find(SoraZoningRuntime.VisualsName).GetComponentsInChildren<Collider>(true), Is.Empty);
+                var colliders = overlay.Find(SoraZoningRuntime.CollidersName).GetComponentsInChildren<BoxCollider>(true);
+                Assert.That(colliders.Any(c => c.name == "Col_Dumpster_1" && !c.isTrigger), Is.True);
+                Assert.That(colliders.Count(c => c.name.StartsWith("Col_NoticeBoard_")), Is.EqualTo(3));
+                Assert.That(colliders.Count(c => c.name.StartsWith("Col_Trunk_")), Is.EqualTo(3));
+                Assert.That(dumpster.GetComponentsInChildren<Collider>(true), Is.Empty);
+            }
+            finally
+            {
+                Object.DestroyImmediate(worldObj);
+                Object.DestroyImmediate(ownerObj);
+            }
+        }
     }
 }

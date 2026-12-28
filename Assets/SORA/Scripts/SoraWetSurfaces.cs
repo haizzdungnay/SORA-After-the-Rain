@@ -17,6 +17,8 @@ namespace Sora.AfterTheRain.Demo
         public int GroundTiles { get; private set; }
         public int FootstepSplashes { get; private set; }
         public ParticleSystem Splash { get; private set; }
+        internal bool IsUpdatingThisFrame { get; private set; }
+        private struct GroundSample { public bool ok; public RaycastHit hit; }
         private SoraDemoCore core;
         private SoraWeather weather;
         private Mesh mesh;
@@ -99,11 +101,11 @@ namespace Sora.AfterTheRain.Demo
             probe.mode = ReflectionProbeMode.Realtime;
             probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
             probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
-            probe.resolution = 256;
+            probe.resolution = 64;
             probe.size = new Vector3(45, 18, 45);
             probe.boxProjection = true;
-            probe.cullingMask = ~(1 << 4);
-            probe.farClipPlane = 70;
+            probe.cullingMask = ~((1 << 4) | (1 << SoraRainReflection.DetailVisualLayer));
+            probe.farClipPlane = 45f;
             probe.clearFlags = ReflectionProbeClearFlags.SolidColor;
             probe.backgroundColor = new Color(.035f, .055f, .09f);
             if (Camera.main != null && TryGround(SoraRainReflection.StorefrontRoad, out var road))
@@ -281,6 +283,7 @@ namespace Sora.AfterTheRain.Demo
 
         private void LateUpdate()
         {
+            IsUpdatingThisFrame = false;
             if (core == null || core.ActiveCharacter == null) return;
             Footsteps();
             Vector3 focus = core.ActiveCharacter.transform.position;
@@ -296,10 +299,17 @@ namespace Sora.AfterTheRain.Demo
             }
             if (cursor < Side * Side)
             {
-                int end = Mathf.Min(cursor + 30, Side * Side);
-                for (; cursor < end; cursor++) AddTile(cursor);
+                double budgetEnd = Time.realtimeSinceStartupAsDouble + 0.0012;
+                int maxEnd = Mathf.Min(cursor + 24, Side * Side);
+                int done = 0;
+                while (cursor < maxEnd && (done == 0 || Time.realtimeSinceStartupAsDouble < budgetEnd))
+                {
+                    AddTile(cursor++);
+                    done++;
+                }
                 if (cursor == Side * Side)
                 {
+                    IsUpdatingThisFrame = true;
                     mesh.Clear(); mesh.SetVertices(vertices); mesh.SetNormals(normals); mesh.SetUVs(1, exposure);
                     mesh.SetTriangles(triangles, 0);
                     mesh.RecalculateBounds();
@@ -312,6 +322,7 @@ namespace Sora.AfterTheRain.Demo
                 (probe.transform.position - focus).sqrMagnitude > 225 && !weather.IsSheltered(focus + Vector3.up)))
             {
                 if (captured) probe.transform.position = focus + Vector3.up * 1.8f;
+                IsUpdatingThisFrame = true;
                 probe.RenderProbe();
                 captured = true;
                 nextProbe = Time.time + 15;
@@ -325,21 +336,41 @@ namespace Sora.AfterTheRain.Demo
             return (uint)x < SamplesPerSide && (uint)z < SamplesPerSide && wetMask[z * SamplesPerSide + x];
         }
 
-        private void AddTile(int index) => AddPatch(index % Side * Refinement, index / Side * Refinement, Refinement);
+        private GroundSample ProbeSample(Vector3 near)
+        {
+            GroundSample sample;
+            sample.ok = ProbeGround(near, out sample.hit, apron);
+            return sample;
+        }
 
-        private void AddPatch(int x, int z, int size)
+        private void AddTile(int index)
+        {
+            int x = index % Side * Refinement;
+            int z = index / Side * Refinement;
+            float half = SampleSize * Refinement * .5f;
+            Vector3 center = buildingAt + new Vector3(x * SampleSize + half - GridRadius, 0,
+                z * SampleSize + half - GridRadius);
+            GroundSample sw = ProbeSample(center + new Vector3(-half, 0, -half));
+            GroundSample nw = ProbeSample(center + new Vector3(-half, 0, half));
+            GroundSample ne = ProbeSample(center + new Vector3(half, 0, half));
+            GroundSample se = ProbeSample(center + new Vector3(half, 0, -half));
+            AddPatch(x, z, Refinement, sw, nw, ne, se);
+        }
+
+        private void AddPatch(int x, int z, int size, GroundSample sw, GroundSample nw, GroundSample ne, GroundSample se)
         {
             float half = SampleSize * size * .5f;
             Vector3 center = buildingAt + new Vector3(x * SampleSize + half - GridRadius, 0,
                 z * SampleSize + half - GridRadius);
-            bool middle = ProbeGround(center, out var hit, apron);
-            bool sw = ProbeGround(center + new Vector3(-half, 0, -half), out var a, apron);
-            bool nw = ProbeGround(center + new Vector3(-half, 0, half), out var b, apron);
-            bool ne = ProbeGround(center + new Vector3(half, 0, half), out var c, apron);
-            bool se = ProbeGround(center + new Vector3(half, 0, -half), out var d, apron);
-            if (!middle && !sw && !nw && !ne && !se) return;
+            GroundSample middle = ProbeSample(center);
+            if (!middle.ok && !sw.ok && !nw.ok && !ne.ok && !se.ok) return;
+            var hit = middle.hit;
+            var a = sw.hit;
+            var b = nw.hit;
+            var c = ne.hit;
+            var d = se.hit;
             bool paved = apron != null && hit.collider == apron;
-            if (!middle || !sw || !nw || !ne || !se ||
+            if (!middle.ok || !sw.ok || !nw.ok || !ne.ok || !se.ok ||
                 apron != null && ((a.collider == apron) != paved || (b.collider == apron) != paved ||
                                    (c.collider == apron) != paved || (d.collider == apron) != paved) ||
                 Mathf.Abs(a.point.y - hit.point.y) > .06f || Mathf.Abs(b.point.y - hit.point.y) > .06f ||
@@ -348,10 +379,14 @@ namespace Sora.AfterTheRain.Demo
                 // ponytail: 10 cm leaves at mixed curb/roof edges. Author exact wet meshes for sub-centimeter drainage.
                 if (size == 1) return;
                 int split = size / 2;
-                AddPatch(x, z, split);
-                AddPatch(x, z + split, split);
-                AddPatch(x + split, z + split, split);
-                AddPatch(x + split, z, split);
+                GroundSample s = ProbeSample(center + new Vector3(0, 0, -half));
+                GroundSample n = ProbeSample(center + new Vector3(0, 0, half));
+                GroundSample w = ProbeSample(center + new Vector3(-half, 0, 0));
+                GroundSample e = ProbeSample(center + new Vector3(half, 0, 0));
+                AddPatch(x, z, split, sw, w, middle, s);
+                AddPatch(x, z + split, split, w, nw, n, middle);
+                AddPatch(x + split, z + split, split, middle, n, ne, e);
+                AddPatch(x + split, z, split, s, middle, e, se);
                 return;
             }
             for (int row = z; row < z + size; row++)

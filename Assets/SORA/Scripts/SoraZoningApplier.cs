@@ -326,6 +326,8 @@ namespace Sora.AfterTheRain.Demo
                 if (package.Rim != null)
                     ApplyRim(owner, package.Rim, visualsRoot, collidersRoot, rainCoversRoot, options, report);
 
+                ApplyDistrictClearanceAndObstacleColliders(city, marker, owner, collidersRoot, report);
+
                 Physics.SyncTransforms();
                 var wet = world.GetComponentInChildren<SoraWetSurfaces>();
                 if (wet != null) wet.RefreshGround();
@@ -1490,6 +1492,186 @@ namespace Sora.AfterTheRain.Demo
             {
                 if (Application.isPlaying) UnityEngine.Object.Destroy(c);
                 else UnityEngine.Object.DestroyImmediate(c);
+            }
+        }
+
+        private static bool NearXZ(Vector3 p, float x, float z, float tol = 0.2f)
+        {
+            return Mathf.Abs(p.x - x) < tol && Mathf.Abs(p.z - z) < tol;
+        }
+
+        private static bool TryComputeWorldBounds(Transform root, out Bounds worldBounds)
+        {
+            worldBounds = default;
+            bool hasBounds = false;
+            foreach (var mr in root.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                if (!mr || !mr.enabled) continue;
+                var mf = mr.GetComponent<MeshFilter>();
+                if (!mf || !mf.sharedMesh) continue;
+                Bounds local = mf.sharedMesh.bounds;
+                Matrix4x4 m = mr.transform.localToWorldMatrix;
+                Vector3 min = local.min;
+                Vector3 max = local.max;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = new Vector3(
+                        (i & 1) == 0 ? min.x : max.x,
+                        (i & 2) == 0 ? min.y : max.y,
+                        (i & 4) == 0 ? min.z : max.z);
+                    Vector3 wp = m.MultiplyPoint3x4(corner);
+                    if (!hasBounds)
+                    {
+                        worldBounds = new Bounds(wp, Vector3.zero);
+                        hasBounds = true;
+                    }
+                    else
+                    {
+                        worldBounds.Encapsulate(wp);
+                    }
+                }
+            }
+            return hasBounds;
+        }
+
+        private static void ApplyDistrictClearanceAndObstacleColliders(
+            Transform city,
+            SoraZoningAppliedMarker marker,
+            SoraDemoCore owner,
+            Transform collidersRoot,
+            SoraZoningApplyReport report)
+        {
+            var roots = new List<Transform>();
+            for (int i = 0; i < city.childCount; i++)
+            {
+                Transform child = city.GetChild(i);
+                if (child.name == SoraNtrRuntimeDistrict.RootName || child.name == SoraAlleyDistrict.RootName)
+                    roots.Add(child);
+            }
+            Transform visuals = city.Find(OverlayRootName + "/" + VisualsName);
+
+            bool hasB06 = marker.ActiveBlocks.Contains("B06");
+            bool hasB08 = marker.ActiveBlocks.Contains("B08");
+            bool hasB09 = marker.ActiveBlocks.Contains("B09");
+
+            // Pass A: Relocate/resize obstructing trees, shrubs and garage-blocking notice boards.
+            for (int r = 0; r < roots.Count; r++)
+            {
+                Transform root = roots[r];
+                for (int i = 0; i < root.childCount; i++)
+                {
+                    Transform t = root.GetChild(i);
+                    if (!t || !t.gameObject.activeInHierarchy) continue;
+                    string n = t.name;
+
+                    if (hasB08)
+                    {
+                        if (n == "Pine" && NearXZ(t.position, -67.98f, 9.595f) && t.localScale.x > 0.4f)
+                        {
+                            t.SetPositionAndRotation(new Vector3(-67.65f, 0f, 9.85f), Quaternion.Euler(0f, -90f, 0f));
+                            t.localScale = Vector3.one * 0.28f;
+                        }
+                        else if (n == "Shrub" && NearXZ(t.position, -68.18f, 9.595f) && t.localScale.x > 0.4f)
+                        {
+                            t.SetPositionAndRotation(new Vector3(-67.85f, 0f, 9.85f), Quaternion.Euler(0f, -90f, 0f));
+                            t.localScale = Vector3.one * 0.30f;
+                        }
+                        else if (n == "Broadleaf" && NearXZ(t.position, -67.98f, 11.405f) && t.localScale.x > 0.4f)
+                        {
+                            t.SetPositionAndRotation(new Vector3(-67.65f, 0f, 11.20f), Quaternion.Euler(0f, -90f, 0f));
+                            t.localScale = Vector3.one * 0.30f;
+                        }
+                        else if (n == "Shrub" && NearXZ(t.position, -68.18f, 11.405f) && t.localScale.x > 0.4f)
+                        {
+                            t.SetPositionAndRotation(new Vector3(-67.85f, 0f, 11.20f), Quaternion.Euler(0f, -90f, 0f));
+                            t.localScale = Vector3.one * 0.32f;
+                        }
+                    }
+
+                    if (hasB09)
+                    {
+                        if (n == "Broadleaf" && NearXZ(t.position, -67.98f, 56.405f))
+                        {
+                            t.SetPositionAndRotation(new Vector3(-67.85f, 0f, 62.35f), Quaternion.Euler(0f, -90f, 0f));
+                            t.localScale = Vector3.one * 0.30f;
+                        }
+                        else if (n == "Shrub" && NearXZ(t.position, -68.18f, 56.405f))
+                        {
+                            t.SetPositionAndRotation(new Vector3(-68.05f, 0f, 62.35f), Quaternion.Euler(0f, -90f, 0f));
+                            t.localScale = Vector3.one * 0.32f;
+                        }
+                    }
+
+                    if (n == "NoticeBoard" || n == "NoticeBoard(Clone)")
+                    {
+                        if (hasB08 && NearXZ(t.position, -61.55f, 28.08f))
+                            t.SetPositionAndRotation(new Vector3(-58.45f, 0f, 27.55f), Quaternion.Euler(0f, 0f, 0f));
+                        else if (hasB06 && NearXZ(t.position, -23.08f, 51.24f))
+                            t.SetPositionAndRotation(new Vector3(-22.85f, 0f, 47.05f), Quaternion.Euler(0f, 270f, 0f));
+                        else if (hasB09 && NearXZ(t.position, -62.68f, 38.00f))
+                            t.SetPositionAndRotation(new Vector3(-65.80f, 0f, 38.45f), Quaternion.Euler(0f, 180f, 0f));
+                    }
+                }
+            }
+
+            Physics.SyncTransforms();
+
+            // Pass B: Emit solid colliders under overlay/Colliders (prefixed Col_ so lot anchor counts stay exact).
+            var scanRoots = new List<Transform>(roots);
+            if (visuals != null) scanRoots.Add(visuals);
+
+            int dumpsterIdx = 0;
+            int boardIdx = 0;
+            int trunkIdx = 0;
+
+            for (int r = 0; r < scanRoots.Count; r++)
+            {
+                Transform root = scanRoots[r];
+                for (int i = 0; i < root.childCount; i++)
+                {
+                    Transform t = root.GetChild(i);
+                    if (!t || !t.gameObject.activeInHierarchy) continue;
+                    string n = t.name;
+
+                    if (n == "Dumpster_Inst" || n == "Dumpster")
+                    {
+                        Bounds wb;
+                        if (!TryComputeWorldBounds(t, out wb))
+                            wb = new Bounds(t.position + Vector3.up * 0.433f, new Vector3(0.546f, 0.867f, 1.183f));
+                        if (!IsOccupiedByTwin(owner, wb.center.x, wb.center.z, wb.size.x, wb.size.z))
+                        {
+                            CreateBoxCollider(collidersRoot, "Col_Dumpster_" + (++dumpsterIdx), wb.center, wb.size, 0f, false);
+                            report.SolidCollidersCreated++;
+                        }
+                    }
+                    else if (n == "NoticeBoard" || n == "NoticeBoard(Clone)")
+                    {
+                        Vector3 size = new Vector3(1.36f, 1.24f, 0.24f);
+                        float yaw = t.eulerAngles.y;
+                        bool swapped = Mathf.Abs(Mathf.Sin(yaw * Mathf.Deg2Rad)) > 0.707f;
+                        float wx = swapped ? size.z : size.x;
+                        float wz = swapped ? size.x : size.z;
+                        if (!IsOccupiedByTwin(owner, t.position.x, t.position.z, wx, wz))
+                        {
+                            CreateBoxCollider(collidersRoot, "Col_NoticeBoard_" + (++boardIdx),
+                                t.position + Vector3.up * 0.62f, size, yaw, false);
+                            report.SolidCollidersCreated++;
+                        }
+                    }
+                    else if (n == "Broadleaf" || n == "Pine")
+                    {
+                        if (Mathf.Abs(t.position.x + 5.5f) > 74f || Mathf.Abs(t.position.z - 10.5f) > 74f)
+                            continue;
+                        float w = Mathf.Clamp(0.36f * t.localScale.x, 0.22f, 0.40f);
+                        float h = Mathf.Clamp(2.2f * t.localScale.y, 1.1f, 2.4f);
+                        if (!IsOccupiedByTwin(owner, t.position.x, t.position.z, w, w))
+                        {
+                            CreateBoxCollider(collidersRoot, "Col_Trunk_" + (++trunkIdx),
+                                t.position + Vector3.up * (h * 0.5f), new Vector3(w, h, w), 0f, false);
+                            report.SolidCollidersCreated++;
+                        }
+                    }
+                }
             }
         }
 

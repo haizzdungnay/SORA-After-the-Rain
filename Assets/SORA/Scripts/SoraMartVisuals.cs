@@ -52,6 +52,11 @@ namespace Sora.AfterTheRain.Demo
                     meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
                 else if (meshRenderer.name.StartsWith("SORA MART | "))
                     meshRenderer.shadowCastingMode = ShadowCastingMode.TwoSided;
+                else if (meshRenderer.name.StartsWith("IMPORTED | ") && meshRenderer.GetComponent<Collider>() == null)
+                {
+                    meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                    meshRenderer.gameObject.layer = SoraRainReflection.DetailVisualLayer;
+                }
             }
 
             Solid(store.transform, "Store roof shelter", new Vector3(0, 4.4f, .1f), new Vector3(14.45f, .2f, 11.1f));
@@ -131,9 +136,99 @@ namespace Sora.AfterTheRain.Demo
             bounce.color = new Color(1f, .81f, .63f);
             bounce.intensity = 9f;
             bounce.range = 8f;
+            if (Application.isPlaying)
+                store.AddComponent<SoraMartLightCuller>().Initialize(world);
             // ponytail: decorative stock; bind individual displays when inventory gains per-SKU state.
             Debug.Log("SORA MART: authored exterior/interior loaded; existing POS, stock and save anchors retained.");
             return true;
+        }
+
+        private sealed class SoraMartLightCuller : MonoBehaviour
+        {
+            private Light warmLamp1;
+            private Light rainSpill;
+            private readonly System.Collections.Generic.List<Light> otherLights = new();
+            private Vector3 lastEye = Vector3.positiveInfinity;
+            private static readonly Vector2 StoreOrigin = new Vector2(0f, -5.5f);
+
+            public void Initialize(Transform world)
+            {
+                otherLights.Clear();
+                warmLamp1 = null;
+                rainSpill = null;
+                foreach (var l in world.GetComponentsInChildren<Light>(true))
+                {
+                    if (!l) continue;
+                    string n = l.name;
+                    if (n == "Warm store lamp 1") warmLamp1 = l;
+                    else if (n == "SORA storefront rain spill") rainSpill = l;
+                    else if (n.StartsWith("Warm store lamp ") || n == "Front neon" || n == "Stockroom lamp" ||
+                             n == "SORA window fill" || n == "SORA entrance bounce")
+                        otherLights.Add(l);
+                }
+                lastEye = Vector3.positiveInfinity;
+            }
+
+            private void LateUpdate()
+            {
+                var cam = Camera.main;
+                if (!cam) return;
+                Vector3 eye = cam.transform.position;
+                if ((lastEye - eye).sqrMagnitude < 4f) return;
+                lastEye = eye;
+                bool overhead = eye.y > 30f;
+                float dx = eye.x - StoreOrigin.x;
+                float dz = eye.z - StoreOrigin.y;
+                float distSq = dx * dx + dz * dz;
+
+                if (warmLamp1 != null)
+                {
+                    if (overhead)
+                    {
+                        warmLamp1.enabled = true;
+                        warmLamp1.shadows = LightShadows.Soft;
+                    }
+                    else
+                    {
+                        float shadowLimit = warmLamp1.shadows != LightShadows.None ? 18f : 16f;
+                        float lightLimit = warmLamp1.enabled ? 31f : 28f;
+                        var targetShadow = distSq < shadowLimit * shadowLimit ? LightShadows.Soft : LightShadows.None;
+                        bool targetEnabled = distSq < lightLimit * lightLimit;
+                        if (warmLamp1.shadows != targetShadow) warmLamp1.shadows = targetShadow;
+                        if (warmLamp1.enabled != targetEnabled) warmLamp1.enabled = targetEnabled;
+                    }
+                }
+                if (rainSpill != null)
+                {
+                    if (overhead)
+                    {
+                        rainSpill.enabled = true;
+                        rainSpill.shadows = LightShadows.Soft;
+                    }
+                    else
+                    {
+                        float shadowLimit = rainSpill.shadows != LightShadows.None ? 25f : 22f;
+                        float lightLimit = rainSpill.enabled ? 37f : 34f;
+                        var targetShadow = distSq < shadowLimit * shadowLimit ? LightShadows.Soft : LightShadows.None;
+                        bool targetEnabled = distSq < lightLimit * lightLimit;
+                        if (rainSpill.shadows != targetShadow) rainSpill.shadows = targetShadow;
+                        if (rainSpill.enabled != targetEnabled) rainSpill.enabled = targetEnabled;
+                    }
+                }
+                for (int i = 0; i < otherLights.Count; i++)
+                {
+                    Light l = otherLights[i];
+                    if (!l) continue;
+                    if (overhead)
+                    {
+                        if (!l.enabled) l.enabled = true;
+                        continue;
+                    }
+                    float lightLimit = l.enabled ? 37f : 34f;
+                    bool targetEnabled = distSq < lightLimit * lightLimit;
+                    if (l.enabled != targetEnabled) l.enabled = targetEnabled;
+                }
+            }
         }
 
         private static void SetContactShadows(Light lamp, float strength)
