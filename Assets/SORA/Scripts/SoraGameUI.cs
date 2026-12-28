@@ -24,7 +24,7 @@ namespace Sora.AfterTheRain.Demo
         private readonly RenderTexture[] portraits = new RenderTexture[SoraCharacterModels.All.Count];
         private readonly Button[] options = new Button[6];
         private GamePanel? current;
-        private Label time, forecast, name, money, orders, inventory, action, readings;
+        private Label time, forecast, name, money, orders, inventory, action, readings, perspective;
         private Button load;
         private VisualElement hints, hud, prompt, cancel;
         private float hintTime;
@@ -245,6 +245,10 @@ namespace Sora.AfterTheRain.Demo
             Text(actor, "Tab", "key");
             name = Text(actor, "", "caption");
             hints = Box(hud, "hints");
+            Text(hints, "Giữ Alt để hiện con trỏ", "detail");
+            var camera = Control(hints, KeyCode.V, "hint");
+            Text(camera, "V", "key");
+            perspective = Text(camera, "", "caption");
             Row(hints, KeyCode.M, "M", "Ngoại hình", "hint");
             Row(hints, KeyCode.F1, "F1", "Điều khiển", "hint");
             Row(hints, KeyCode.H, "H", "Ẩn giao diện", "hint");
@@ -278,6 +282,7 @@ namespace Sora.AfterTheRain.Demo
                 inventory.text = $"Kệ {s.shelfStock}   ·   Kho {s.backStock}   ·   " + (s.deliveryReceived ? "Đã nhận hàng" : "Chưa nhận hàng");
             }
             name.text = game.ActiveCharacter.DisplayName;
+            perspective.text = game.FirstPerson ? "Sang góc thứ ba" : "Sang góc thứ nhất";
             forecast.text = IsAfterRain ? "Sau mưa" : Forecast[(int)weather.State.kind];
             var target = game.CurrentTarget;
             Show(prompt, target != null);
@@ -286,9 +291,11 @@ namespace Sora.AfterTheRain.Demo
                 Show(cancel, game.HasPendingSale);
                 action.text = game.HasPendingSale ? Payment : target.PromptFor(game.ActiveCharacter);
             }
-            if (Input.GetAxisRaw("Vertical") != 0 || Input.GetAxisRaw("Horizontal") != 0 || Input.GetMouseButton(1))
+            if (Input.GetAxisRaw("Vertical") != 0 || Input.GetAxisRaw("Horizontal") != 0 ||
+                Input.GetAxisRaw("Mouse X") != 0 || Input.GetAxisRaw("Mouse Y") != 0)
                 hintTime = Time.unscaledTime + 2f;
-            hints.EnableInClassList("quiet", Time.unscaledTime < hintTime || game.HasPendingSale || game.VisibleNotice != null);
+            hints.EnableInClassList("quiet", game.VisibleNotice != null ||
+                (!SoraThirdPersonCamera.PointerHeld && (Time.unscaledTime < hintTime || game.HasPendingSale)));
         }
 
         private VisualElement Sheet(string title, string category, bool close = true)
@@ -393,14 +400,14 @@ namespace Sora.AfterTheRain.Demo
                 Text(line, label, "normal");
             }
             Entry(move, "W A S D", "Di chuyển");
-            Entry(move, "Ctrl", "Bật hoặc tắt đi bộ");
-            Entry(move, "Shift", "Giữ để chạy nhanh");
+            Entry(move, "Ctrl / Shift", "Bật tắt đi bộ / Giữ để chạy nhanh");
             Entry(move, "Space", "Nhảy");
             Entry(move, "Q / R", "Xoay trái hoặc phải");
-            Entry(move, "Chuột phải", "Giữ và kéo để nhìn quanh");
+            Entry(move, "Di chuột", "Nhìn quanh tự do");
+            Entry(move, "Giữ Alt", "Hiện con trỏ để bấm giao diện");
             Entry(move, "Con lăn", "Thu phóng góc nhìn thứ ba");
-            Entry(move, "C", "Đặt lại góc nhìn");
-            Entry(move, "V", "Đổi góc nhìn");
+            Entry(move, "C / Chuột giữa", "Nhìn theo hướng nhân vật");
+            Entry(move, "V", "Đổi góc nhìn thứ nhất và thứ ba");
             Entry(work, "E", "Tương tác, quét rồi thanh toán");
             Entry(work, "Tab", "Đổi người, hủy hóa đơn nháp");
             Entry(work, "1 / 2 / 3", "Chọn lời thoại");

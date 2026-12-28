@@ -4,7 +4,8 @@
 
 - Trong Unity, chọn **SORA > 6. Play Demo** hoặc nhấn **F6** khi đã dừng Play Mode. Lệnh mở đúng `Assets/SORA/Scenes/SORA_Prototype.unity` rồi chạy; nếu scene hiện tại chưa lưu, Unity hỏi lưu trước.
 - Nếu bấm Play trong scene `Untitled` chỉ có Main Camera/Directional Light, game không được khởi tạo. Dừng Play, dùng lệnh trên. Có thể dùng **SORA > 2. Open Demo Scene** rồi bấm Play.
-- Nhấn **Enter** để vào ca. Dùng **M** và **1–4** để chọn ngoại hình, **F1** để xem hướng dẫn, **H** để ẩn hoặc hiện giao diện. **WASD / Shift** di chuyển/chạy, **Tab** đổi nhân vật, **E** tương tác, giữ **chuột phải** để xoay camera, **F5/F9** lưu/tải.
+- Nhấn **Enter** để vào ca. Dùng **M** và **1–4** để chọn ngoại hình, **F1** để xem hướng dẫn, **H** để ẩn hoặc hiện giao diện. **WASD / Shift** di chuyển/chạy, **Tab** đổi nhân vật, **E** tương tác, **F5/F9** lưu/tải.
+- Di chuột để nhìn quanh, lăn chuột để thu phóng. Nhấn **V** đổi góc nhìn thứ nhất và thứ ba, **C** hoặc nhấn con lăn để căn lại. Giữ **Alt** để bấm các nút trên màn hình.
 - Map đã import trực tiếp bằng glTFast. Nếu có hai ZIP riêng trong `3d model enviroment/`, chạy `python Tools/StreetExterior/install_private_city.py` trước khi mở Unity để dùng **AFX V03 + V05 ZIP + collider đúng cặp**. Không cần chuyển FBX. Máy không có ZIP riêng dùng **V03 public + V05 public + V06**; không nạp V04 cùng V05.
 - [Báo cáo tích hợp và ảnh Unity mới](Docs/StreetExterior/Reports/2026-11-09-LOCAL-ENVIRONMENT-INTEGRATION.md): Play Mode đã nạp **5.704 renderer**, kiểm tra switch/POS/save-load và hai controller ở 16 đầu đường + 4 cạnh map bằng script. Xem báo cáo để biết kết quả test/build cuối cùng và giới hạn QA; không coi kiểm tra tự động là walkthrough thủ công.
 

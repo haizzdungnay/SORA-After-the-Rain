@@ -56,6 +56,7 @@ namespace Sora.AfterTheRain.Demo
         internal GamePanel Panel { get; private set; }
         internal bool InMenu => Panel is GamePanel.Title or GamePanel.Models or GamePanel.Weather or GamePanel.Guide or GamePanel.Missing;
         internal bool HideHud { get; private set; }
+        internal bool FirstPerson => followCam != null && followCam.FirstPerson;
         internal bool Started { get; private set; }
         public bool IsChoosingModels => Panel == GamePanel.Models;
         public bool IsDialogue => Panel == GamePanel.Dialogue;
@@ -72,7 +73,7 @@ namespace Sora.AfterTheRain.Demo
         private GamePanel back;
         private static readonly KeyCode[] Actions = {
             KeyCode.Escape, KeyCode.F9, KeyCode.F5, KeyCode.F1, KeyCode.F8, KeyCode.M, KeyCode.H,
-            KeyCode.Return, KeyCode.KeypadEnter, KeyCode.Tab, KeyCode.E, KeyCode.Alpha1, KeyCode.Alpha2,
+            KeyCode.Return, KeyCode.KeypadEnter, KeyCode.Tab, KeyCode.V, KeyCode.E, KeyCode.Alpha1, KeyCode.Alpha2,
             KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6
         };
 
@@ -129,7 +130,8 @@ namespace Sora.AfterTheRain.Demo
                     ShowNotice("Đã rời quầy. Hóa đơn nháp đã hủy.");
                 }
             }
-            if (Input.anyKeyDown)
+            // Alt+Tab must not switch twins or cancel a draft on the way out.
+            if (Input.anyKeyDown && !SoraThirdPersonCamera.PointerHeld)
                 foreach (var key in Actions)
                     if (Input.GetKeyDown(key)) { HandleKey(key); break; }
         }
@@ -182,6 +184,7 @@ namespace Sora.AfterTheRain.Demo
             if (Panel == GamePanel.Play)
             {
                 if (key == KeyCode.H) HideHud = !HideHud;
+                if (key == KeyCode.V && followCam != null) followCam.SetFirstPerson(!FirstPerson, smooth: true);
                 if (key == KeyCode.Tab) SwitchCharacter();
                 if (key == KeyCode.E && CurrentTarget != null)
                 {

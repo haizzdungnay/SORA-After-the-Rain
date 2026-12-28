@@ -38,7 +38,7 @@ Ba bước đầu mới có mã prototype ở phạm vi hẹp. Vòng lặp ca l�
 | Hệ thống | Mức triển khai hiện tại | Nghiệm thu |
 |---|---|---|
 | Hai nhân vật | Hai controller; Tab đổi điều khiển, không tạo lại nhân vật; người không điều khiển di chuyển giữa các điểm làm việc | Chờ kiểm tra trong Editor |
-| Camera và tương tác | Camera góc nhìn thứ ba, xoay/zoom, cast tránh vật cản, gợi ý đối tượng gần nhất | Chờ kiểm tra trong Editor |
+| Camera và tương tác | Xoay tự do, thu phóng, đổi góc thứ nhất và thứ ba, tránh vật cản, gợi ý đối tượng gần nhất | Đã thử chuyển góc bằng kịch bản trong Play Mode và bản Windows. Chưa đánh giá cảm giác với chuột thật |
 | Nghiệp vụ cửa hàng | POS nháp/xác nhận, một đợt giao hàng, chuyển hàng từ kho lên kệ, kiểm kê, bảng cuối ca | Đã viết tests; chưa chạy |
 | Quan hệ | Ba khách trưởng thành dạng placeholder; familiarity/trust riêng cho mỗi nhân vật | Đã viết tests; chưa chạy |
 | Save/load | JSON schema 1, tiền/hàng, vị trí hai nhân vật, mảng quan hệ | Chưa có ghi nguyên tử và migration |
@@ -115,11 +115,13 @@ Scene và asset URP sẽ do Editor sinh ra, chưa phải scene đã nghiệm thu
 | Enter / M / 1–4 | Vào ca hoặc tiếp tục / mở bảng ngoại hình / chọn mẫu |
 | F1 / H | Xem phím điều khiển / ẩn hiện giao diện khi chơi |
 | WASD / Ctrl / Shift | Di chuyển / bật tắt đi chậm / chạy nhanh |
-| V | Đổi giữa góc nhìn thứ ba mặc định và thứ nhất |
+| Di chuột / lăn chuột | Xoay tự do 360° / chỉnh khoảng cách ở góc thứ ba |
+| V | Chuyển giữa góc nhìn thứ ba và thứ nhất, giữ hướng ngang và mức zoom đã chọn |
+| Giữ Alt | Hiện con trỏ để bấm nút trên HUD, kể cả nút đổi góc nhìn |
+| C / nhấn con lăn | Căn camera theo hướng nhân vật |
 | F8 | Thời tiết, chu kỳ tự động và cảnh sau mưa |
 | Tab | Đổi nhân vật |
 | E | Tương tác; quét hàng / xác nhận POS |
-| Giữ chuột phải + di chuột / con lăn | Xoay / zoom camera |
 | 1 / 2 / 3 | Chọn hội thoại |
 | F5 / F9 / Esc | Lưu nhanh / tải / mở menu, quay lại hoặc hủy |
 

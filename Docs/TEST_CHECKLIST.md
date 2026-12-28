@@ -7,7 +7,7 @@
 | QA01 | Generate Scene tu menu | Luu `Assets/SORA/Scenes/SORA_Prototype.unity`; scene duoc dua vao Build Settings | [ ] |
 | QA02 | Play | Co 2 anh em, 3 NPC, POS, ke, kho, duong, mua | [ ] |
 | QA03 | WASD + Shift | CharacterController di chuyen, khong xuyen san | [ ] |
-| QA04 | Camera | Xoay chuot phai, zoom scroll, follow target | [ ] |
+| QA04 | Di chuột, lăn chuột, đi sát tường rồi đi ra | Xoay tự do, giữ góc khi dừng, tránh tường rồi về mức zoom đã chọn | [ ] |
 | QA05 | Switch Tab x20 | Khong reset boi canh, nguoi kia tiep tuc hoat dong | [ ] |
 | QA06 | POS scan E lan 1 | Tao draft, CHUA tru hang, CHUA tang doanh thu | [ ] |
 | QA07 | POS E lan 2 | Tru ke -1, cash +380, sales +1 dung 1 lan | [ ] |
@@ -22,12 +22,14 @@
 | QA16 | Space tren mat dat | Vao Jump 1 lan, roi Fall, Land, ve Locomotion; khong nhay lien tuc | [ ] |
 | QA17 | Space giua khong khi | Khong co nhay thu hai | [ ] |
 | QA18 | Di khoi mep bac/bo via | Vao Fall roi Land; khong nhay nhap Fall khi buoc qua bac thap | [ ] |
-| QA19 | Dung yen giu Q/R; xoay RMB rieng | TurnLeft/TurnRight dung chieu; RMB chi quay camera; dang di khong pivot | [ ] |
+| QA19 | Đứng yên, giữ Q/R rồi di chuột ở góc thứ ba | Q/R xoay người, chuột chỉ xoay camera, C hoặc chuột giữa căn lại | [ ] |
 | QA20 | Doi 6 model (1-6) roi lap QA16-QA19 | Moi model chay du 11 clip, khong vo rig | [ ] |
 | QA21 | Ctrl doi di bo; Shift chay nhanh; tha WASD | Walk/Jog/Run tang giam toc; dung vao tuong khong chay tai cho | [ ] |
 | QA22 | Dung cho, roi di/nhay/mo M | Nhin quanh/duoi vai; input ngat idle kip thoi | [ ] |
 | QA23 | Nhay tu Land/Turn/idle; bam Space khi dang roi | Nhay duyet boi vat ly, Animator theo kip; khong nhay hai lan tren khong | [ ] |
 | QA24 | Di tren doc/bac va vung nuoc | Chan bam nen trong gioi han; am thanh/splash theo nhip chan | [ ] |
+| QA25 | V, Tab, V rồi giữ Alt và bấm nút đổi góc | Giữ hướng và mức zoom, chỉ ẩn người đang điều khiển khi nhìn từ mắt | [ ] |
+| QA26 | Mở menu, hội thoại, bảng thời tiết và chuyển cửa sổ | Con trỏ tự do, camera không xoay hay zoom khi bấm giao diện, trở lại không giật góc | [ ] |
 
 ## Bug report template
 

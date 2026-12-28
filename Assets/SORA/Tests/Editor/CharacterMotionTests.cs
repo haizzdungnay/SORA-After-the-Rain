@@ -30,16 +30,25 @@ namespace Sora.AfterTheRain.Demo.Tests
                 var follow = camera.gameObject.AddComponent<SoraThirdPersonCamera>();
                 follow.SetTarget(first.transform);
                 Assert.That(follow.FirstPerson, Is.False);
+                follow.distance = 4.8f;
+                follow.SetLook(112f, -12f);
+                var heading = camera.transform.forward;
+                Assert.That(Vector3.Dot(heading, Quaternion.Euler(-12f, 112f, 0) * Vector3.forward), Is.GreaterThan(.999f));
+                Assert.That(first.transform.forward, Is.EqualTo(Vector3.forward));
                 follow.SetFirstPerson(true);
+                Assert.That(Vector3.Dot(camera.transform.forward, heading), Is.GreaterThan(.999f));
                 follow.SetLook(90f, 0f);
                 Assert.That(camera.fieldOfView, Is.EqualTo(64f));
                 Assert.That(Vector3.Dot(camera.transform.forward, Vector3.right), Is.GreaterThan(.999f));
                 Assert.That(first.shadowCastingMode, Is.EqualTo(ShadowCastingMode.ShadowsOnly));
                 follow.SetTarget(second.transform);
+                Assert.That(Vector3.Dot(camera.transform.forward, Vector3.right), Is.GreaterThan(.999f));
                 Assert.That(camera.transform.position.y, Is.EqualTo(1.81f).Within(.001f));
                 Assert.That(first.shadowCastingMode, Is.EqualTo(ShadowCastingMode.TwoSided));
                 Assert.That(second.shadowCastingMode, Is.EqualTo(ShadowCastingMode.ShadowsOnly));
                 follow.SetFirstPerson(false);
+                Assert.That(camera.transform.position.x, Is.EqualTo(9f - 4.8f).Within(.001f));
+                Assert.That(Vector3.Dot(camera.transform.forward, Vector3.right), Is.GreaterThan(.999f));
                 Assert.That(second.shadowCastingMode, Is.EqualTo(ShadowCastingMode.On));
                 Assert.That(camera.fieldOfView, Is.EqualTo(59f).Within(.001f));
                 Assert.That(camera.nearClipPlane, Is.EqualTo(.15f).Within(.001f));
@@ -49,6 +58,38 @@ namespace Sora.AfterTheRain.Demo.Tests
                 Object.DestroyImmediate(camera.gameObject);
                 Object.DestroyImmediate(first.gameObject);
                 Object.DestroyImmediate(second.gameObject);
+            }
+        }
+
+        [Test]
+        public void OrbitClearsCloseWallsWithoutChangingZoomOrLeavingTheTwinHidden()
+        {
+            var camera = new GameObject("camera").AddComponent<SoraThirdPersonCamera>();
+            var actor = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                actor.transform.position = new Vector3(100, 100, 100);
+                var mesh = actor.GetComponent<Renderer>();
+                var original = mesh.shadowCastingMode;
+                wall.transform.localScale = new Vector3(2, 4, .1f);
+                wall.transform.position = actor.transform.position + new Vector3(0, 1.4f, -.6f);
+                Physics.SyncTransforms();
+                camera.SetTarget(actor.transform);
+                float zoom = camera.distance;
+                camera.SetLook(0, 0);
+                Assert.That(actor.transform.position.z - camera.transform.position.z, Is.InRange(.2f, .4f));
+                Assert.That(camera.FirstPerson, Is.False);
+                Assert.That(mesh.shadowCastingMode, Is.EqualTo(ShadowCastingMode.ShadowsOnly));
+                camera.SetLook(90, 0);
+                Assert.That(actor.transform.position.x - camera.transform.position.x, Is.EqualTo(zoom).Within(.001f));
+                Assert.That(mesh.shadowCastingMode, Is.EqualTo(original));
+            }
+            finally
+            {
+                Object.DestroyImmediate(camera.gameObject);
+                Object.DestroyImmediate(actor);
+                Object.DestroyImmediate(wall);
             }
         }
 

@@ -4,7 +4,7 @@
 
 - `SoraDemoCore` la singleton runtime, so huu shared state, inventory, POS, characters list, interaction state.
 - `SoraDemoCharacter` la mot controller cho ca nguoi choi va inactive NPC; chuyen mode khong respawn.
-- `SoraThirdPersonCamera` bam current character, right-mouse orbit.
+- `SoraThirdPersonCamera` giữ hướng nhìn khi đổi nhân vật. Di chuột để xoay, giữ Alt để dùng HUD, V đổi góc thứ nhất và thứ ba, C hoặc chuột giữa để căn lại.
 - `SoraInteractable` la marker simple identifier; runtime nearest detection.
 - `SoraDemoWorld` sinh khung canh game tu primitives de khong can model ngoai.
 - `SoraSaveData` la schema 1, JSON thong qua `JsonUtility` va `Application.persistentDataPath`.

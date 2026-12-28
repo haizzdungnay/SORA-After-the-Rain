@@ -8,12 +8,16 @@ Mở `Assets/SORA/Scenes/SORA_Prototype.unity` bằng Unity `6000.3.7f1`, nhấn
 |---|---|
 | **V** | Đổi giữa góc nhìn thứ ba mặc định và góc nhìn thứ nhất |
 | **WASD** · **Ctrl** · **Shift** | Di chuyển, đổi nhịp đi chậm, giữ để chạy nhanh |
-| Giữ chuột phải · **Q** / **R** | Nhìn quanh, xoay trái hoặc phải |
+| Di chuột · con lăn | Nhìn quanh tự do, chỉnh khoảng cách ở góc thứ ba |
+| Giữ **Alt** | Dùng con trỏ để chọn góc nhìn hoặc bấm các nút trên HUD |
+| **Q** / **R** | Xoay nhân vật khi đứng yên, xoay hướng nhìn ở góc thứ nhất |
 | **C** hoặc nhấn con lăn | Đưa camera về hướng nhân vật |
 | **Tab** · **E** | Đổi nhân vật, tương tác |
 | **F8** | Chọn thời tiết, cảnh sau mưa hoặc bật lại chu kỳ tự động |
 
-Lựa chọn sau mưa dừng chu kỳ tự động như các lựa chọn thủ công khác. Mặt đường khô dần. Góc nhìn thứ nhất đặt mắt ở 1,61 m khi đứng, 1,14 m khi ngồi, góc nhìn dọc 64°. Phím **V** khôi phục camera cũ.
+Lựa chọn sau mưa dừng chu kỳ tự động như các lựa chọn thủ công khác. Mặt đường khô dần.
+
+Khi đứng yên ở góc thứ ba, có thể xoay quanh nhân vật 360°. Camera giữ góc vừa chọn khi ngừng di chuột. Gặp tường hoặc kệ, camera thu vào rồi tự lùi về khoảng cách đã chọn khi hết vướng. Phím **V** chuyển góc trong 0,22 giây và giữ hướng ngang. Góc thứ nhất đặt mắt ở 91% chiều cao nhân vật khi đứng, 1,14 m khi ngồi, trường nhìn dọc 64°.
 
 ## Dùng lại từng tài nguyên
 
