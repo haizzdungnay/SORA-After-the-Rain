@@ -1,140 +1,233 @@
-<p align="center"><img src="Docs/Media/sora-banner.png" alt="SORA: After the Rain — project identity artwork, not a gameplay screenshot" width="100%"></p>
+<p align="center">
+  <img src="Docs/Media/GameUI/title.jpg" alt="SORA: After the Rain — màn hình tiêu đề bản Windows standalone (1600×900)" width="100%">
+</p>
 
 <h1 align="center">SORA: After the Rain</h1>
 
-<p align="center"><strong>Hai cuộc sống. Một cửa hàng tiện lợi. Một khởi đầu mới tại Tokyo.</strong></p>
+<p align="center"><strong>Hai cuộc sống. Một cửa hàng tiện lợi. Một khởi đầu mới giữa Tokyo trong mưa.</strong></p>
 
-<p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.ja.md">日本語</a></p>
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="README.vi.md">Tiếng Việt</a> ·
+  <a href="README.ja.md">日本語</a>
+</p>
 
-<p align="center"><a href="https://github.com/haizzdungnay/SORA-After-the-Rain/actions/workflows/sora-static-check.yml"><img src="https://github.com/haizzdungnay/SORA-After-the-Rain/actions/workflows/sora-static-check.yml/badge.svg?branch=main" alt="Offline source integrity CI"></a> <img src="https://img.shields.io/badge/Unity-6000.3.7f1-191c27?logo=unity&amp;logoColor=white" alt="Unity 6000.3.7f1"> <img src="https://img.shields.io/badge/C%23-URP%2017.3-526e9b" alt="C# and URP 17.3"> <img src="https://img.shields.io/badge/Stage-source%20prototype-cf9a68" alt="Source prototype"></p>
+<p align="center">
+  <a href="https://github.com/haizzdungnay/SORA-After-the-Rain/actions/workflows/sora-static-check.yml">
+    <img src="https://github.com/haizzdungnay/SORA-After-the-Rain/actions/workflows/sora-static-check.yml/badge.svg?branch=main" alt="Offline CI">
+  </a>
+  <img src="https://img.shields.io/badge/Unity-6000.3.7f1-191c27?style=flat-square&logo=unity&logoColor=white" alt="Unity 6000.3.7f1">
+  <img src="https://img.shields.io/badge/URP-17.3.0-526e9b?style=flat-square" alt="URP 17.3.0">
+  <img src="https://img.shields.io/badge/Platform-Windows%20x64-0078d4?style=flat-square&logo=windows&logoColor=white" alt="Windows x64">
+  <img src="https://img.shields.io/badge/Stage-Playable%20Prototype-cf9a68?style=flat-square" alt="Playable Prototype">
+</p>
+
+<p align="center">
+  <a href="#video--hình-ảnh-thực-tế">Video &amp; Ảnh</a> ·
+  <a href="#những-gì-đã-xây-dựng">Tính năng</a> ·
+  <a href="#phím-điều-khiển">Điều khiển</a> ·
+  <a href="#khởi-chạy-trên-máy-cá-nhân">Cài đặt</a> ·
+  <a href="#công-nghệ--kiến-trúc">Kiến trúc</a> ·
+  <a href="#lộ-trình">Lộ trình</a>
+</p>
+
+---
+
+## Video & Hình ảnh thực tế
+
+<p align="center">
+  <a href="Docs/Media/Readme/sora-gameplay-camera.mp4">
+    <img src="Docs/Media/Readme/sora-gameplay-camera.webp" alt="SORA: After the Rain — Unity Play Mode xoay camera tự do 360° và chuyển góc nhìn thứ nhất phím V trước SORA MART" width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <em>Quay trực tiếp từ Unity <code>6000.3.7f1</code> / URP <code>17.3</code> Play Mode — SORA MART trên phố hoàng hôn sau mưa, xoay camera tự do 360°, chuyển mượt góc nhìn thứ nhất bằng <strong>V</strong> và quay lại góc thứ ba.</em><br>
+  <a href="Docs/Media/Readme/sora-gameplay-camera.mp4"><strong>▶ Xem / tải video gốc 720p 30fps MP4</strong></a>
+  <sub>· Bản quay có sử dụng ngoại hình cục bộ <a href="Docs/CHARACTER_MODEL_LIBRARY.md">NTR Master</a> (file nhị phân nhân vật nằm ngoài Git).</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="Docs/Media/Readme/sora-heavy-rain.webp" alt="Mưa lớn và phản chiếu mặt đường ướt trước SORA MART trong Unity Play Mode" width="100%"><br>
+      <strong>Mưa lớn &amp; Phản chiếu mặt đường (Unity)</strong><br>
+      <sub>Thời tiết động, ánh sáng mặt đường ướt và vũng nước trước SORA MART.</sub><br>
+      <a href="Docs/Media/Changelog/sora-umbrella-motion-demo.mp4">▶ Video cầm ô &amp; chuyển động MP4</a>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Media/Readme/sora-threejs-alley.mp4">
+        <img src="Docs/Media/Readme/sora-threejs-alley.webp" alt="Bản nghiên cứu hẻm Tokyo sau mưa bằng Three.js quay trực tiếp từ Chrome" width="100%">
+      </a><br>
+      <strong>Hẻm Tokyo sau mưa (Bản nghiên cứu Three.js)</strong><br>
+      <sub>Cảnh WebGL2 / Three.js <code>r187</code> độc lập quay trực tiếp từ Chrome.</sub><br>
+      <a href="Docs/Media/Readme/sora-threejs-alley.mp4">▶ Xem video gốc 720p MP4</a> · <a href="Three.js/README.md">Hướng dẫn Three.js</a>
+    </td>
+  </tr>
+</table>
+
+### Bộ ảnh chụp thực tế trong game
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="Docs/Media/Alley/east.jpg"><img src="Docs/Media/Alley/east.jpg" alt="Phố hoàng hôn sau mưa và SORA MART trong Unity Play Mode 1080p" width="100%"></a><br>
+      <sub><strong>Hoàng hôn sau mưa · Bộ hẻm di động</strong> — Unity Play Mode 1080p</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="Docs/Media/Alley/storm.jpg"><img src="Docs/Media/Alley/storm.jpg" alt="Mưa lớn ban đêm trên phố Tokyo trong Unity Play Mode 1080p" width="100%"></a><br>
+      <sub><strong>Mưa lớn ban đêm</strong> — Cùng góc phố ở chế độ F8 (1080p)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="Docs/Media/Alley/corner.jpg"><img src="Docs/Media/Alley/corner.jpg" alt="Hẻm dân cư Tokyo với phản chiếu phẳng trên vũng nước trong Unity Play Mode 1080p" width="100%"></a><br>
+      <sub><strong>Hẻm dân cư &amp; Phản chiếu vũng nước</strong> — Unity Play Mode 1080p</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="Docs/Media/Changelog/sora-visual-phase1-after-checkout.png"><img src="Docs/Media/Changelog/sora-visual-phase1-after-checkout.png" alt="Bên trong SORA MART khu quầy thu ngân và kệ hàng" width="100%"></a><br>
+      <sub><strong>Nội thất &amp; Quầy thu ngân SORA MART</strong> — 147 nguồn model có giấy phép</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="Docs/Media/Changelog/sora-visual-phase1-after-front.png"><img src="Docs/Media/Changelog/sora-visual-phase1-after-front.png" alt="Mặt tiền SORA MART với ánh sáng Trilight và giá ô ngoài cửa" width="100%"></a><br>
+      <sub><strong>Mặt tiền &amp; Giá để ô ngoài cửa</strong> — Tinh chỉnh ánh sáng Trilight pha 1</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="Docs/Media/GameUI/guide.jpg"><img src="Docs/Media/GameUI/guide.jpg" alt="Bảng hướng dẫn phím điều khiển UI Toolkit bản Windows standalone 1600x900" width="100%"></a><br>
+      <sub><strong>Bảng hướng dẫn trong game (UI Toolkit)</strong> — Windows standalone 1600×900</sub>
+    </td>
+  </tr>
+</table>
+
+---
 
 ## Giới thiệu
 
-**SORA: After the Rain** là dự án game indie góc nhìn thứ ba, kết hợp quản lý cửa hàng tiện lợi và mô phỏng đời sống tại một khu phố Tokyo trong mưa. **Tei Toshiharu (丁俊陽)** và **Tei Akiko (明子)** là hai anh em sinh đôi 18 tuổi, vừa rời quê lên Tokyo học năm nhất đại học. Công việc làm thêm chung mở ra những câu chuyện đời thường, các mối quan hệ với khách hàng và drama phát triển dần.
+**SORA: After the Rain** là dự án game indie góc nhìn thứ ba, kết hợp quản lý cửa hàng tiện lợi và mô phỏng đời sống tại một khu phố Tokyo trong mưa. **Tei Toshiharu (丁俊陽)** và **Tei Akiko (明子)** là hai anh em sinh đôi 18 tuổi, vừa rời quê lên Tokyo học năm nhất đại học. Công việc làm thêm chung tại **SORA MART** mở ra những ca làm đời thường, các mối quan hệ với khách hàng và drama phát triển dần.
 
-Trọng tâm thiết kế: **vừa vận hành cửa hàng, vừa tìm chỗ cho cuộc sống riêng sau ca làm.** Người chơi đổi qua lại giữa hai nhân vật; tiền và hàng tồn dùng chung, quan hệ với khách được lưu riêng.
+Nguyên tắc thiết kế cốt lõi:
+
+- **Dùng chung kinh tế cửa hàng:** Tiền, hàng tồn, đợt giao hàng và tiến trình nhiệm vụ giữ nguyên khi đổi nhân vật.
+- **Ranh giới POS an toàn:** Hóa đơn nháp không trừ tiền/kho trước khi xác nhận; đổi nhân vật hoặc hủy sẽ xóa nháp, tuyệt đối không tính tiền hai lần.
+- **Quan hệ tách biệt:** Độ quen biết và tin cậy với khách hàng được lưu riêng cho từng anh em.
+- **Phát triển dựa trên bằng chứng:** Phân biệt rõ kết quả kiểm tra tĩnh CI, EditMode test, Play Mode và bản build Windows.
 
 **Chủ dự án:** [Đinh Tuấn Dương / haizzdungnay](https://github.com/haizzdungnay) · Phát triển có AI hỗ trợ · Windows PC trước, mobile sau.
 
-> **Mốc hiện tại: `v0.4.0-pre.1` — source prototype.** CI kiểm tra cấu trúc source đã đạt. Chưa nghiệm thu biên dịch Unity, chạy EditMode tests, Play Mode hay build Windows. Mốc này cung cấp source và tài liệu; chưa có bản chơi được xác minh. Banner là hình nhận diện dự án, không phải ảnh chụp gameplay.
+[Tài liệu thiết kế (GDD v0.4)](Docs/GAME_DESIGN_DOCUMENT_v0.4.md) · [Kiến trúc](Docs/ARCHITECTURE.md) · [Lộ trình](Docs/ROADMAP_GITHUB.md) · [Changelog](CHANGELOG.md) · [Hướng dẫn phố sau mưa](Docs/StreetExterior/ThreeJS-Alley.md) · [Portfolio](Docs/PORTFOLIO.md)
 
-[GDD](Docs/GAME_DESIGN_DOCUMENT_v0.4.md) · [Kiến trúc](Docs/ARCHITECTURE.md) · [Lộ trình](Docs/ROADMAP_GITHUB.md) · [Changelog](CHANGELOG.md) · [Nội dung portfolio](Docs/PORTFOLIO.md)
+---
 
-## Three.js tham khảo
+## Những gì đã xây dựng
 
-[Đi bộ trong hẻm Tokyo sau mưa](Three.js/README.md) bằng trình duyệt, góc nhìn thứ nhất. Xem ảnh chụp trong Chrome tại [đầu hẻm](Three.js/views/dusk.jpg), [đoạn có xe đạp](Three.js/views/walk.jpg) và [gần xe bật đèn](Three.js/views/headlights.jpg). Bản này chạy độc lập với game Unity.
-
-## Định hướng gameplay
-
-1. Bắt đầu ca và phân chia sự chú ý giữa hai anh em.
-2. Nhận hàng, xếp kệ, kiểm kê và phục vụ tại quầy POS.
-3. Gặp khách, lựa chọn cách ứng xử và phát triển quan hệ riêng cho từng nhân vật.
-4. Đối soát cuối ca, mang tiến trình vào câu chuyện đời sống rộng hơn.
-
-Ba bước đầu mới có mã prototype ở phạm vi hẹp. Vòng lặp ca làm đầy đủ, quest và truyện phân nhánh còn nằm trong lộ trình.
-
-## Những gì source hiện có
-
-| Hệ thống | Mức triển khai hiện tại | Nghiệm thu |
+| Hệ thống | Triển khai hiện tại | Trạng thái nghiệm thu |
 |---|---|---|
-| Hai nhân vật | Hai controller; Tab đổi điều khiển, không tạo lại nhân vật; người không điều khiển di chuyển giữa các điểm làm việc | Chờ kiểm tra trong Editor |
-| Camera và tương tác | Xoay tự do, thu phóng, đổi góc thứ nhất và thứ ba, tránh vật cản, gợi ý đối tượng gần nhất | Đã thử chuyển góc bằng kịch bản trong Play Mode và bản Windows. Chưa đánh giá cảm giác với chuột thật |
-| Nghiệp vụ cửa hàng | POS nháp/xác nhận, một đợt giao hàng, chuyển hàng từ kho lên kệ, kiểm kê, bảng cuối ca | Đã viết tests; chưa chạy |
-| Quan hệ | Ba khách trưởng thành dạng placeholder; familiarity/trust riêng cho mỗi nhân vật | Đã viết tests; chưa chạy |
-| Save/load | JSON schema 1, tiền/hàng, vị trí hai nhân vật, mảng quan hệ | Chưa có ghi nguyên tử và migration |
-| Bối cảnh | Sinh cửa hàng, phố, đèn và mưa bằng hình khối lúc runtime | Chưa nghiệm thu hình ảnh |
-| Quy trình kỹ thuật | GUID asset, ba assembly, CI tĩnh, script test/build thủ công, hướng dẫn AI | Kiểm tra tĩnh đã đạt |
+| **Hai nhân vật chính** | Hai controller; `Tab` đổi điều khiển không tạo lại nhân vật; người kia tự di chuyển giữa các điểm làm việc; `M` / `1–4` chọn ngoại hình cục bộ [NTR Master](Docs/CHARACTER_MODEL_LIBRARY.md) (Ren, Kevin, Shinano Cloth, Shinano Servant) | Đã xác minh 100 lần đổi bằng kịch bản trong Play Mode; gói NTR cục bộ nằm ngoài Git |
+| **Camera tự do & góc nhìn thứ nhất** | Xoay tự do 360°, lăn chuột thu phóng, tránh vật cản, nhấn `V` đổi mượt góc thứ ba / thứ nhất (giữ hướng nhìn & zoom), giữ `Alt` để hiện con trỏ | Đã kiểm chứng chuyển góc bằng kịch bản ở Play Mode và Windows player; chờ đánh giá cảm giác chuột thật |
+| **Nghiệp vụ cửa hàng & POS** | POS nháp/xác nhận/hủy an toàn, nhận hàng, xếp kệ, kiểm kê, tổng kết cuối ca | Đạt EditMode & Play Mode kịch bản; sổ cái hóa đơn bền vững đang lên kế hoạch |
+| **Hoàn thiện bán lẻ SORA MART** | 147 nguồn model có giấy phép (104 mặt hàng đóng gói có texture), bố trí 6 dãy kệ, ánh sáng Trilight, tách vật liệu sàn/tường, sửa bóng tiếp xúc & viền kệ | [Báo cáo hoàn thiện bán lẻ](Docs/StreetExterior/Reports/2026-11-12-SORA-MART-RETAIL-FINISH.md) · [Visual phase 1](Docs/StreetExterior/Reports/2026-11-16-VISUAL-PHASE1.md) |
+| **Phố Tokyo & thời tiết động** | Bộ hẻm di động chuyển thể từ Three.js (35 prefab, 62 texture, bầu trời hoàng hôn HDR, phản chiếu phẳng); tùy chọn khu phố 9 block H2; thời tiết `F8` Saltline, vũng nước, tia nước bắn theo bước chân & giá ô ngoài cửa (`E`) | [Hướng dẫn Alley](Docs/StreetExterior/ThreeJS-Alley.md) (~67–70 FPS đo ở 1080p Play Mode trên RTX 3050 Laptop) · [Thời tiết](Docs/StreetExterior/Reports/2026-11-12-SALTLINE-WEATHER.md) · [Ô tùy chọn](Docs/UMBRELLA_OPTIONAL_REPORT_2026-11-16.md) · [Chuyển động](Docs/CHARACTER_WEATHER_MOTION_REPORT_2026-11-13.md) |
+| **Giao diện UI Toolkit** | Màn hình tiêu đề nền hẻm Tokyo, HUD trực tiếp, bảng phím (`F1`), bảng thời tiết (`F8`), menu ngoại hình (`M`) | Đã chụp xác minh trên bản Windows standalone (`1600×900`) |
+| **Quan hệ & Save/Load** | 3 khách trưởng thành placeholder tách riêng familiarity/trust cho mỗi nhân vật; JSON schema 1 (`F5`/`F9`) lưu cửa hàng, vị trí, ngoại hình, thời tiết và ô | Đạt EditMode & Play Mode kịch bản; ghi nguyên tử & migration đang lên kế hoạch |
 
-Nhân vật còn lại chưa thực sự thực hiện nghiệp vụ. Hàng đợi khách, quest graph, model anime hoàn chỉnh, animation và cốt truyện đầy đủ chưa được triển khai.
+> **Còn trong lộ trình:** AI thực sự làm việc cửa hàng cho nhân vật còn lại, hàng đợi khách, quest/hội thoại phân nhánh, cốt truyện đầy đủ, đo hiệu năng đa cấu hình và rà soát giấy phép thương mại.
 
-## Điểm nhấn kỹ thuật
+---
 
-- **Tính liên tục của trạng thái:** đổi người điều khiển mà vẫn giữ tiền và hàng tồn nhất quán.
-- **Ranh giới hóa đơn nháp:** chưa xác nhận thì chưa thu tiền; đổi nhân vật sẽ hủy nháp. Ledger hóa đơn bền vững là bước kế tiếp.
-- **Quan hệ tách biệt:** dữ liệu quen biết và tin cậy được lưu theo từng nhân vật.
-- **Môi trường tái lập:** cố định Editor, có bước cấu hình URP, sinh scene và script Windows.
-- **Bằng chứng rõ ràng:** phân biệt kiểm tra source với compile, gameplay và build thực tế.
+## Phím điều khiển
 
-## Kiến trúc hiện tại
+| Phím | Tác dụng |
+|---|---|
+| `Enter` / `M` / `1–4` | Vào ca / tiếp tục · mở menu ngoại hình · chọn ngoại hình |
+| `WASD` / `Ctrl` / `Shift` | Di chuyển · bật/tắt đi chậm · giữ để chạy nhanh |
+| `Space` / `Q` / `R` | Nhảy · xoay trái / phải tại chỗ |
+| `Di chuột` / `Con lăn` | Xoay tự do 360° · thu phóng ở góc thứ ba |
+| `V` | Chuyển đổi góc nhìn thứ ba và thứ nhất (giữ hướng & zoom) |
+| `Giữ Alt` | Hiện con trỏ để bấm nút trên HUD (kể cả đổi góc nhìn) |
+| `C` / `Nhấn con lăn` | Căn camera về hướng nhân vật |
+| `Tab` | Đổi nhân vật điều khiển (hủy hóa đơn POS nháp) |
+| `E` | Tương tác; quét hàng / xác nhận POS; lấy / trả ô ngoài giá |
+| `1` / `2` / `3` | Chọn câu thoại |
+| `F1` / `H` / `F8` | Bảng phím · ẩn/hiện HUD · thời tiết & hoàng hôn sau mưa |
+| `F5` / `F9` / `Esc` | Lưu nhanh · tải nhanh · mở menu, quay lại hoặc hủy |
+
+---
+
+## Công nghệ & Kiến trúc
+
+| Lớp | Công nghệ |
+|---|---|
+| Engine | Unity 6.3 LTS · `6000.3.7f1` |
+| Ngôn ngữ / Đồ họa | C# · Universal Render Pipeline `17.3.0` · glTFast `6.20.0` |
+| Nền tảng đầu tiên | Windows x64 |
+| Điều khiển / UI | `CharacterController` · Input Manager cũ · UI Toolkit |
+| Lưu trữ | JSON schema 1 với `JsonUtility` |
+| Kiểm thử & CI | Kiểm tra tĩnh Python · 9 bộ EditMode tests (Unity Test Framework `1.6.0`) · GitHub Actions |
+| Nghiên cứu Web | Three.js `0.187.0` / WebGL2 độc lập |
+| Pipeline asset | Git LFS · Blender `5.2.3 LTS` |
 
 ```mermaid
 flowchart TD
-    Editor["Editor scene generator"] --> Core["SoraDemoCore"]
+    Editor["Editor Scene Generator"] --> Core["SoraDemoCore"]
+    Core --> UI["SoraGameUI (UI Toolkit)"]
     Core --> World["SoraDemoWorld"]
-    Core --> State["SoraSaveData: shared store + per-character relations"]
-    World --> Twins["Two SoraDemoCharacter controllers"]
-    World --> Interactions["Store objects + customer markers"]
-    World --> Camera["SoraThirdPersonCamera"]
-    Core -->|"select active character"| Twins
-    Core -->|"retarget on switch"| Camera
-    State -->|"JSON quicksave / load"| Disk["Local save file"]
+    Core --> State["SoraSaveData (Schema-1 JSON)"]
+    World --> Twins["SoraDemoCharacter (Hai anh em)"]
+    World --> Camera["SoraThirdPersonCamera (Góc 3 / Góc 1)"]
+    World --> Env["SORA MART + Alley / Khu phố tùy chọn"]
+    World --> Weather["SoraWeather & SoraWetSurfaces"]
+    World --> Interact["Vật tương tác & Khách hàng"]
+    Core -->|"chọn nhân vật đang điều khiển"| Twins
+    Core -->|"chuyển mục tiêu khi Tab"| Camera
+    State -->|"F5 / F9 lưu & tải nhanh"| Disk["File Save cục bộ"]
 ```
 
-Sơ đồ mô tả mã prototype đang có. `SoraDemoCore` hiện kiêm nhiều trách nhiệm; việc tách thành các service còn nằm trong lộ trình. Xem [kiến trúc và đánh đổi](Docs/ARCHITECTURE.md).
+*`SoraDemoCore` hiện còn đảm nhiệm nhiều vai trò prototype; việc tách service được ghi trong [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md).*
 
-## Công nghệ
-
-| Thành phần | Công nghệ |
-|---|---|
-| Engine | Unity 6.3 LTS · `6000.3.7f1` |
-| Ngôn ngữ / đồ họa | C# · URP `17.3.0` |
-| Nền tảng đầu tiên | Windows x64 |
-| Điều khiển / UI prototype | CharacterController · Input Manager cũ · UI Toolkit |
-| Lưu trữ | JSON có schema, dùng Unity JsonUtility |
-| Kiểm tra | Python static checks · Unity Test Framework `1.6.0` |
-| Quy trình phát triển | GitHub Actions · runner Windows có license tùy chọn · Git LFS |
+---
 
 ## Khởi chạy trên máy cá nhân
 
-Nhánh này cần [gói nhân vật NTR Master cục bộ](Docs/CHARACTER_MODEL_LIBRARY.md) nằm ngoài Git. Mặc định dùng Ren và Shinano Cloth. Có thể đổi sang Kevin và Shinano Servant. Các ngoại hình cũ chỉ còn trong kho lưu trữ của Editor.
-
-**[Phố sau mưa từ Three.js trong Unity](Docs/StreetExterior/ThreeJS-Alley.md)** · Mở cảnh prototype hiện có. Nhấn **V** đổi góc nhìn, mở **F8** và chọn **Sau mưa · Hoàng hôn**. Có [thư viện Blender](ArtSource/Generated/ThreeJS/SORA-Alley.blend), [35 prefab](Assets/SORA/Resources/Alley/Prefabs) và [texture rời](Assets/SORA/Alley/Textures).
-
-Cài Git, Python 3, Unity Hub và **Unity Editor `6000.3.7f1`** với license hợp lệ; cài thành phần build Windows phù hợp nếu cần. Cài Git LFS trước khi thêm asset nhị phân.
+Cài Git, **Git LFS**, Python 3, Unity Hub và **Unity Editor `6000.3.7f1`** (cài thêm Windows Build Support nếu muốn build).
 
 ```powershell
 git clone https://github.com/haizzdungnay/SORA-After-the-Rain.git
 cd SORA-After-the-Rain
+git lfs pull
 python Tools/validate_project.py
 ```
 
-1. Trong Unity Hub, chọn **Add project from disk**, trỏ tới thư mục vừa clone.
-2. Mở bằng Editor đã cố định, chờ import package.
-3. Chạy **SORA → 0. Configure Prototype Project**, rồi **SORA → 1. Generate Demo Scene**.
-4. Mở `Assets/SORA/Scenes/SORA_Prototype.unity` và nhấn **Play**.
-5. Nếu lỗi input, đặt Active Input Handling thành **Input Manager (Old)** hoặc **Both**.
+1. Trong Unity Hub, chọn **Add project from disk** và trỏ tới thư mục vừa clone.
+2. Mở bằng **`6000.3.7f1`** và đợi import package.
+3. Chạy **SORA → 0. Configure Prototype Project**, sau đó **SORA → 1. Generate Demo Scene**.
+4. Đảm bảo gói nhân vật cục bộ [NTR Master](Docs/CHARACTER_MODEL_LIBRARY.md) đã đặt tại `Assets/SORA/Characters/LocalImported/NTRMaster/` (bắt buộc để chơi).
+5. *(Tùy chọn)* Với các file ZIP bản đồ riêng của chủ dự án, chạy `python Tools/StreetExterior/install_private_city.py`.
+6. Chọn **SORA → 6. Play Demo** (hoặc nhấn **F6**) để mở `Assets/SORA/Scenes/SORA_Prototype.unity` và vào Play Mode.
+7. Nhấn **V** để đổi góc nhìn, mở **F8 → Sau mưa · Hoàng hôn** để xem cảnh phố sau mưa.
 
-Scene và asset URP sẽ do Editor sinh ra, chưa phải scene đã nghiệm thu. Sau lần mở thành công, review rồi commit các asset, `.meta`, settings và `packages-lock.json`. Hướng dẫn chi tiết: [README_START_HERE.md](README_START_HERE.md).
+> Nếu không nhận phím, chỉnh **Active Input Handling** sang **Input Manager (Old)** hoặc **Both**. Xem thêm xử lý lỗi tại [README_START_HERE.md](README_START_HERE.md).
 
-## Phím điều khiển
+<details>
+<summary><strong>Chạy bản hẻm Three.js độc lập trên trình duyệt</strong></summary>
 
-[Màn hình mở đầu](Docs/Media/GameUI/title.jpg) · [Hướng dẫn trong game](Docs/Media/GameUI/guide.jpg) · Ảnh chụp bản Windows ở 1600 × 900
+Cần Node.js (npm), Python 3 và trình duyệt hỗ trợ WebGL2 (`EXT_color_buffer_float`).
 
-| Phím | Tác dụng |
-|---|---|
-| Enter / M / 1–4 | Vào ca hoặc tiếp tục / mở bảng ngoại hình / chọn mẫu |
-| F1 / H | Xem phím điều khiển / ẩn hiện giao diện khi chơi |
-| WASD / Ctrl / Shift | Di chuyển / bật tắt đi chậm / chạy nhanh |
-| Di chuột / lăn chuột | Xoay tự do 360° / chỉnh khoảng cách ở góc thứ ba |
-| V | Chuyển giữa góc nhìn thứ ba và thứ nhất, giữ hướng ngang và mức zoom đã chọn |
-| Giữ Alt | Hiện con trỏ để bấm nút trên HUD, kể cả nút đổi góc nhìn |
-| C / nhấn con lăn | Căn camera theo hướng nhân vật |
-| F8 | Thời tiết, chu kỳ tự động và cảnh sau mưa |
-| Tab | Đổi nhân vật |
-| E | Tương tác; quét hàng / xác nhận POS |
-| 1 / 2 / 3 | Chọn hội thoại |
-| F5 / F9 / Esc | Lưu nhanh / tải / mở menu, quay lại hoặc hủy |
+```powershell
+Set-Location Three.js
+npm ci
+npm start
+```
 
-## Kiểm thử và build
+Mở `http://127.0.0.1:4173/`. Chạy độc lập với Unity. Xem [Three.js/README.md](Three.js/README.md).
 
-| Hạng mục | Trạng thái ở mốc này |
-|---|---|
-| Cấu trúc, manifest, metadata/GUID và vệ sinh repo cơ bản | PASS ở local và GitHub Actions |
-| Clone mới và đối chiếu cây source | Đã xác minh ở lần import đầu |
-| Năm EditMode tests | Đã viết; chưa chạy |
-| Import/compile Unity, Play Mode, hình ảnh và build Windows | Chưa chạy |
+</details>
 
-Đóng cửa sổ Editor trước khi chạy batch:
+<details>
+<summary><strong>Chạy Test batch, Build Windows &amp; Cấu trúc thư mục</strong></summary>
+
+Đóng cửa sổ Unity Editor trước khi chạy lệnh batch:
 
 ```powershell
 ./Tools/Test-SORA.ps1
@@ -142,30 +235,46 @@ Scene và asset URP sẽ do Editor sinh ra, chưa phải scene đã nghiệm thu
 ./Tools/Build-SORA.ps1
 ```
 
-Thêm `-UnityExe` nếu Editor nằm ở đường dẫn khác. Khi build thành công thực tế, kết quả nằm ở `Builds/Windows/SORA_After_the_Rain.exe` cùng thư mục dữ liệu. CI có license chỉ chạy thủ công, cần bật chủ động và chỉ dùng source `main` đáng tin cậy; hiện chưa kích hoạt. Xem [CI_SETUP.md](Docs/CI_SETUP.md) và [checklist QA](Docs/TEST_CHECKLIST.md).
+Dùng `-UnityExe` nếu Unity cài ở đường dẫn khác. File xuất ra nằm tại `Builds/Windows/SORA_After_the_Rain.exe`.
 
-## Lộ trình
-
-- **Ưu tiên kế tiếp: nghiệm thu Editor** — sửa lỗi import/compile, chạy tests, quay gameplay thật, tạo bản Windows đầu tiên được xác minh.
-- **Độ tin cậy nghiệp vụ** — ID hóa đơn, idempotency, save nguyên tử có kiểm tra, tách service.
-- **Cửa hàng có sức sống** — NPC làm việc, khách xếp hàng, quest công việc/xã hội và ca làm đầy đủ.
-- **Đồ họa sản xuất** — nhân vật anime có quyền sử dụng, animation, môi trường dựng sẵn, mưa/ánh sáng và đo hiệu năng PC.
-
-## Tài liệu và cấu trúc
+| Hạng mục | Trạng thái |
+|---|---|
+| Cấu trúc, manifest, GUID & vệ sinh repo (`Tools/validate_project.py`) | **ĐẠT** (local & GitHub Actions) |
+| Các bộ EditMode tests (9 file test, Unity Test Framework `1.6.0`) | Lần chạy Editor gần nhất được ghi nhận (15/12/2026, [báo cáo Alley](Docs/StreetExterior/ThreeJS-Alley.md)): **91 đạt, 0 lỗi, 9 bỏ qua** (thiếu asset tùy chọn) |
+| Play Mode & bản build Windows x64 | Đã kiểm chứng cục bộ theo kịch bản ([Alley](Docs/StreetExterior/ThreeJS-Alley.md), [Mưa lớn](Docs/StreetExterior/Reports/2026-11-13-HEAVY-RAIN-STOREFRONT.md), [Bán lẻ](Docs/StreetExterior/Reports/2026-11-12-SORA-MART-RETAIL-FINISH.md)); chờ QA thủ công & đo đa máy |
+| CI Unity có bản quyền | Thủ công, opt-in trên `main` tin cậy; chưa kích hoạt ([CI_SETUP.md](Docs/CI_SETUP.md)) |
 
 | Đường dẫn | Vai trò |
 |---|---|
-| `Assets/SORA/Scripts/` | Mã runtime prototype |
-| `Assets/SORA/Scripts/Editor/` | Cấu hình URP, sinh scene, build |
-| `Assets/SORA/Tests/Editor/` | Năm bài kiểm thử tính nhất quán |
-| `Packages/`, `ProjectSettings/` | Cấu hình package, phiên bản Editor và input |
-| `Tools/`, `.github/` | Script, CI và mẫu đóng góp |
-| `Docs/` | Thiết kế, kiến trúc, QA, roadmap và portfolio |
+| `Assets/SORA/Scripts/` | Mã runtime prototype (`Sora.Demo`) |
+| `Assets/SORA/Scripts/Editor/` | Cấu hình URP, sinh scene, review & build (`Sora.Demo.Editor`) |
+| `Assets/SORA/Tests/Editor/` | 9 bộ EditMode tests (`Sora.Demo.EditModeTests`) |
+| `Assets/SORA/Alley/` & `Assets/SORA/Resources/` | Bộ GLB Alley di động, 35 prefab, 62 texture, UI & thời tiết |
+| `Three.js/` | Bản nghiên cứu hẻm Tokyo Three.js `r187` độc lập |
+| `Tools/`, `.github/` | Script kiểm tra, cài đặt, build, CI tĩnh & template PR |
+| `Docs/` | GDD, kiến trúc, lộ trình, báo cáo hình ảnh & sổ nguồn asset |
 
-## Đóng góp, ghi nhận và quyền sử dụng
+Danh sách kiểm tra thủ công: [Docs/TEST_CHECKLIST.md](Docs/TEST_CHECKLIST.md).
 
-Đọc [CONTRIBUTING.md](CONTRIBUTING.md) và [AGENTS.md](AGENTS.md) trước khi thay đổi. Tính năng code đi qua feature branch và review. Báo lỗi cần có phiên bản Editor, bước tái hiện và log thật; không đưa khóa bí mật, license Unity hoặc asset thiếu quyền phân phối vào repo.
+</details>
 
-Baseline v0.4 do chủ dự án cung cấp; AI hỗ trợ bản nháp triển khai, tài liệu và quy trình. Review của con người và nghiệm thu Unity vẫn cần thực hiện. Repo không phân phối asset của game khác hay video tham chiếu. Nguồn asset được ghi tại [ASSET_REGISTER.csv](Docs/ASSET_REGISTER.csv).
+---
 
-**Chưa chọn giấy phép phân phối chung cho dự án.** Repo công khai không đồng nghĩa cấp giấy phép mã nguồn mở. Các dependency giữ giấy phép riêng.
+## Lộ trình
+
+1. **QA thủ công & cảm giác camera** — đi thử toàn bộ bằng bàn phím/chuột thật, kiểm va chạm trong cửa hàng và đo hiệu năng trên nhiều máy.
+2. **Độ tin cậy nghiệp vụ & Save** — mã hóa đơn POS bền vững, chống ghi trùng, ghi file nguyên tử và migration schema.
+3. **Cửa hàng sống động** — AI làm việc thật cho nhân vật phụ, hàng đợi khách, nhiệm vụ phân nhánh và vòng lặp ca làm trọn vẹn.
+4. **Đồ họa & Cốt truyện hoàn chỉnh** — dàn nhân vật anime có bản quyền gốc, diễn xuất riêng, dãy phố Tokyo hoàn thiện và kịch bản đầy đủ.
+
+Xem chi tiết tại [Docs/ROADMAP_GITHUB.md](Docs/ROADMAP_GITHUB.md).
+
+---
+
+## Đóng góp, Ghi nhận & Quyền sử dụng
+
+Đọc [CONTRIBUTING.md](CONTRIBUTING.md) và [AGENTS.md](AGENTS.md) trước khi chỉnh sửa. Tuyệt đối không commit thông tin đăng nhập, license Unity, thư mục cache hoặc asset bên thứ ba chưa có quyền phân phối.
+
+Chủ dự án định hướng và cung cấp baseline; AI hỗ trợ triển khai, tài liệu và tự động hóa quy trình. Review của con người và nghiệm thu Unity thực tế luôn bắt buộc. Nguồn gốc và thông báo bên thứ ba được ghi tại [Docs/ASSET_REGISTER.csv](Docs/ASSET_REGISTER.csv). Các gói riêng tư cục bộ (gồm NTR Master và hình học thành phố dẫn xuất từ AFX) không đưa lên Git công khai.
+
+**Chưa chọn giấy phép phân phối chung cho toàn bộ dự án.** Repo công khai không đồng nghĩa cấp giấy phép mã nguồn mở. Các thư viện và asset bên thứ ba giữ giấy phép riêng của chúng.

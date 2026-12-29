@@ -1,131 +1,233 @@
-<p align="center"><img src="Docs/Media/sora-banner.png" alt="SORA: After the Rain — project identity artwork, not a gameplay screenshot" width="100%"></p>
+<p align="center">
+  <img src="Docs/Media/GameUI/title.jpg" alt="SORA: After the Rain — Windows スタンドアロン版タイトル画面 (1600×900)" width="100%">
+</p>
 
 <h1 align="center">SORA: After the Rain</h1>
 
-<p align="center"><strong>ふたりの生活。ひとつのコンビニ。東京で始まる新しい日々。</strong></p>
+<p align="center"><strong>ふたりの生活。ひとつのコンビニ。雨の東京で始まる新しい日々。</strong></p>
 
-<p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.ja.md">日本語</a></p>
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="README.vi.md">Tiếng Việt</a> ·
+  <a href="README.ja.md">日本語</a>
+</p>
 
-<p align="center"><a href="https://github.com/haizzdungnay/SORA-After-the-Rain/actions/workflows/sora-static-check.yml"><img src="https://github.com/haizzdungnay/SORA-After-the-Rain/actions/workflows/sora-static-check.yml/badge.svg?branch=main" alt="Offline source integrity CI"></a> <img src="https://img.shields.io/badge/Unity-6000.3.7f1-191c27?logo=unity&amp;logoColor=white" alt="Unity 6000.3.7f1"> <img src="https://img.shields.io/badge/C%23-URP%2017.3-526e9b" alt="C# and URP 17.3"> <img src="https://img.shields.io/badge/Stage-source%20prototype-cf9a68" alt="Source prototype"></p>
+<p align="center">
+  <a href="https://github.com/haizzdungnay/SORA-After-the-Rain/actions/workflows/sora-static-check.yml">
+    <img src="https://github.com/haizzdungnay/SORA-After-the-Rain/actions/workflows/sora-static-check.yml/badge.svg?branch=main" alt="Offline CI">
+  </a>
+  <img src="https://img.shields.io/badge/Unity-6000.3.7f1-191c27?style=flat-square&logo=unity&logoColor=white" alt="Unity 6000.3.7f1">
+  <img src="https://img.shields.io/badge/URP-17.3.0-526e9b?style=flat-square" alt="URP 17.3.0">
+  <img src="https://img.shields.io/badge/Platform-Windows%20x64-0078d4?style=flat-square&logo=windows&logoColor=white" alt="Windows x64">
+  <img src="https://img.shields.io/badge/Stage-Playable%20Prototype-cf9a68?style=flat-square" alt="Playable Prototype">
+</p>
+
+<p align="center">
+  <a href="#プレイ映像スクリーンショット">映像・画像</a> ·
+  <a href="#現在の実装範囲">機能</a> ·
+  <a href="#操作方法">操作</a> ·
+  <a href="#ローカルでの起動">起動手順</a> ·
+  <a href="#技術スタック構成">構成</a> ·
+  <a href="#ロードマップ">ロードマップ</a>
+</p>
+
+---
+
+## プレイ映像・スクリーンショット
+
+<p align="center">
+  <a href="Docs/Media/Readme/sora-gameplay-camera.mp4">
+    <img src="Docs/Media/Readme/sora-gameplay-camera.webp" alt="SORA: After the Rain — Unity Play Mode 360°自由回転カメラとVキー一人称視点切替" width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <em>Unity <code>6000.3.7f1</code> / URP <code>17.3</code> Play Mode の実機キャプチャ — 雨上がりの夕暮れの SORA MART 前、360°自由回転、<strong>V</strong> キーによる一人称視点の切替、三人称視点への復帰。</em><br>
+  <a href="Docs/Media/Readme/sora-gameplay-camera.mp4"><strong>▶ 720p 30fps MP4 を再生・ダウンロード</strong></a>
+  <sub>· この映像にはローカルの <a href="Docs/CHARACTER_MODEL_LIBRARY.md">NTR Master</a> 外見を使用しています（モデル本体はGit対象外）。</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="Docs/Media/Readme/sora-heavy-rain.webp" alt="Unity Play Mode における SORA MART 前の大雨と濡れた路面反射" width="100%"><br>
+      <strong>大雨と濡れた路面反射（Unity）</strong><br>
+      <sub>動的な天候変化、濡れた路面の光反射、SORA MART 前の水たまり。</sub><br>
+      <a href="Docs/Media/Changelog/sora-umbrella-motion-demo.mp4">▶ 傘・モーション MP4</a>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Media/Readme/sora-threejs-alley.mp4">
+        <img src="Docs/Media/Readme/sora-threejs-alley.webp" alt="Chrome で収録した Three.js 独立版・雨上がりの東京路地" width="100%">
+      </a><br>
+      <strong>雨上がりの東京路地（Three.js 検証版）</strong><br>
+      <sub>Chrome で収録した独立 WebGL2 / Three.js <code>r187</code> の路地シーン。</sub><br>
+      <a href="Docs/Media/Readme/sora-threejs-alley.mp4">▶ 720p MP4 を見る</a> · <a href="Three.js/README.md">Three.js ガイド</a>
+    </td>
+  </tr>
+</table>
+
+### 実機スクリーンショット
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="Docs/Media/Alley/east.jpg"><img src="Docs/Media/Alley/east.jpg" alt="雨上がりの夕暮れの街並みと SORA MART（Unity Play Mode 1080p）" width="100%"></a><br>
+      <sub><strong>雨上がりの夕暮れ・ポータブル路地キット</strong> — Unity Play Mode 1080p</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="Docs/Media/Alley/storm.jpg"><img src="Docs/Media/Alley/storm.jpg" alt="夜の大雨の街並み（Unity Play Mode 1080p）" width="100%"></a><br>
+      <sub><strong>夜の大雨</strong> — F8 天候プリセット（同アングル 1080p）</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="Docs/Media/Alley/corner.jpg"><img src="Docs/Media/Alley/corner.jpg" alt="平面反射を伴う東京の住宅路地（Unity Play Mode 1080p）" width="100%"></a><br>
+      <sub><strong>住宅路地と水たまり平面反射</strong> — Unity Play Mode 1080p</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="Docs/Media/Changelog/sora-visual-phase1-after-checkout.png"><img src="Docs/Media/Changelog/sora-visual-phase1-after-checkout.png" alt="SORA MART 店内レジカウンターと商品棚" width="100%"></a><br>
+      <sub><strong>SORA MART 店内・レジ周り</strong> — ライセンス確認済み 147 リソース使用</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="Docs/Media/Changelog/sora-visual-phase1-after-front.png"><img src="Docs/Media/Changelog/sora-visual-phase1-after-front.png" alt="Trilight 照明と屋外傘立てのある SORA MART 外観" width="100%"></a><br>
+      <sub><strong>外観照明と屋外傘立て</strong> — Trilight フェーズ1 調整</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="Docs/Media/GameUI/guide.jpg"><img src="Docs/Media/GameUI/guide.jpg" alt="Windows スタンドアロン版 UI Toolkit 操作ガイド (1600×900)" width="100%"></a><br>
+      <sub><strong>操作ガイド（UI Toolkit）</strong> — Windows スタンドアロン 1600×900</sub>
+    </td>
+  </tr>
+</table>
+
+---
 
 ## プロジェクト概要
 
-**SORA: After the Rain** は、雨の東京を舞台にした、三人称視点のコンビニ運営・ライフシミュレーションの個人開発プロジェクトです。**Tei Toshiharu (丁俊陽)** と **Tei Akiko (明子)** は、地方から上京した18歳の双子の大学1年生。同じコンビニでのアルバイトを通じて、日々の仕事、お客さんとの関係、そして徐々に深まる人間ドラマを描きます。
+**SORA: After the Rain** は、雨の東京を舞台にした三人称視点のコンビニ運営・ライフシミュレーション個人開発プロジェクトです。地方から上京した18歳の双子の大学1年生、**Tei Toshiharu (丁俊陽)** と **Tei Akiko (明子)** が、**SORA MART** でのアルバイトを通じて日々の仕事・人間関係・ドラマを経験します。
 
-設計の中心は、**お店を回しながら、自分自身の生活も築いていくこと。** プレイヤーはふたりの操作を切り替えます。店舗の所持金と在庫は共有し、お客さんとの関係はキャラクターごとに管理します。
+設計の中核:
 
-**プロジェクトオーナー:** [Đinh Tuấn Dương / haizzdungnay](https://github.com/haizzdungnay) · AIを活用した開発 · Windows PCを先行し、モバイル対応は後の段階で検討します。
+- **共有される店舗経済:** 所持金、在庫、納品、シフト／クエスト進行は操作キャラクター切替後も維持されます。
+- **安全なPOS境界:** 仮伝票の段階では課金せず、切替やキャンセルで安全に破棄。二重計上を防止します。
+- **個別の人間関係:** お客さんとの親密度・信頼度は双子ごとに独立管理します。
+- **根拠に基づく開発:** 静的CI、EditModeテスト、Play Mode検証、Windowsビルドの結果を明確に区別して記録しています。
 
-> **現在のマイルストーン: `v0.4.0-pre.1` — ソースコード段階のプロトタイプ。** ソース構成のCIは通過しています。Unityでのコンパイル、EditModeテストの実行、Play Mode、Windowsビルドは未検証です。この版にはソースとドキュメントを収録しており、動作確認済みの実行ファイルはありません。バナーはプロジェクト紹介用のグラフィックであり、ゲーム画面ではありません。
+**プロジェクトオーナー:** [Đinh Tuấn Dương / haizzdungnay](https://github.com/haizzdungnay) · AIを活用した開発 · Windows PC 先行、モバイルは後日検討。
 
-[ゲーム設計書](Docs/GAME_DESIGN_DOCUMENT_v0.4.md) · [技術構成](Docs/ARCHITECTURE.md) · [ロードマップ](Docs/ROADMAP_GITHUB.md) · [変更履歴](CHANGELOG.md) · [ポートフォリオ資料](Docs/PORTFOLIO.md)
+[ゲーム設計書 (GDD v0.4)](Docs/GAME_DESIGN_DOCUMENT_v0.4.md) · [技術構成](Docs/ARCHITECTURE.md) · [ロードマップ](Docs/ROADMAP_GITHUB.md) · [変更履歴](CHANGELOG.md) · [路地キット解説](Docs/StreetExterior/ThreeJS-Alley.md) · [ポートフォリオ資料](Docs/PORTFOLIO.md)
 
-## ゲームプレイの方向性
-
-1. シフトを開始し、ふたりの行動に気を配る。
-2. 納品の受け取り、品出し、棚卸し、レジ業務を行う。
-3. お客さんとの会話や選択を通して、それぞれの人間関係を育てる。
-4. シフトの実績を振り返り、その後の生活や物語につなげる。
-
-最初の3項目には限定的なプロトタイプ実装があります。シフト全体のゲームループ、クエスト、分岐する物語は今後の開発対象です。
+---
 
 ## 現在の実装範囲
 
-| システム | ソース内の実装 | 検証状況 |
+| システム | 実装内容 | 検証状況 |
 |---|---|---|
-| ふたりの主人公 | 2体のコントローラー、Tab切り替え、非操作キャラクターの作業地点間の移動 | Editorでの検証待ち |
-| カメラ・操作対象 | 自由回転とズーム、一人称視点、障害物判定、近くの対象への操作表示 | Play ModeとWindows版で視点切り替えを自動検証済み。実機でのマウス操作感は未確認 |
-| 店舗業務 | POSの仮伝票と確定、1回の納品、品出し、棚卸し、シフト集計 | テスト作成済み・未実行 |
-| 人間関係 | 成人の仮NPC3名、キャラクター別の親密度と信頼度 | テスト作成済み・未実行 |
-| セーブ・ロード | スキーマ1のJSON、店舗データ、ふたりの位置、関係値 | アトミックな保存と移行処理は未実装 |
-| 環境 | プリミティブによる店舗、道路、照明、雨の実行時生成 | 表示確認待ち |
-| 開発基盤 | アセットGUID、3つのアセンブリ、静的CI、手動のUnityテスト・ビルド | 静的チェック確認済み |
+| **ふたりの主人公** | 2体のコントローラー、`Tab` 切替（再生成なし）、非操作キャラの移動、`M` / `1–4` によるローカル [NTR Master](Docs/CHARACTER_MODEL_LIBRARY.md) 外見選択（Ren, Kevin, Shinano Cloth, Shinano Servant） | Play Mode で自動切替 100 回検証済み（ローカル NTR パッケージは Git 対象外） |
+| **自由回転・一人称カメラ** | 360°自由回転、ズーム、障害物回避、向きとズームを維持した `V` 視点切替、`Alt` カーソル表示 | Play Mode・Windows 版で視点切替を自動検証済み（実機マウス操作感は未確認） |
+| **店舗業務・POS** | POS仮伝票・確定・安全キャンセル、納品、品出し、棚卸し、シフト集計 | EditMode・Play Mode 自動検証済み（永続的な取引台帳は今後実装予定） |
+| **SORA MART 小売仕上げ** | ライセンス確認済み 147 モデル（テクスチャ付き商品 104 点）、6本ゴンドラ配置、Trilight 照明、床／壁の質感分離、接地影と棚端遮蔽の修正 | [小売仕上げレポート](Docs/StreetExterior/Reports/2026-11-12-SORA-MART-RETAIL-FINISH.md) · [ビジュアルフェーズ1](Docs/StreetExterior/Reports/2026-11-16-VISUAL-PHASE1.md) |
+| **東京の街並み・天候** | Three.js 由来のポータブル路地キット（35 prefab、62 テクスチャ、HDR夕暮れ空、平面反射）、任意のローカル 9 ブロック H2 都市、Saltline `F8` 天候・水たまり・足元しぶき・屋外傘立て（`E`） | [路地解説](Docs/StreetExterior/ThreeJS-Alley.md)（RTX 3050 Laptop 1080p Play Mode で約 67–70 FPS 測定） · [天候](Docs/StreetExterior/Reports/2026-11-12-SALTLINE-WEATHER.md) · [傘](Docs/UMBRELLA_OPTIONAL_REPORT_2026-11-16.md) · [モーション](Docs/CHARACTER_WEATHER_MOTION_REPORT_2026-11-13.md) |
+| **UI Toolkit メニュー・HUD** | 東京路地背景のタイトル画面、HUD、操作ガイド（`F1`）、天候パネル（`F8`）、外見メニュー（`M`） | Windows スタンドアロン版（`1600×900`）で撮影確認済み |
+| **人間関係・セーブ／ロード** | 成人仮NPC 3名の個別親密度・信頼度、スキーマ1 JSON（`F5`/`F9`）による店舗状態・位置・外見・天候・傘状態の保存 | EditMode・Play Mode 自動検証済み（アトミック保存・移行処理は予定） |
 
-非操作キャラクターは、まだ実際の店舗業務を処理しません。客の行列、クエストグラフ、完成品質のアニメ調モデル、アニメーション、物語全体は未実装です。
+> **今後の予定:** 非操作キャラの本格的な店舗業務AI、客の行列、分岐クエスト／会話グラフ、本編ストーリー、複数PC環境での性能計測、商用ライセンス確認。
 
-## 技術的な焦点
+---
 
-- **状態の継続性:** 操作キャラクターを切り替えても、店舗の所持金と在庫の整合性を保つ。
-- **仮伝票の境界:** 確定するまで売上を変更せず、切り替え時には仮伝票を取り消す。永続的な取引台帳は今後実装予定。
-- **個別の関係値:** 人間関係を双子それぞれのデータとして管理。
-- **再現可能なセットアップ:** Editorを固定し、URP設定、シーン生成、Windows用スクリプトを用意。
-- **検証結果の明示:** 静的チェックと、Editor・ゲームプレイ・ビルドの実検証を区別。
+## 操作方法
 
-## 現在の技術構成
+| 入力 | 動作 |
+|---|---|
+| `Enter` / `M` / `1–4` | シフト開始・再開 / 外見メニュー / 外見を選ぶ |
+| `WASD` / `Ctrl` / `Shift` | ジョグ移動 / 歩行切替 / ダッシュ |
+| `Space` / `Q` / `R` | ジャンプ / その場で左回転・右回転 |
+| `マウス移動` / `ホイール` | 360°自由に見回す / 三人称でズーム |
+| `V` | 向きとズームを保ったまま三人称・一人称を切替 |
+| `Alt 長押し` | カーソルを表示して HUD ボタンを操作 |
+| `C` / `ホイールクリック` | キャラクター正面にカメラを戻す |
+| `Tab` | 操作キャラを切替（POS仮伝票を破棄） |
+| `E` | インタラクト、POSスキャン・確定、屋外傘立てで傘を取る／返す |
+| `1` / `2` / `3` | 会話の選択肢 |
+| `F1` / `H` / `F8` | 操作ガイド / HUD 表示切替 / 天候・雨上がりの夕暮れ設定 |
+| `F5` / `F9` / `Esc` | クイックセーブ / ロード / メニュー・戻る・キャンセル |
+
+---
+
+## 技術スタック・構成
+
+| レイヤー | 技術 |
+|---|---|
+| エンジン | Unity 6.3 LTS · `6000.3.7f1` |
+| 言語・描画 | C# · Universal Render Pipeline `17.3.0` · glTFast `6.20.0` |
+| 対象プラットフォーム | Windows x64 |
+| 操作・UI | `CharacterController` · 旧 Input Manager · UI Toolkit |
+| 保存形式 | `JsonUtility` によるスキーマ1 JSON |
+| 検証・CI | Python 静的チェック · EditMode テスト 9 スイート（Unity Test Framework `1.6.0`） · GitHub Actions |
+| Web 検証 | 独立 Three.js `0.187.0` / WebGL2 東京路地シーン |
+| アセット運用 | Git LFS · Blender `5.2.3 LTS` |
 
 ```mermaid
 flowchart TD
-    Editor["Editor scene generator"] --> Core["SoraDemoCore"]
+    Editor["Editor Scene Generator"] --> Core["SoraDemoCore"]
+    Core --> UI["SoraGameUI (UI Toolkit)"]
     Core --> World["SoraDemoWorld"]
-    Core --> State["SoraSaveData: shared store + per-character relations"]
-    World --> Twins["Two SoraDemoCharacter controllers"]
-    World --> Interactions["Store objects + customer markers"]
-    World --> Camera["SoraThirdPersonCamera"]
-    Core -->|"select active character"| Twins
-    Core -->|"retarget on switch"| Camera
-    State -->|"JSON quicksave / load"| Disk["Local save file"]
+    Core --> State["SoraSaveData (Schema-1 JSON)"]
+    World --> Twins["SoraDemoCharacter (双子の主人公)"]
+    World --> Camera["SoraThirdPersonCamera (三人称 / 一人称)"]
+    World --> Env["SORA MART + Alley / 任意都市"]
+    World --> Weather["SoraWeather & SoraWetSurfaces"]
+    World --> Interact["店舗オブジェクト & 客マーカー"]
+    Core -->|"操作キャラ選択"| Twins
+    Core -->|"切替時追従"| Camera
+    State -->|"F5 / F9 セーブ・ロード"| Disk["ローカル保存ファイル"]
 ```
 
-この図は既存のプロトタイプを示します。`SoraDemoCore` は現時点で複数の責務を持ち、サービスへの分割は今後の課題です。[構成と設計上の判断](Docs/ARCHITECTURE.md)も参照してください。
+*`SoraDemoCore` は現在プロトタイプ上の複数責務を担当しています。サービス分割は [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md) を参照してください。*
 
-## 技術スタック
+---
 
-| 項目 | 使用技術 |
-|---|---|
-| エンジン | Unity 6.3 LTS · `6000.3.7f1` |
-| 言語・描画 | C# · URP `17.3.0` |
-| 初期ターゲット | Windows x64 |
-| 操作・仮UI | CharacterController · 旧Input Manager · UI Toolkit |
-| 保存 | Unity JsonUtilityによるスキーマ付きJSON |
-| 検証 | Pythonの静的チェック · Unity Test Framework `1.6.0` |
-| 開発基盤 | GitHub Actions · ライセンス認証済みWindowsランナーは任意 · Git LFS |
+## ローカルでの起動
 
-## ローカルで開く
-
-Git、Python 3、Unity Hub、**Unity Editor `6000.3.7f1`** と有効なライセンスを用意してください。必要に応じてWindowsビルド用モジュールをインストールし、バイナリアセット追加前にGit LFSを設定します。
+Git、**Git LFS**、Python 3、Unity Hub、**Unity Editor `6000.3.7f1`**（必要に応じて Windows Build Support）を用意してください。
 
 ```powershell
 git clone https://github.com/haizzdungnay/SORA-After-the-Rain.git
 cd SORA-After-the-Rain
+git lfs pull
 python Tools/validate_project.py
 ```
 
-1. Unity Hubの **Add project from disk** でクローンしたルートフォルダーを選択。
-2. 指定のEditorで開き、パッケージのインポート完了を待つ。
-3. **SORA → 0. Configure Prototype Project**、続いて **SORA → 1. Generate Demo Scene** を実行。
-4. `Assets/SORA/Scenes/SORA_Prototype.unity` を開き、**Play** を押す。
-5. 入力エラーが出る場合はActive Input Handlingを **Input Manager (Old)** または **Both** に設定。
+1. Unity Hub の **Add project from disk** からクローンしたフォルダを追加。
+2. **`6000.3.7f1`** で開き、パッケージのインポート完了を待つ。
+3. **SORA → 0. Configure Prototype Project**、続けて **SORA → 1. Generate Demo Scene** を実行。
+4. プレイに必要なプライベート [NTR Master キャラクターパッケージ](Docs/CHARACTER_MODEL_LIBRARY.md) を `Assets/SORA/Characters/LocalImported/NTRMaster/` に配置。
+5. *（任意）* オーナー保有の都市 ZIP を導入する場合は `python Tools/StreetExterior/install_private_city.py` を実行。
+6. **SORA → 6. Play Demo**（または **F6**）で `Assets/SORA/Scenes/SORA_Prototype.unity` を開き Play Mode を開始。
+7. **V** で視点を切替、**F8 → Sau mưa · Hoàng hôn** で雨上がりの夕暮れ表示を確認できます。
 
-シーンとURPアセットはEditorで生成します。検証済みシーンが同梱されているわけではありません。初回の正常なインポート後に、生成アセット、`.meta`、設定、`packages-lock.json` を確認してコミットしてください。[詳細ガイド](README_START_HERE.md)も参照してください。
+> 入力が反応しない場合は **Active Input Handling** を **Input Manager (Old)** または **Both** に設定してください。詳細は [README_START_HERE.md](README_START_HERE.md)。
 
-## 操作
+<details>
+<summary><strong>独立版 Three.js ブラウザ路地を起動する</strong></summary>
 
-[タイトル画面](Docs/Media/GameUI/title.jpg) · [ゲーム内の操作ガイド](Docs/Media/GameUI/guide.jpg) · Windows 版の画面キャプチャ（1600 × 900）
+Node.js（npm）、Python 3、`EXT_color_buffer_float` 対応の WebGL2 ブラウザが必要です。
 
-| 入力 | 動作 |
-|---|---|
-| Enter / M / 1–4 | 勤務を開始・再開 / 外見の選択画面 / 外見を選ぶ |
-| F1 / H / F8 | 操作ガイド / HUDの表示切替 / 天気の設定 |
-| WASD / Shift | 歩行 / 走行 |
-| Tab | 操作する双子を切り替え |
-| E | インタラクト、商品のスキャン / 会計確定 |
-| マウス移動 / ホイール | 360°自由に見回す / 三人称視点でズーム |
-| V | 向きとズーム距離を保ったまま三人称視点と一人称視点を切り替え |
-| Alt 長押し | カーソルを表示して視点切り替えなどのHUDボタンを操作 |
-| C / ホイールクリック | キャラクターの向きにカメラを戻す |
-| 1 / 2 / 3 | 会話の選択肢 |
-| F5 / F9 / Esc | クイックセーブ / ロード / メニュー・戻る・取り消し |
+```powershell
+Set-Location Three.js
+npm ci
+npm start
+```
 
-## テストとビルド
+`http://127.0.0.1:4173/` を開きます。Unity とは独立して動作します。詳細は [Three.js/README.md](Three.js/README.md)。
 
-| 項目 | この版の状況 |
-|---|---|
-| 構成、マニフェスト、メタデータ・GUID、基本的なリポジトリ検査 | ローカルとGitHub Actionsで通過 |
-| 新規クローンとソースツリーの比較 | 初回インポート時に確認済み |
-| EditModeテスト5件 | 作成済み・未実行 |
-| Unityインポート・コンパイル、Play Mode、描画、Windowsビルド | 未実行 |
+</details>
 
-バッチ実行前にEditorのGUIを閉じてください。
+<details>
+<summary><strong>バッチテスト・Windowsビルド・ディレクトリ構成</strong></summary>
+
+実行前に Unity Editor GUI を閉じてください:
 
 ```powershell
 ./Tools/Test-SORA.ps1
@@ -133,30 +235,46 @@ python Tools/validate_project.py
 ./Tools/Build-SORA.ps1
 ```
 
-Editorが標準以外の場所にある場合は `-UnityExe` を指定します。将来のビルド成功時には `Builds/Windows/SORA_After_the_Rain.exe` と関連データを生成します。ライセンスが必要なCIは手動・明示的な有効化が必要で、信頼できる `main` のみを対象とします。現時点では実行していません。[CI設定](Docs/CI_SETUP.md)と[手動QA](Docs/TEST_CHECKLIST.md)を参照してください。
+既定以外の Editor パスを使う場合は `-UnityExe` を指定します。成果物は `Builds/Windows/SORA_After_the_Rain.exe` に出力されます。
 
-## ロードマップ
-
-- **次の段階: Editor検証** — インポート・コンパイル問題の解消、テスト実行、実際のプレイ映像、初の検証済みWindowsビルド。
-- **店舗処理の信頼性** — 伝票ID、冪等性、検証付きアトミック保存、サービス分割。
-- **生きた店舗** — NPC業務、客の行列、仕事・交流クエスト、シフト全体のゲームループ。
-- **ビジュアル制作** — 利用権を確認したアニメ調キャラクター、アニメーション、環境、雨・照明、PC性能測定。
-
-## リポジトリ構成
+| 項目 | 状況 |
+|---|---|
+| 構成・マニフェスト・GUID・リポジトリ検査（`Tools/validate_project.py`） | **PASS**（ローカル・GitHub Actions） |
+| EditMode テスト（9 ファイル、Unity Test Framework `1.6.0`） | 最新記録（2026-12-15、[Alley レポート](Docs/StreetExterior/ThreeJS-Alley.md)）: **91 成功・0 失敗・9 スキップ**（任意ローカルアセット不足分） |
+| Play Mode・Windows x64 ビルド | 自動ルート検証済み（[Alley](Docs/StreetExterior/ThreeJS-Alley.md)・[大雨](Docs/StreetExterior/Reports/2026-11-13-HEAVY-RAIN-STOREFRONT.md)・[小売仕上げ](Docs/StreetExterior/Reports/2026-11-12-SORA-MART-RETAIL-FINISH.md)）。手動QA・複数PC計測は今後実施 |
+| ライセンス必須 Unity CI | 手動・明示有効化のみ（信頼できる `main` 対象、未実行：[CI_SETUP.md](Docs/CI_SETUP.md)） |
 
 | パス | 役割 |
 |---|---|
-| `Assets/SORA/Scripts/` | 実行時プロトタイプ |
-| `Assets/SORA/Scripts/Editor/` | URP設定、シーン生成、ビルド |
-| `Assets/SORA/Tests/Editor/` | 整合性テスト5件 |
-| `Packages/`, `ProjectSettings/` | パッケージ、Editor、入力設定 |
-| `Tools/`, `.github/` | スクリプト、CI、投稿用テンプレート |
-| `Docs/` | 設計、技術構成、QA、ロードマップ、紹介資料 |
+| `Assets/SORA/Scripts/` | 実行時プロトタイプ（`Sora.Demo`） |
+| `Assets/SORA/Scripts/Editor/` | URP設定・シーン生成・検証・ビルド（`Sora.Demo.Editor`） |
+| `Assets/SORA/Tests/Editor/` | EditMode テスト 9 スイート（`Sora.Demo.EditModeTests`） |
+| `Assets/SORA/Alley/`・`Assets/SORA/Resources/` | ポータブル Alley GLB・35 prefab・62 テクスチャ・UI・天候アセット |
+| `Three.js/` | 独立 Three.js `r187` 東京路地シーン |
+| `Tools/`・`.github/` | 検証・セットアップ・ビルドスクリプト・静的CI・PRテンプレート |
+| `Docs/` | GDD・構成・ロードマップ・ビジュアル検証報告・アセット台帳 |
+
+手動QAチェックリスト: [Docs/TEST_CHECKLIST.md](Docs/TEST_CHECKLIST.md)。
+
+</details>
+
+---
+
+## ロードマップ
+
+1. **手動QA・カメラ操作感** — 実機キーボード／マウスでの通し確認、店内当たり判定、複数PCでのフレーム時間計測。
+2. **店舗処理・セーブの信頼性** — 永続POS伝票ID、冪等性台帳、アトミック保存、スキーマ移行。
+3. **生きた店舗づくり** — 非操作キャラの実業務AI、客の行列、分岐クエスト、シフト全体のゲームループ。
+4. **本番ビジュアル・物語** — ライセンス確認済みオリジナルアニメ調キャラクター、固有モーション、街並み仕上げ、物語完結。
+
+詳細は [Docs/ROADMAP_GITHUB.md](Docs/ROADMAP_GITHUB.md)。
+
+---
 
 ## 貢献・クレジット・利用条件
 
-変更前に [CONTRIBUTING.md](CONTRIBUTING.md) と [AGENTS.md](AGENTS.md) を確認してください。コード機能はfeatureブランチとレビューを通します。不具合にはEditorのバージョン、再現手順、実際のログを添えてください。認証情報、Unityライセンス、再配布権のないアセットを公開しないでください。
+変更前に [CONTRIBUTING.md](CONTRIBUTING.md) と [AGENTS.md](AGENTS.md) を確認してください。認証情報、Unityライセンス、キャッシュ、再配布権のない第三者アセットをコミットしないでください。
 
-v0.4のベースラインはオーナー提供のものです。AIは実装案、文書、開発フローの作成を支援しており、人によるレビューとUnity実検証が必要です。他作品のゲームアセットや参考動画は同梱しません。出典は [ASSET_REGISTER.csv](Docs/ASSET_REGISTER.csv) で管理します。
+プロジェクトの方向性とベースラインはオーナーが提供し、AI は実装・文書・ワークフロー整備を支援します。人のレビューと Unity 実検証は必須です。出典と第三者ライセンス通知は [Docs/ASSET_REGISTER.csv](Docs/ASSET_REGISTER.csv) で管理しています。NTR Master や AFX 由来都市データなどのローカル非公開アセットは公開 Git に含めません。
 
-**プロジェクト全体の再配布ライセンスは未選択です。** 公開リポジトリであること自体は、オープンソースライセンスの付与を意味しません。依存パッケージには、それぞれのライセンスが適用されます。
+**プロジェクト全体の再配布ライセンスは未選択です。** 公開リポジトリであることはオープンソースライセンスの付与を意味しません。依存ライブラリや第三者アセットにはそれぞれのライセンスが適用されます。
