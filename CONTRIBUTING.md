@@ -5,7 +5,7 @@ SORA is an early source prototype owned by [Đinh Tuấn Dương](https://github
 ## Before a change
 
 - Search existing issues/PRs. Discuss broad design, art or dependency changes before implementation.
-- Base code features on `develop` using `feature/<scope>` or fixes using `fix/<issue>`; submit a focused PR. Do not automatically merge into `main`.
+- Base code features on `main` using `feature/<scope>` or fixes using `fix/<issue>`; submit a focused PR. Do not automatically merge into `main`.
 - Keep Unity `6000.3.7f1`, URP `17.3.0` and Windows PC as the initial target.
 - Preserve both protagonists' names, age-18 gameplay start and sibling relationship. Keep proposals distinct from agreed story decisions.
 

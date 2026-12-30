@@ -70,3 +70,8 @@ __pycache__/
 
 # Local-only unvetted third-party 3D asset archives (keep out of GitHub)
 /3dmodel 11-11/
+
+# Local test cache and Unity recovery snapshots
+.pytest_cache/
+/Assets/_Recovery/
+/Assets/_Recovery.meta
