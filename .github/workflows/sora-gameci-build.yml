@@ -12,14 +12,14 @@ on:
           - 'windows-build (Windows x64 build only)'
         default: 'all (EditMode tests + Windows x64 build)'
   push:
-    branches: [main, develop]
+    branches: [main]
     paths:
       - 'Assets/**'
       - 'Packages/**'
       - 'ProjectSettings/**'
       - '.github/workflows/sora-gameci-build.yml'
   pull_request:
-    branches: [main, develop]
+    branches: [main]
     paths:
       - 'Assets/**'
       - 'Packages/**'

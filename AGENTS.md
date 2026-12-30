@@ -3,7 +3,7 @@
 Read `README.md`, `Docs/GAME_DESIGN_DOCUMENT_v0.4.md`, `Docs/TECHNICAL_NOTES.md`, `Docs/CONTRIBUTING_AND_AI.md` and `Docs/ROADMAP_GITHUB.md` before changes. GitHub is canonical: fetch current refs and review open PRs first.
 
 - Preserve the existing prototype; avoid replacing working systems without a concrete reason.
-- Use `feature/<scope>` for features and `fix/<issue>` for fixes, normally based on `develop`. Open a PR; never automatically merge into `main`.
+- Use `feature/<scope>` for features, `fix/<issue>` for fixes, and `chore/<scope>` for maintenance, based on `main`. Open a PR; never automatically merge into `main`.
 - Keep Unity `6000.3.7f1`, URP `17.3.0`, Windows PC first. Add dependencies only when needed and explain them.
 - Preserve asset `.meta` files and GUIDs; move each asset with its sidecar. Let Unity generate scene/material/pipeline YAML, then commit it with metadata.
 - Keep C# modular. Runtime scripts belong to `Sora.Demo`; Editor automation to `Sora.Demo.Editor`; EditMode tests to `Sora.Demo.EditModeTests`.
