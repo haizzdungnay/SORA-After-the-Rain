@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace Sora.AfterTheRain.Demo
 {
@@ -15,13 +17,14 @@ namespace Sora.AfterTheRain.Demo
             public Quaternion Rest, Offset;
             public Joint Parent;
             public Part Part;
-            public float Side, Depth, Panel, Contact;
+            public float Side, Depth, Panel, Contact, Rate, Gust;
             public Vector3 RestPosition, RestScale, Anchor, Direction, Swing;
             public Vector2 Target, Bend, Velocity;
             public Vector2 Outward => new(-Panel, Side);
         }
 
         private readonly List<Joint> joints = new();
+        private readonly List<Mesh> hairMeshes = new();
         private readonly Transform leftThigh, rightThigh, leftKnee, rightKnee, hips, chest;
         private readonly Transform leftElbow, rightElbow, leftHand, rightHand;
         private readonly SoraWeather weather;
@@ -43,6 +46,11 @@ namespace Sora.AfterTheRain.Demo
             rightElbow = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
             leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
             rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            var locks = new Dictionary<Transform, (float rate, float gust)>();
+            if (Application.isPlaying)
+                foreach (var skin in animator.GetComponentsInChildren<SkinnedMeshRenderer>())
+                    if (skin.name is "Hair_back" or "Hair_bang" or "Hair_side")
+                        SplitLocks(skin, bones, locks);
             foreach (var bone in bones)
             {
                 if (!bone.parent) continue;
@@ -58,6 +66,7 @@ namespace Sora.AfterTheRain.Demo
                 else if (sweater && (parent == "Ribbon_root" || name == "BeltA1")) part = Part.Trim;
                 else continue;
                 float side = name.Contains(".L") ? -1 : name.Contains(".R") ? 1 : 0;
+                locks.TryGetValue(bone, out var strand);
                 // The outermost back roots are 7.3 cm off centre in this rig's local space.
                 if (part == Part.Hair) side = Mathf.Clamp(bone.localPosition.x / .073f, -1, 1);
                 float panel = part == Part.Apron || Is("Skirt_Front") ? 1 : Is("Skirt_Back") ? -1 :
@@ -75,7 +84,8 @@ namespace Sora.AfterTheRain.Demo
                 void Add(Transform link, Joint upstream, int depth)
                 {
                     var joint = new Joint { Bone = link, Rest = link.localRotation, Parent = upstream,
-                        Part = part, Side = side, Panel = panel, Depth = depth };
+                        Part = part, Side = side, Panel = panel, Depth = depth,
+                        Rate = strand.rate, Gust = strand.gust };
                     if (part == Part.Sleeve)
                     {
                         joint.RestPosition = link.localPosition;
@@ -86,6 +96,106 @@ namespace Sora.AfterTheRain.Demo
                         if (bones.Contains(child)) Add(child, joint, depth + 1);
                 }
             }
+        }
+
+        // Several separate locks share a single chain in the source. Keep the largest section
+        // on that chain and fork it for the smaller sections, preserving every skin weight.
+        private void SplitLocks(SkinnedMeshRenderer skin, HashSet<Transform> bones,
+            Dictionary<Transform, (float rate, float gust)> locks)
+        {
+            var source = skin.sharedMesh;
+            if (!source || !source.isReadable) return;
+            var vertices = source.vertices;
+            var weights = source.boneWeights;
+            var rig = skin.bones.ToList();
+            var poses = source.bindposes.ToList();
+            if (weights.Length != vertices.Length || rig.Count != poses.Count) return;
+
+            // Keep both sides of each UV seam together. This mesh is Z-up in bind space.
+            var parent = new int[vertices.Length];
+            var seams = new Dictionary<Vector3Int, int>(vertices.Length);
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                var key = Vector3Int.RoundToInt(vertices[i] * 100000);
+                seams.TryAdd(key, i);
+                parent[i] = seams[key];
+            }
+            int Find(int i)
+            {
+                while (parent[i] != i)
+                {
+                    parent[i] = parent[parent[i]];
+                    i = parent[i];
+                }
+                return i;
+            }
+            var triangles = source.triangles;
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                int root = Find(triangles[i]);
+                parent[Find(triangles[i + 1])] = root;
+                parent[Find(triangles[i + 2])] = root;
+            }
+
+            var roots = rig.Select(b =>
+            {
+                while (b && b.parent && b.parent.name != "Hair_root") b = b.parent;
+                if (!b || !b.parent) return null;
+                return b.name.StartsWith("Hair_back", StringComparison.Ordinal) ||
+                    b.name.StartsWith("Hair_front", StringComparison.Ordinal) ||
+                    skin.name == "Hair_side" && b.name == "Hair_sideC1" ? b : null;
+            }).ToArray();
+            var sections = Enumerable.Range(0, vertices.Length).GroupBy(Find).OrderByDescending(s => s.Count());
+            foreach (var section in sections)
+            {
+                float length = section.Max(i => vertices[i].z) - section.Min(i => vertices[i].z);
+                // Leave the braid and its fasteners intact.
+                if (length < (skin.name == "Hair_side" ? .09f : .04f)) continue;
+                int[] map = null;
+                foreach (var root in section.Select(i => roots[weights[i].boneIndex0]).Distinct())
+                {
+                    if (!root || locks.TryAdd(root, default)) continue;
+                    map ??= Enumerable.Range(0, roots.Length).ToArray();
+                    float gust = section.Average(i => vertices[i].x) * 93 + length * 37;
+                    var copy = Object.Instantiate(root, root.parent, false);
+                    // Short strands recover faster. Keep all influences on one section in phase.
+                    locks.Add(copy, (Mathf.Clamp(.16f / length, .85f, 1.45f) + .12f * Mathf.Sin(gust), gust));
+                    var links = root.GetComponentsInChildren<Transform>();
+                    var copies = copy.GetComponentsInChildren<Transform>();
+                    for (int j = 0; j < links.Length; j++)
+                    {
+                        int index = rig.IndexOf(links[j]);
+                        if (index < 0) continue;
+                        var child = copies[j];
+                        child.name = links[j].name + "_Lock" + section.Key;
+                        bones.Add(child);
+                        map[index] = rig.Count;
+                        rig.Add(child);
+                        poses.Add(poses[index]);
+                    }
+                }
+                if (map == null) continue;
+                foreach (int i in section)
+                {
+                    ref var w = ref weights[i];
+                    w.boneIndex0 = map[w.boneIndex0];
+                    w.boneIndex1 = map[w.boneIndex1];
+                    w.boneIndex2 = map[w.boneIndex2];
+                    w.boneIndex3 = map[w.boneIndex3];
+                }
+            }
+            if (rig.Count == roots.Length) return;
+            var mesh = Object.Instantiate(source);
+            hairMeshes.Add(mesh);
+            mesh.bindposes = poses.ToArray();
+            mesh.boneWeights = weights;
+            skin.bones = rig.ToArray();
+            skin.sharedMesh = mesh;
+        }
+
+        public void Release()
+        {
+            foreach (var mesh in hairMeshes) Object.Destroy(mesh);
         }
 
         public void Restore()
@@ -164,7 +274,16 @@ namespace Sora.AfterTheRain.Demo
                     // Let acceleration lift the hair without pinning every lock at its limit during a sprint.
                     pitch -= Vector3.Dot(drift, forward) * (joint.Part == Part.Hair ? .52f : .95f);
                     if (joint.Part == Part.Hair) pitch = Mathf.Max(-.5f, pitch);
-                    sway += .16f * crosswind;
+                    sway += .28f * crosswind;
+                    if (joint.Rate > 0)
+                    {
+                        // Loose tips lift clear of the underlying layer and fan out in the slipstream.
+                        float breeze = (Mathf.PerlinNoise(Time.time * 1.6f, 15 + joint.Gust) - .5f) * exposure;
+                        float lift = Mathf.Clamp01(drift.magnitude / 5);
+                        if (joint.Part == Part.Hair)
+                            pitch += .32f + lift * (.65f + .55f * Mathf.Sin(joint.Gust) + .5f * breeze);
+                        sway += lift * .65f * Mathf.Cos(joint.Gust) + 1.8f * breeze;
+                    }
                 }
                 if (joint.Part == Part.Strap && !reset && dt > 0)
                 {
@@ -234,10 +353,10 @@ namespace Sora.AfterTheRain.Demo
                         float collar = 7 + 16 * joint.Side * joint.Side;
                         float trail = Mathf.Clamp(collar + bend.x * 8, collar - 6, 44);
                         float curl = Mathf.Abs(joint.Side) > .95f ? 8 : -10 * weight;
-                        bend = new Vector2(trail, bend.y * 8 + curl * joint.Side) * weight;
+                        bend = new Vector2(trail, bend.y * 10 + curl * joint.Side) * weight;
                         break;
                     case Part.Fringe:
-                        bend = new Vector2(Mathf.Clamp(bend.x * 3, -9, 6), bend.y * 6) * weight;
+                        bend = new Vector2(Mathf.Clamp(bend.x * 3, -9, 6), bend.y * 8) * weight;
                         break;
                     case Part.Bow:
                         bend = new Vector2(Mathf.Clamp(bend.x * 9, -4, 57), bend.y * 6) * Mathf.Clamp01((depth + 1) * .14f);
@@ -361,7 +480,8 @@ namespace Sora.AfterTheRain.Demo
                     {
                         // The short outer layers settle sooner than the long locks down the back.
                         frequency = Mathf.Max(14, 31 - 6 * joint.Depth) + 5 * Mathf.Abs(joint.Side);
-                        damping = 1.18f;
+                        if (joint.Rate > 0) frequency *= joint.Rate;
+                        damping = 1.04f;
                     }
                     if (joint.Part == Part.Knit)
                     {

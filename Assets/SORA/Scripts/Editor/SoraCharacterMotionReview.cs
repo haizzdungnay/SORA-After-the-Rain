@@ -153,6 +153,23 @@ namespace Sora.AfterTheRain.Demo.Editor
             EditorApplication.Exit(errors.Count == 0 ? 0 : 1);
         }
 
+        // Pick the lowest weighted vertex of each lock below the braid in the Z-up source mesh.
+        private static int[] HairTips(SkinnedMeshRenderer hair)
+        {
+            var bones = hair.bones;
+            var weights = hair.sharedMesh.boneWeights;
+            var vertices = hair.sharedMesh.vertices;
+            Transform Root(int i)
+            {
+                var bone = bones[weights[i].boneIndex0];
+                while (bone && bone.parent && bone.parent.name != "Hair_root") bone = bone.parent;
+                return bone;
+            }
+            return Enumerable.Range(0, vertices.Length).GroupBy(Root)
+                .Where(g => g.Key && g.Key.name.StartsWith("Hair_backB1", StringComparison.Ordinal))
+                .Select(g => g.OrderBy(i => vertices[i].z).First()).ToArray();
+        }
+
         private IEnumerator ReviewModel(SoraCharacterModels.Model model)
         {
             Require(core.SelectCharacterModel(model.TwinIndex, model.Id), model.Id + " model choice");
@@ -215,6 +232,10 @@ namespace Sora.AfterTheRain.Demo.Editor
                     var head = animator.GetBoneTransform(HumanBodyBones.Head);
                     bool checkHair = gait.Item1 == "sprint" && model.TwinIndex == 1;
                     var tip = checkHair ? links.Single(b => b.name == "Hair_backA3").Find("Hair_backA4") : null;
+                    var hair = checkHair ? animator.GetComponentsInChildren<SkinnedMeshRenderer>().Single(s => s.name == "Hair_back") : null;
+                    var tips = checkHair ? HairTips(hair) : null;
+                    var baked = checkHair ? new Mesh() : null;
+                    var samples = checkHair ? new List<Vector3[]>() : null;
                     float near = float.PositiveInfinity, far = float.NegativeInfinity;
                     float min = float.PositiveInfinity, max = float.NegativeInfinity;
                     for (int i = 0; i < 33; i++)
@@ -229,6 +250,9 @@ namespace Sora.AfterTheRain.Demo.Editor
                             float depth = Vector3.Dot(tip.position - head.position, head.forward);
                             near = Mathf.Min(near, depth);
                             far = Mathf.Max(far, depth);
+                            hair.BakeMesh(baked);
+                            var vertices = baked.vertices;
+                            samples.Add(tips.Select(t => hair.transform.TransformPoint(vertices[t])).ToArray());
                         }
                         for (int j = 0; j < links.Length; j++)
                             bend[j] = Mathf.Max(bend[j], Quaternion.Angle(rest[j], links[j].localRotation));
@@ -241,8 +265,23 @@ namespace Sora.AfterTheRain.Demo.Editor
                         }
                     }
                     if (checkHair)
+                    {
+                        Object.DestroyImmediate(baked);
                         Require(tip && far - near > .009f && far - near < .05f,
                             $"{model.Id} sprint hair travel relative to head {(far - near) * 1000:F1} mm");
+                        // Pairwise distances reject both head motion and a rigid lock moving as one piece.
+                        var ranges = new List<float>();
+                        for (int a = 0; a < tips.Length && samples.Count > 0; a++)
+                            for (int b = 0; b < a; b++)
+                            {
+                                var gaps = samples.Select(frame => Vector3.Distance(frame[a], frame[b]));
+                                ranges.Add(gaps.Max() - gaps.Min());
+                            }
+                        ranges.Sort();
+                        float median = ranges.Count == 21 ? ranges[10] : 0;
+                        Require(median > .003f && ranges[0] > .0005f && ranges[20] < .05f,
+                            $"{model.Id} {tips.Length} skinned locks, median spacing change {median * 1000:F1} mm");
+                    }
                     Require(max - min > .08f, $"{model.Id} {gait.Item1} foot travel {max - min:F3} m");
                     var clip = animator.GetCurrentAnimatorClipInfo(0).OrderByDescending(c => c.weight).First().clip;
                     bool walk = gait.Item1 == "walk";

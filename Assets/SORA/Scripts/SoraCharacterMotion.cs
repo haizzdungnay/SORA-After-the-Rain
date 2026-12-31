@@ -381,7 +381,7 @@ namespace Sora.AfterTheRain.Demo
             foreach (var skin in GetComponentsInChildren<SkinnedMeshRenderer>()) foreach (var bone in skin.bones) if (bone != null) skinnedBones.Add(bone);
             if (owner.ModelId is "ShinanoClothNTR" or "ShinanoServantNTR")
             {
-                shinano = new ShinanoSecondaryMotion(animator, skinnedBones, owner.ModelId == "ShinanoClothNTR");
+                shinano ??= new ShinanoSecondaryMotion(animator, skinnedBones, owner.ModelId == "ShinanoClothNTR");
                 return;
             }
             var human = new HashSet<Transform>();
@@ -437,6 +437,7 @@ namespace Sora.AfterTheRain.Demo
                 arm.rotation = Quaternion.FromToRotation(reach, reach + owner.transform.right * (side * clearance)) * arm.rotation;
         }
 
+        private void OnDestroy() => shinano?.Release();
         private void OnDisable() { RestoreSecondary(); shinano?.Reset(); if (umbrella != null) umbrella.enabled = false; }
         private void OnEnable() { if (umbrella != null) umbrella.enabled = true; }
     }
