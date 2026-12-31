@@ -32,7 +32,7 @@ namespace Sora.AfterTheRain.Demo
 
         public ShinanoSecondaryMotion(Animator animator, HashSet<Transform> bones, bool sweater)
         {
-            if (sweater) weather = UnityEngine.Object.FindFirstObjectByType<SoraWeather>();
+            weather = UnityEngine.Object.FindFirstObjectByType<SoraWeather>();
             hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             chest = animator.GetBoneTransform(HumanBodyBones.Chest) ?? animator.GetBoneTransform(HumanBodyBones.Spine);
             leftThigh = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
@@ -58,6 +58,8 @@ namespace Sora.AfterTheRain.Demo
                 else if (sweater && (parent == "Ribbon_root" || name == "BeltA1")) part = Part.Trim;
                 else continue;
                 float side = name.Contains(".L") ? -1 : name.Contains(".R") ? 1 : 0;
+                // The outermost back roots are 7.3 cm off centre in this rig's local space.
+                if (part == Part.Hair) side = Mathf.Clamp(bone.localPosition.x / .073f, -1, 1);
                 float panel = part == Part.Apron || Is("Skirt_Front") ? 1 : Is("Skirt_Back") ? -1 :
                     Is("Skirt_SideA") ? .55f : Is("Skirt_SideD") ? -.55f : 0;
                 if (part == Part.Knit)
@@ -157,6 +159,13 @@ namespace Sora.AfterTheRain.Demo
                 }
                 float pitch = Vector3.Dot(v, forward) - 1.35f * v.y;
                 float sway = .4f * yaw - Vector3.Dot(v, right);
+                if (joint.Part is Part.Hair or Part.Fringe)
+                {
+                    // Let acceleration lift the hair without pinning every lock at its limit during a sprint.
+                    pitch -= Vector3.Dot(drift, forward) * (joint.Part == Part.Hair ? .52f : .95f);
+                    if (joint.Part == Part.Hair) pitch = Mathf.Max(-.5f, pitch);
+                    sway += .16f * crosswind;
+                }
                 if (joint.Part == Part.Strap && !reset && dt > 0)
                 {
                     float swing = pitch - Vector3.Dot(travel, forward) / dt;
@@ -221,11 +230,14 @@ namespace Sora.AfterTheRain.Demo
                 switch (joint.Part)
                 {
                     case Part.Hair:
-                        // Bias the free ends away from the collar, retaining the original running limit.
-                        bend = new Vector2(Mathf.Clamp(bend.x * 7.5f + 13, 6, 44), bend.y * 7) * weight;
+                        // Taper toward the centre except for the two locks that fall over the shoulder straps.
+                        float collar = 7 + 16 * joint.Side * joint.Side;
+                        float trail = Mathf.Clamp(collar + bend.x * 8, collar - 6, 44);
+                        float curl = Mathf.Abs(joint.Side) > .95f ? 8 : -10 * weight;
+                        bend = new Vector2(trail, bend.y * 8 + curl * joint.Side) * weight;
                         break;
                     case Part.Fringe:
-                        bend = new Vector2(Mathf.Clamp(bend.x * 2, -9, 6), bend.y * 4) * weight;
+                        bend = new Vector2(Mathf.Clamp(bend.x * 3, -9, 6), bend.y * 6) * weight;
                         break;
                     case Part.Bow:
                         bend = new Vector2(Mathf.Clamp(bend.x * 9, -4, 57), bend.y * 6) * Mathf.Clamp01((depth + 1) * .14f);
@@ -345,6 +357,12 @@ namespace Sora.AfterTheRain.Demo
                     float frequency = loose ? 34 : 44;
                     float damping = loose ? 1.24f : 1.4f;
                     var target = joint.Parent == null ? joint.Target : joint.Parent.Bend;
+                    if (joint.Part is Part.Hair or Part.Fringe)
+                    {
+                        // The short outer layers settle sooner than the long locks down the back.
+                        frequency = Mathf.Max(14, 31 - 6 * joint.Depth) + 5 * Mathf.Abs(joint.Side);
+                        damping = 1.18f;
+                    }
                     if (joint.Part == Part.Knit)
                     {
                         // The back panels hang free below the button. Delay the edge more than the waist.

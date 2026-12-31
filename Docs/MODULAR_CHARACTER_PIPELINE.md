@@ -116,7 +116,11 @@ Với áo len, 18 chuỗi xương từ eo đến gấu nhận chuyển động r
 
 Hai dải áo len giữ điểm may trên vai. Từ đốt thứ tư, mỗi đoạn có quán tính riêng và xoay nhẹ quanh trục dọc. Đuôi dải phản ứng chậm hơn phần trên. Ngoài trời có thêm gió nhẹ, giảm khi nhân vật vào chỗ có mái che. Khoảng hở được ước lượng từ hông và cánh tay, chưa mô phỏng va chạm từng tam giác vải.
 
-Tóc sau có độ nghiêng nghỉ để chừa chỗ cho cổ áo. Tóc sau, gấu áo len và phần tự do của hai dải dùng tia ngang từ trục nhân vật đến gần đầu mỗi đốt để phát hiện tường. Góc xoay bị giới hạn để tránh gãy nếp. Phép dò bỏ qua vùng kích hoạt và lớp chắn mưa. Vật thể nhô ra, mặt bàn và các lớp vải vẫn có thể xuyên nhau.
+Tóc sau gáy rủ vào giữa, hai lọn ngoài chừa chỗ cho quai áo. Khi chạy, hệ thống trừ một phần vận tốc di chuyển đã làm mượt để tóc còn dao động theo bước chân. Lọn ngắn ổn định trước, ngọn tóc dài theo sau. Tóc mái và tóc sau của cả hai bộ đều chịu gió ngoài trời. Shader dùng lại mặt nạ viền để phân tách các lớp tóc và giảm độ bóng ở ngọn.
+
+Chạy `-soraNtrReview` và tìm `sprint hair travel relative to head` trong `report.json`. Ở tốc độ 5 m/s, phép kiểm tra bỏ qua 13 khung hình đầu rồi đo biên độ trước–sau của `Hair_backA4` theo trục nhìn của đầu trong 20 khung tiếp theo. Cả hai bộ phải đạt trên 9 mm và dưới 50 mm. Xem thêm góc nghiêng khi dừng và xoay để kiểm tra tóc có xuyên quai áo hay không.
+
+Tóc sau, gấu áo len và phần tự do của hai dải dùng tia ngang từ trục nhân vật đến gần đầu mỗi đốt để phát hiện tường. Góc xoay bị giới hạn để tránh gãy nếp. Phép dò bỏ qua vùng kích hoạt và lớp chắn mưa. Vật thể nhô ra, mặt bàn và các lớp vải vẫn có thể xuyên nhau.
 
 Trong `-soraNtrReview`, mục `sleeve offset` đo khoảng cách ngang từ xương đỡ tay áo đến khuỷu tay lúc đứng. Mục `wall contact` kiểm tra đầu dải bên phải khi đặt rồi gỡ tường ở cùng tư thế. Hai phép đo này chỉ kiểm tra chuyển động xương. Để đánh giá xuyên vải, cần xem ảnh ở góc trước, sau và bên khi gập tay, chạy và dừng.
 

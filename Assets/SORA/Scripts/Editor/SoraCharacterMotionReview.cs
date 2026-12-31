@@ -212,6 +212,10 @@ namespace Sora.AfterTheRain.Demo.Editor
                 if (NtrOnly)
                 {
                     var foot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                    var head = animator.GetBoneTransform(HumanBodyBones.Head);
+                    bool checkHair = gait.Item1 == "sprint" && model.TwinIndex == 1;
+                    var tip = checkHair ? links.Single(b => b.name == "Hair_backA3").Find("Hair_backA4") : null;
+                    float near = float.PositiveInfinity, far = float.NegativeInfinity;
                     float min = float.PositiveInfinity, max = float.NegativeInfinity;
                     for (int i = 0; i < 33; i++)
                     {
@@ -219,6 +223,13 @@ namespace Sora.AfterTheRain.Demo.Editor
                         float z = focus.transform.InverseTransformPoint(foot.position).z;
                         min = Mathf.Min(min, z);
                         max = Mathf.Max(max, z);
+                        // Exclude acceleration and head bob. The ends must keep moving at full speed.
+                        if (tip && i >= 13)
+                        {
+                            float depth = Vector3.Dot(tip.position - head.position, head.forward);
+                            near = Mathf.Min(near, depth);
+                            far = Mathf.Max(far, depth);
+                        }
                         for (int j = 0; j < links.Length; j++)
                             bend[j] = Mathf.Max(bend[j], Quaternion.Angle(rest[j], links[j].localRotation));
                         // Subtract the animated hips so a rigid garment cannot pass by following the stride.
@@ -229,6 +240,9 @@ namespace Sora.AfterTheRain.Demo.Editor
                             else travel[j].Encapsulate(p);
                         }
                     }
+                    if (checkHair)
+                        Require(tip && far - near > .009f && far - near < .05f,
+                            $"{model.Id} sprint hair travel relative to head {(far - near) * 1000:F1} mm");
                     Require(max - min > .08f, $"{model.Id} {gait.Item1} foot travel {max - min:F3} m");
                     var clip = animator.GetCurrentAnimatorClipInfo(0).OrderByDescending(c => c.weight).First().clip;
                     bool walk = gait.Item1 == "walk";
