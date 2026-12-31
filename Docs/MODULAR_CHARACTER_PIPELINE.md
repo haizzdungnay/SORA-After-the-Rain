@@ -118,7 +118,11 @@ Hai dải áo len giữ điểm may trên vai. Từ đốt thứ tư, mỗi đo�
 
 Tóc sau gáy rủ vào giữa, hai lọn ngoài chừa chỗ cho quai áo. Khi chạy, hệ thống trừ một phần vận tốc di chuyển đã làm mượt để tóc còn dao động theo bước chân. Lọn ngắn ổn định trước, ngọn tóc dài theo sau. Tóc mái và tóc sau của cả hai bộ đều chịu gió ngoài trời. Shader dùng lại mặt nạ viền để phân tách các lớp tóc và giảm độ bóng ở ngọn.
 
+Khi nạp trang phục, `ShinanoSecondaryMotion` tìm các lọn rời trong `Hair_back`, `Hair_bang` và `Hair_side`. Các đỉnh trùng vị trí ở đường nối UV vẫn thuộc cùng một lọn. Nếu nhiều lọn dùng chung chuỗi xương, mảng lớn nhất giữ chuỗi gốc, các lọn rời nhận bản sao với độ trễ riêng. Hệ thống chỉ đổi chỉ số xương trên bản sao mesh lúc chơi. Giữ nguyên trọng số, bím tóc, kẹp và mesh nguồn. Mesh cần bật Read/Write. Những nét vẽ trên cùng một mảng liền vẫn chuyển động cùng mảng đó.
+
 Chạy `-soraNtrReview` và tìm `sprint hair travel relative to head` trong `report.json`. Ở tốc độ 5 m/s, phép kiểm tra bỏ qua 13 khung hình đầu rồi đo biên độ trước–sau của `Hair_backA4` theo trục nhìn của đầu trong 20 khung tiếp theo. Cả hai bộ phải đạt trên 9 mm và dưới 50 mm. Xem thêm góc nghiêng khi dừng và xoay để kiểm tra tóc có xuyên quai áo hay không.
+
+Mục `7 skinned locks` dùng `BakeMesh` để đo vị trí thật của bảy ngọn tóc dưới bím. Với mỗi cặp, lấy khoảng cách lớn nhất trừ khoảng cách nhỏ nhất trong cùng 20 khung. Cả 21 cặp phải thay đổi trên 0,5 mm và dưới 50 mm, với trung vị trên 3 mm. Cách này phát hiện trường hợp cả cụm đung đưa nhưng các lọn dính nhau.
 
 Tóc sau, gấu áo len và phần tự do của hai dải dùng tia ngang từ trục nhân vật đến gần đầu mỗi đốt để phát hiện tường. Góc xoay bị giới hạn để tránh gãy nếp. Phép dò bỏ qua vùng kích hoạt và lớp chắn mưa. Vật thể nhô ra, mặt bàn và các lớp vải vẫn có thể xuyên nhau.
 
