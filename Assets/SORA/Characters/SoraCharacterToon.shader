@@ -144,7 +144,8 @@ Shader "SORA/Character Toon"
                 #else
                     half3 shadow = lerp(half3(.83,.77,.88), half3(1,1,1), band);
                     half3 irradiance = (.55h + .51h * saturate(value) + .51h * tint) * shadow * lerp(.67h, 1, contact);
-                    half edge = rim * SAMPLE_TEXTURE2D(_RimMask, sampler_BaseMap, i.uv).r;
+                    half rimMask = SAMPLE_TEXTURE2D(_RimMask, sampler_BaseMap, i.uv).r;
+                    half edge = rim * rimMask;
                     #if defined(_FINISH_CLOTH)
                         // Fine knit fades out before its yarn repeats become subpixel.
                         float2 stitch = i.uv * 470;
@@ -160,7 +161,9 @@ Shader "SORA/Character Toon"
                         #if defined(_FINISH_HAIR)
                             half tips = SAMPLE_TEXTURE2D(_TintMask, sampler_BaseMap, i.uv).r;
                             color = paint.rgb * irradiance * lerp(half3(1,1,1), half3(.75,.85,.87), tips);
-                            color += .12h * edge + accent * cap * .52h;
+                            // The painted rim mask also separates overlapping locks in direct light.
+                            color *= lerp(half3(.77,.79,.87), 1, rimMask);
+                            color += (.12h - .07h * tips) * edge + .32h * accent * cap * paint.rgb;
                         #else
                             color = paint.rgb * irradiance + accent * (.37h * cap + .11h * edge);
                         #endif
